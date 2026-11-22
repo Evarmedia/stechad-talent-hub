@@ -78,9 +78,9 @@ import MessagesPage from "./pages/dashboard/Messages";
 const queryClient = new QueryClient();
 
 function ProductSurface({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
+  const location = useLocation(); const { pathname } = location;
   const { user } = useAuthContext();
-  if (pathname === "/organization/products") return user ? <OrganizationProducts /> : <Navigate to="/login" replace />;
+  if (pathname === "/organization/products") return user ? <OrganizationProducts /> : <Navigate to="/login" state={{ from: location }} replace />;
   return <>{children}</>;
 }
 

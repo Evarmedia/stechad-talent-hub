@@ -433,3 +433,48 @@ it("explains the last-HR-administrator constraint while preserving a rejected re
   );
   expect(api.getToken()).toBe("member");
 });
+it("returns a signed-out product deep link to products after sign-in", async () => {
+  api.clearTokens();
+  window.history.replaceState({}, "", "/organization/products?source=direct");
+  api.api.defaults.adapter = async (config) => {
+    let data: unknown;
+    if (config.url === "/auth/login")
+      data = {
+        user: {
+          user_id: "owner",
+          first_name: "Owner",
+          last_name: "Member",
+          role: null,
+        },
+        organizations: [{ organization_id: "a", name: "Alpha" }],
+        active_organization_id: "a",
+        token: "signed-in",
+        refreshToken: "refresh",
+      };
+    else if (config.url === "/organizations/a/products")
+      data = { can_manage: false, products: [] };
+    else throw new Error(`Unexpected ${config.url}`);
+    return {
+      config,
+      data: { success: true, data },
+      status: 200,
+      statusText: "OK",
+      headers: {},
+    };
+  };
+  render(<App />);
+  fireEvent.change(
+    await screen.findByRole("textbox", { name: "Email address" }),
+    { target: { value: "owner@example.test" } },
+  );
+  fireEvent.change(screen.getByPlaceholderText("Password"), {
+    target: { value: "valid-password" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Login" }));
+  expect(
+    await screen.findByRole("heading", { name: "Organization products" }),
+  ).toBeInTheDocument();
+  expect(window.location.pathname + window.location.search).toBe(
+    "/organization/products?source=direct",
+  );
+});
