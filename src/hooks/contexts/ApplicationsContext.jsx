@@ -1,3 +1,4 @@
+import { hasHRResource, canUseHRSurface } from "@/lib/permissions";
 import { createContext, useContext, useEffect, useState } from "react";
 import apiService from "../../services/apiService.js";
 import { useAuthContext } from "../useAuthContext.jsx";
@@ -200,12 +201,12 @@ const updateApplication = async (id, updateData) => {
       setLoading(true);
 
       try {
-        if (user.role === "talent") {
+        if (canUseHRSurface(user, ["talent"])) {
           // Talents fetch their dashboard ONLY
           await getTalentsApplication();
         }
 
-        if (["admin", "super_admin", "project_manager"].includes(user.role)) {
+        if (hasHRResource(user, "hr.recruitment", ["admin", "super_admin", "project_manager"])) {
           // Admins + PMs fetch all Application list
           await getApplications();
         }

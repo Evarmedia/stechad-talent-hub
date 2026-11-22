@@ -1,5 +1,5 @@
 import { useAuthContext } from "@/hooks/useAuthContext";
-import { isAdmin } from "@/lib/permissions";
+import { canUseHRSurface } from "@/lib/permissions";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { getErrorMessage } from "@/lib/errors";
 export type EmploymentPerson = { user_id: string; first_name?: string; last_name?: string; email: string; employee_id?: string | null; is_active?: boolean; department_id?: string; job_title?: string; reports_to_user_id?: string; reporting_manager_mode?: string; employment_type?: string; reporting_manager?: { first_name?: string; last_name?: string; email?: string } };
 export default function EmploymentEditor({ person, people, departments, onClose, onSaved }: { person: EmploymentPerson | null; people: EmploymentPerson[]; departments: { department_id: string; name: string; status?: string }[]; onClose: () => void; onSaved: () => void }) {
   const { user } = useAuthContext();
-  const canEditEmployeeId = isAdmin(user);
+  const canEditEmployeeId = canUseHRSurface(user, ["admin", "super_admin"]);
   const [form, setForm] = useState({ employee_id: "", department_id: "", job_title: "", manager: "department", employment_type: "full_time" }); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   useEffect(() => { if (person) { setForm({ employee_id: person.employee_id || "", department_id: person.department_id || "", job_title: person.job_title || "", manager: person.reporting_manager_mode === "override" ? person.reports_to_user_id || "none" : "department", employment_type: person.employment_type || "full_time" }); setError(""); } }, [person]);
   const save = async (event: React.FormEvent) => {

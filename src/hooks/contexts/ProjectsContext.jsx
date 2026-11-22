@@ -1,3 +1,4 @@
+import { hasHRResource } from "@/lib/permissions";
 import { toast } from "@/hooks/use-toast";
 import { createContext, useContext, useEffect, useState } from "react";
 import apiService from "../../services/apiService.js";
@@ -154,7 +155,7 @@ export const ProjectsProvider = ({ children }) => {
     const init = async () => {
       setLoading(true);
       try {
-        if (["admin", "super_admin", "project_manager"].includes(user.role)) {
+        if ((hasHRResource(user, "hr.projects.manage_all", ["admin", "super_admin"]) || hasHRResource(user, "hr.projects.manage_assigned", ["project_manager"]))) {
           // adjust this if Pm need to see all projects(check backend access too)
           await getProjects();
           setInitialized(true);

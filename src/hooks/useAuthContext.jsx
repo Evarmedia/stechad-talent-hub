@@ -25,6 +25,7 @@ export const AuthProvider = ({ children }) => {
       setActiveOrganizationId(data.active_organization_id || null);
       apiService.setOrganization(data.active_organization_id || null);
     }
+    if (!next.role) websocketService.disconnect();
     setUser(next);
     // Cross-tab storage signals identity changes only; HR authority stays in memory.
     localStorage.setItem("stechad_user", JSON.stringify({ user_id: next.user_id }));
@@ -54,8 +55,10 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const unavailable = () => { void selectOrganization(null); };
+    const productUnavailable = () => { void selectOrganization(apiService.getOrganization()); };
+    window.addEventListener("stechad:product-unavailable", productUnavailable);
     window.addEventListener("stechad:organization-unavailable", unavailable);
-    return () => window.removeEventListener("stechad:organization-unavailable", unavailable);
+    return () => { window.removeEventListener("stechad:organization-unavailable", unavailable); window.removeEventListener("stechad:product-unavailable", productUnavailable); };
   }, [selectOrganization]);
 
   // Check for stored user session on app load

@@ -1,3 +1,7 @@
+import OrganizationProducts from "@/products/OrganizationProducts";
+import { useLocation, Navigate } from "react-router-dom";
+import { useAuthContext } from "@/hooks/useAuthContext";
+import type { ReactNode } from "react";
 import OrganizationBoundary from "@/components/OrganizationBoundary";
 import ApprovalsRedirect from "@/components/ApprovalsRedirect";
 import { workforcePermissions } from "@/lib/permissions";
@@ -73,11 +77,19 @@ import MessagesPage from "./pages/dashboard/Messages";
 
 const queryClient = new QueryClient();
 
+function ProductSurface({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const { user } = useAuthContext();
+  if (pathname === "/organization/products") return user ? <OrganizationProducts /> : <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
+
 const App = () => (
   <BrowserRouter>
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <OrganizationBoundary>
+      <ProductSurface>
       <DataProvider>
         <ChatProvider>
             <TooltipProvider>
@@ -346,6 +358,7 @@ const App = () => (
             </TooltipProvider>
         </ChatProvider>
       </DataProvider>
+      </ProductSurface>
       </OrganizationBoundary>
     </AuthProvider>
   </QueryClientProvider>

@@ -1,3 +1,4 @@
+import { hasHRResource, managedPermissions, can } from "@/lib/permissions";
 import {
   createContext,
   useCallback,
@@ -176,13 +177,15 @@ export const InterviewProvider = ({ children }) => {
   useEffect(() => {
     if (!token || !user?.role || initialized) return;
 
+    if (managedPermissions(user) && !can(user, "hr.recruitment") && !can(user, "hr.talent")) { setInitialized(true); return; }
+
     const init = async () => {
       setLoading(true);
 
       try {
         await fetchUserInterviews();
 
-        if (user.role === "admin" || user.role === "project_manager") {
+        if (hasHRResource(user, "hr.recruitment", ["admin", "super_admin", "project_manager"])) {
           // Admins + PMs fetch interview list ONLY
           await fetchAllInterviews();
         }

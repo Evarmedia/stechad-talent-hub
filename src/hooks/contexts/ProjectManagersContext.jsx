@@ -1,3 +1,4 @@
+import { hasHRResource, managedPermissions, can } from "@/lib/permissions";
 import { createContext, useContext, useEffect, useState } from "react";
 import apiService from "../../services/apiService.js";
 
@@ -75,12 +76,12 @@ export const ProjectManagersProvider = ({ children }) => {
       setLoading(true);
 
       try {
-        if (user.role === "project_manager") {
+        if (hasHRResource(user, "hr.project_manager", ["project_manager"]) && (!managedPermissions(user) || can(user, "hr.recruitment"))) {
           // PMs fetch Dashboard
           await getPmDashboard();
         }
 
-        if (["admin", "super_admin"].includes(user.role)) {
+        if (hasHRResource(user, "hr.recruitment.manage_all", ["admin", "super_admin"])) {
           // Admins fetch pm list ONLY
           await getProjectManagers();
         }
