@@ -1,7 +1,7 @@
 import EmploymentEditor, { type EmploymentPerson } from "@/components/EmploymentEditor";
 import { useSearchParams } from "react-router-dom";
 import { can, approvalPermission } from "@/lib/permissions";
-import ReviewActionDialog from "@/components/ReviewActionDialog";
+import ReviewActionDialog from "@/components/ReviewActionDialog"; import HRRolePermissionMatrix from "@/products/HRRolePermissionMatrix";
 import ServerDataState from "@/components/ServerDataState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -36,7 +36,7 @@ const AdminWorkforce = () => {
   const tab = tabs.includes(params.get("tab") || "") ? params.get("tab")! : "people";
   const [editingPerson, setEditingPerson] = useState<EmploymentPerson | null>(null);
   const [staff, setStaff] = useState<any[]>([]);
-  const [roles, setRoles] = useState<{ role_id: string; role_key: string; name: string; is_system: boolean; permission_keys: string[] }[]>([]);
+  const [roles, setRoles] = useState<{ role_id: string; role_key: string; name: string; is_system: boolean; permissions_managed?: boolean; permission_keys: string[] }[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [permissions, setPermissions] = useState<any[]>([]);
   const [approvals, setApprovals] = useState<any[]>([]);
@@ -239,7 +239,7 @@ const AdminWorkforce = () => {
     <div className="min-w-0 p-4 md:p-8">
       <div className="mb-6">
         <p className="text-sm uppercase tracking-[0.2em] text-primary/80">HR & Finance Controls</p>
-        <h1 className="text-2xl font-bold text-primary">Workforce operations</h1>
+        <h1 tabIndex={-1} className="text-2xl font-bold text-primary">Workforce operations</h1>
       </div>
 
       <EmploymentEditor person={editingPerson} people={staff.map((member) => member.employment)} departments={departments} onClose={() => setEditingPerson(null)} onSaved={() => void loadWorkforce()} />
@@ -438,7 +438,7 @@ const AdminWorkforce = () => {
 
         <TabsContent value="zoho"><div className="space-y-4"><div className="flex items-center gap-2"><Badge variant={zohoConfigured ? "default" : "secondary"}>{zohoConfigured ? "Zoho configured" : "Zoho credentials required"}</Badge><span className="text-sm text-muted-foreground">Operational cards remain live from STECHAD Hub.</span></div><div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">{zohoMetrics.map((metric) => <Card key={metric.label}><CardContent className="p-4"><p className="text-sm text-muted-foreground">{metric.label}</p><p className="mt-2 text-3xl font-bold text-primary">{metric.value}</p><p className="mt-2 text-sm text-success">{metric.delta}</p></CardContent></Card>)}</div></div></TabsContent>
 
-        <TabsContent value="permissions"><Card><CardHeader><CardTitle>Role permissions</CardTitle></CardHeader><CardContent><p className="mb-4 text-sm text-muted-foreground">Admins can configure permissions for Admin, Project Manager, and Staff roles. Only Super Admin can change custom role permissions. Super Admin permissions are always enabled and cannot be changed.</p><Table><TableHeader><TableRow><TableHead>Permission</TableHead><TableHead>Super Admin</TableHead><TableHead>Admin</TableHead><TableHead>Project Manager</TableHead><TableHead>Staff</TableHead>{roles.filter((role) => !role.is_system).map((role) => <TableHead key={role.role_id}>{role.name}</TableHead>)}</TableRow></TableHeader><TableBody>{permissions.map((item) => <TableRow key={item.id}><TableCell>{item.name}</TableCell><TableCell><Switch checked disabled aria-label={`${item.name} for Super Admin`} /></TableCell>{["admin", "project_manager", "staff"].map((role) => <TableCell key={role}><Switch disabled={busy} checked={Boolean(item[role])} onCheckedChange={(value) => setPermission(item, role, value)} aria-label={`${item.name} for ${role.replace("_", " ")}`} /></TableCell>)}{roles.filter((role) => !role.is_system).map((role) => <TableCell key={role.role_id}><Switch disabled={busy || user?.role !== "super_admin"} checked={role.permission_keys.includes(item.key)} onCheckedChange={(checked) => void mutate(() => apiService.put("admin/roles", role.role_id, { permission_keys: checked ? [...role.permission_keys, item.key] : role.permission_keys.filter((key) => key !== item.key) }), "Role permissions updated")} aria-label={`${item.name} for ${role.name}`} /></TableCell>)}</TableRow>)}</TableBody></Table></CardContent></Card></TabsContent>
+        <TabsContent value="permissions"><HRRolePermissionMatrix roles={roles} permissions={permissions} busy={busy} onLegacySystemChange={(permission, role, enabled) => { void setPermission(permission, role, enabled); }} onLegacyCustomChange={(role, keys) => { void mutate(() => apiService.put("admin/roles", role.role_id, { permission_keys: keys }), "Role permissions updated"); }} onSaved={async () => { toast({ title: "Role permissions updated" }); await loadWorkforce(); }} /></TabsContent>
       </Tabs>
 
       <Dialog open={Boolean(permissionDialog)} onOpenChange={(open) => !busy && !open && setPermissionDialog(null)}>

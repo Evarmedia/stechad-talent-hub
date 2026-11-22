@@ -11,6 +11,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const profile = await mkdtemp(path.join(tmpdir(), 'stechad-phase2-browser-'));
 const requests=[]; const errors=[];
 let enrolled=false, assured=false, role='operator', suspended=false, granted=false, revoked=false, expireNext=false, refreshes=0, oauthChallenge=null, oauthReturn=null;
+let currentRefresh='refresh-old', currentAccess='expired', rotationPhase=false; const refreshProofs=[], rotations=[], consumedRefresh=new Map();
 const permissions = () => role==='super' ? ['platform.organizations.read','platform.organizations.manage','platform.users.read','platform.users.manage','platform.grants.read','platform.grants.manage','platform.audit.read'] : ['platform.organizations.read','platform.users.read','platform.audit.read',...(role==='operator'?['platform.organizations.manage','platform.users.manage']:[])];
 const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
@@ -23,8 +24,15 @@ const server=createServer(async(req,res)=>{
     if(url.pathname==='/api/auth/oauth/exchange'){assert.equal(payload.code,'fixture-code');assert.equal(createHash('sha256').update(payload.code_verifier).digest('base64url'),oauthChallenge);return respond({user:{user_id:'fixture',email:'operator@example.test'},token:'oauth-access',refreshToken:'oauth-refresh'});}
     if(url.pathname==='/api/auth/me')return respond({user:{user_id:'fixture',email:'operator@example.test',first_name:'Fixture',last_name:'Talent',role:'talent',talent:{is_onboarded:false}},organizations:[{organization_id:'org-a',name:'Alpha workspace'}],active_organization_id:'org-a'});
     if(url.pathname==='/api/auth/login')return payload.password==='valid-password'?respond({user:{user_id:'fixture',email:'operator@example.test'},token:'access',refreshToken:'refresh'}):respond({message:'Invalid credentials'},401);
-    if(url.pathname==='/api/auth/refresh-token') { refreshes++; await delay(100); assert.equal(payload.refresh_token,'refresh-old');return respond({token:'winner-access',refreshToken:'winner-refresh'}); }
-    if(url.pathname==='/api/auth/logout')return respond({revoked:true});
+    if(url.pathname==='/api/auth/refresh-token') {
+      refreshes++; const proof=payload.refresh_token; refreshProofs.push(proof);
+      const conflict=()=>respond({code:'REFRESH_ALREADY_ROTATED',message:'A concurrent request rotated this proof.'},409);
+      if(proof!==currentRefresh)return consumedRefresh.has(proof)?conflict():respond({message:'Invalid refresh proof'},401);
+      await delay(100); if(proof!==currentRefresh)return conflict();
+      consumedRefresh.set(proof,Date.now()); currentRefresh=`winner-refresh-${rotations.length+1}`;currentAccess=`winner-access-${rotations.length+1}`;rotations.push({from:proof,to:currentRefresh});
+      return respond({token:currentAccess,refreshToken:currentRefresh});
+    }
+    if(url.pathname==='/api/auth/logout'){if(rotationPhase){const proof=payload.refresh_token;assert.ok(proof===currentRefresh||(consumedRefresh.has(proof)&&Date.now()-consumedRefresh.get(proof)<10000),'logout uses current or bounded consumed revocation proof');}return respond({revoked:true});}
     if(req.headers.authorization==='Bearer expired')return respond({message:'Access expired'},401);
     if(url.pathname==='/api/platform/me')return respond({user:{user_id:'fixture',email:'operator@example.test'},roles:[{role_id:role,role_key:`platform_${role}`,name:role}],permissions:permissions(),mfa:{enrolled,verified:assured,assurance_expires_at:assured?new Date(Date.now()+900000).toISOString():null},requires_mfa_enrollment:!enrolled});
     if(url.pathname==='/api/platform/mfa/enroll')return respond({secret:'FIXTURE-MANUAL-KEY',otpauth_url:'otpauth://totp/test?secret=FIXTURE-MANUAL-KEY',expires_at:new Date(Date.now()+600000).toISOString()});
@@ -92,10 +100,10 @@ try{
   assert.equal(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'),true,'narrow document does not overflow');
   await page.evaluate(`document.querySelector('nav a').focus()`);assert.equal(await page.evaluate(`document.activeElement.tagName`),'A');
   role='viewer';await page.navigate(`${origin}/platform-admin.html`);await page.text('Alpha workspace');assert.equal(await page.evaluate(`[...document.querySelectorAll('button')].some(el=>/Suspend|Reactivate/.test(el.textContent))`),false);
-  role='operator';await page.navigate(`${origin}/browser-fixture.html`);await page.evaluate(`localStorage.setItem('stechad_token','expired');localStorage.setItem('stechad_refresh_token','refresh-old');localStorage.setItem('stechad_identity_revision','browser-refresh-test');sessionStorage.setItem('stechad_organization_id','org-a');`);
+  rotationPhase=true;role='operator';await page.navigate(`${origin}/browser-fixture.html`);await page.evaluate(`localStorage.setItem('stechad_token','expired');localStorage.setItem('stechad_refresh_token','refresh-old');localStorage.setItem('stechad_identity_revision','browser-refresh-test');sessionStorage.setItem('stechad_organization_id','org-a');`);
   const second=await open('about:blank');
-  await Promise.all([page.navigate(`${origin}/platform-admin.html`),second.navigate(`${origin}/platform-admin.html`)]);await Promise.all([page.text('Alpha workspace'),second.text('Alpha workspace')]);assert.equal(refreshes,1,'two tabs share one refresh rotation');
-  assert.equal(await second.evaluate(`localStorage.getItem('stechad_refresh_token')`),'winner-refresh');
+  await Promise.all([page.navigate(`${origin}/platform-admin.html`),second.navigate(`${origin}/platform-admin.html`)]);await Promise.all([page.text('Alpha workspace'),second.text('Alpha workspace')]);assert.equal(refreshProofs.filter(proof=>proof==='refresh-old').length,1,'two tabs coordinate one exchange of the original proof');assert.equal(rotations.filter(rotation=>rotation.from==='refresh-old').length,1,'original proof is consumed once');
+  assert.equal(await second.evaluate(`localStorage.getItem('stechad_refresh_token')`),currentRefresh);assert.equal(await page.evaluate(`localStorage.getItem('stechad_refresh_token')`),currentRefresh);assert.equal(await second.evaluate(`localStorage.getItem('stechad_token')`),currentAccess);
   await page.click('Sign out');await second.text('Platform sign-in');assert.equal(await second.evaluate(`localStorage.getItem('stechad_token')`),null);
   assert.ok(requests.filter(req=>req.path.startsWith('/api/platform/')).every(req=>!req.organization),'platform requests omit tenant headers');
   assert.ok(requests.every(req=>req.path.startsWith('/api/platform/')||req.path.startsWith('/api/auth/')),'internal entry never requests HR endpoints');
@@ -110,5 +118,5 @@ try{
   assert.equal(await page.evaluate(`localStorage.getItem('stechad_token')`),'oauth-access');
   assert.equal(await page.evaluate(`sessionStorage.getItem('stechad_google_pkce_verifier')`),null);
   assert.equal(errors.length,0,`browser exceptions: ${errors.join(', ')}`);
-  console.log(JSON.stringify({passed:true,checks:['password failure/success','MFA enrollment/confirmation/recovery/replacement/expiry','operator/viewer/grant permissions','reason-required status/grant actions','catalog and sanitized audits','search empty/clear','narrow layout/reduced motion/keyboard focus','cross-tab refresh/logout','platform and customer Google PKCE/code exchange with onboarding route','grant first-invalid focus order','no tenant headers/HR endpoints in internal entry'],refreshRequests:refreshes,screenshots:['/tmp/stechad-phase2-admin-desktop.png','/tmp/stechad-phase2-admin-mobile.png']},null,2));
+  console.log(JSON.stringify({passed:true,checks:['password failure/success','MFA enrollment/confirmation/recovery/replacement/expiry','operator/viewer/grant permissions','reason-required status/grant actions','catalog and sanitized audits','search empty/clear','narrow layout/reduced motion/keyboard focus','cross-tab refresh/logout','platform and customer Google PKCE/code exchange with onboarding route','grant first-invalid focus order','no tenant headers/HR endpoints in internal entry'],refreshRequests:refreshes,rotations:rotations.length,originalProofExchanges:refreshProofs.filter(proof=>proof==='refresh-old').length,screenshots:['/tmp/stechad-phase2-admin-desktop.png','/tmp/stechad-phase2-admin-mobile.png']},null,2));
 }catch(error){console.error('Browser check failed', error.message, 'runtime exceptions', errors);for(const page of clients){try{console.error('Rendered state:',await page.evaluate('document.body.innerText'));}catch{}}throw error;}finally{for(const page of clients)page.ws.close();chrome.kill('SIGTERM');await new Promise(resolve=>server.close(resolve));await delay(150);await rm(profile,{recursive:true,force:true});}

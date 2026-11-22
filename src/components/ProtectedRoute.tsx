@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { can, canAny, adminRedirectForPath, isCustomEmployee, personalBasePath } from '@/lib/permissions';
+import { can, canAny, adminRedirectForPath, isCustomEmployee, personalBasePath, managedPermissions, canUseHRSurface, canVisitHRPath } from '@/lib/permissions';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../hooks/useAuthContext';
 
@@ -39,7 +39,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole,
   if (adminRedirect) return <Navigate to={adminRedirect} replace />;
 
   const permittedRoles = requiredRole ? (Array.isArray(requiredRole) ? requiredRole : [requiredRole]) : [];
-  if (requiredRole && !permittedRoles.includes(user.role) && !(allowCustomEmployee && isCustomEmployee(user))) {
+  const roleAllowed = canUseHRSurface(user, permittedRoles) || (allowCustomEmployee && isCustomEmployee(user) && permittedRoles.includes("staff"));
+  if (managedPermissions(user) && ((requiredRole && !roleAllowed) || !canVisitHRPath(user, location.pathname))) return <div role="alert" className="p-8"><h1 className="text-xl font-semibold">Access denied</h1><p className="mt-2 text-muted-foreground">Your role does not include the permissions for this feature.</p></div>;
+  if (requiredRole && !roleAllowed) {
     return <Navigate to={personalBasePath(user)} replace />;
   }
 

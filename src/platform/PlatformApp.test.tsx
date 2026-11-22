@@ -134,3 +134,144 @@ it('removes platform metadata immediately when another tab removes its access to
   expect(await screen.findByRole('heading',{name:'Platform sign-in'})).toBeInTheDocument();
   expect(screen.queryByText('Private workspace')).not.toBeInTheDocument();
 });
+it("shows product catalog to viewers without provisioning controls or tenant headers", async () => {
+  api.setToken("viewer");
+  api.setOrganization("org-a");
+  window.history.replaceState({}, "", "/platform-admin.html?view=products");
+  api.api.defaults.adapter = async (config) => {
+    expect(config.headers["X-Organization-Id"]).toBeUndefined();
+    let data: unknown;
+    if (config.url === "/platform/me")
+      data = {
+        user: { user_id: "v", email: "v@example.test" },
+        roles: [],
+        permissions: ["platform.products.read"],
+        mfa: {
+          enrolled: true,
+          verified: true,
+          assurance_expires_at: new Date(Date.now() + 900000).toISOString(),
+        },
+      };
+    else if (config.url === "/platform/products")
+      data = {
+        products: [
+          {
+            product_key: "hr",
+            name: "Human resources",
+            status: "available",
+            self_service: true,
+          },
+        ],
+      };
+    else throw new Error(`Unexpected ${config.url}`);
+    return {
+      config,
+      data: { success: true, data },
+      status: 200,
+      statusText: "OK",
+      headers: {},
+    };
+  };
+  render(<PlatformApp />);
+  expect(await screen.findByText("Human resources")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Provision product" }),
+  ).not.toBeInTheDocument();
+});
+it("publishes explicit template additions with known permissions and an audit reason", async () => {
+  api.setToken("super");
+  window.history.replaceState({}, "", "/platform-admin.html?view=products");
+  let published = false;
+  const roles = [
+    "super_admin",
+    "admin",
+    "project_manager",
+    "talent",
+    "staff",
+  ].map((key) => ({
+    template_key: key,
+    role_key: key,
+    name: key,
+    permission_keys: ["hr.staff"],
+  }));
+  api.api.defaults.adapter = async (config) => {
+    expect(config.headers["X-Organization-Id"]).toBeUndefined();
+    let data: unknown;
+    if (config.url === "/platform/me")
+      data = {
+        user: { user_id: "s", email: "s@example.test" },
+        roles: [],
+        permissions: ["platform.products.read", "platform.products.manage"],
+        mfa: {
+          enrolled: true,
+          verified: true,
+          assurance_expires_at: new Date(Date.now() + 900000).toISOString(),
+        },
+      };
+    else if (config.url === "/platform/products")
+      data = {
+        products: [{ product_key: "hr", name: "HR", status: "available" }],
+        permissions: [
+          { permission_key: "submit_expenses", name: "Submit expenses" },
+        ],
+      };
+    else if (config.method === "post") {
+      const payload = JSON.parse(config.data);
+      expect(payload.version).toBe(2);
+      expect(payload.reason).toBe("Add optional reviewer");
+      expect(payload.roles.at(-1)).toEqual({
+        template_key: "reviewer",
+        role_key: "custom_reviewer",
+        name: "Reviewer",
+        description: "",
+        permission_keys: ["submit_expenses"],
+      });
+      expect(payload.roles.slice(0, 5)).toEqual(roles);
+      published = true;
+      data = { version: 2 };
+    } else if (config.url === "/platform/products/hr/templates")
+      data = { versions: [{ version: 1, roles }] };
+    else throw new Error(`Unexpected ${config.url}`);
+    return {
+      config,
+      data: { success: true, data },
+      status: 200,
+      statusText: "OK",
+      headers: {},
+    };
+  };
+  render(<PlatformApp />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "View HR templates" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Publish next template version",
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add template role" }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish template" }));
+  expect(screen.getByLabelText("Template key for new role 6")).toHaveFocus();
+  expect(published).toBe(false);
+  fireEvent.change(screen.getByLabelText("Template key for new role 6"), {
+    target: { value: "reviewer" },
+  });
+  fireEvent.change(
+    screen.getByLabelText("Role key for new role 6 (custom_ prefix)"),
+    { target: { value: "custom_reviewer" } },
+  );
+  fireEvent.change(screen.getByLabelText("Name for reviewer"), {
+    target: { value: "Reviewer" },
+  });
+  fireEvent.click(screen.getAllByLabelText("Submit expenses").at(-1)!);
+  fireEvent.change(screen.getByLabelText("Reason"), {
+    target: { value: "Add optional reviewer" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Publish template" }));
+  expect(
+    await screen.findByText(
+      "Template version published. Organizations retain their current roles.",
+    ),
+  ).toBeInTheDocument();
+  expect(published).toBe(true);
+});

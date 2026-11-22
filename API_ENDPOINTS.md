@@ -351,3 +351,21 @@ Pagination is `{page,limit,total,total_pages}`. List query parameters are `page`
 MFA failures (`MFA_SETUP_REQUIRED`, `MFA_REQUIRED`, `MFA_EXPIRED`) return the internal shell to setup or verification while retaining the HR identity. Grant loss/upgrade/email errors refresh platform eligibility. Ordinary 403, 409, MFA throttling and validation errors remain visible with safe retry controls. Only a genuine global 401 after unsuccessful authentication recovery clears the shared identity. The server enforces all permissions, privileged-target, self-lockout and last-super-admin protections; frontend visibility is a convenience.
 
 Managed `POST /auth/logout` and `/auth/logout-all` also accept `{refresh_token}` as a **revocation-only proof** when access has expired or refresh rotation is in flight. Only opaque managed refresh credentials are supported: the owning identity/version, session and credential must be live and unexpired, and consumed credentials are accepted only within the existing maximum five-second rotation race window. No credentials or authority data are returned. Bearer logout remains supported; legacy refresh uses the finite one-use exchange before private bearer revocation. Local sign-out clears storage immediately and discards old rotation responses.
+
+## Organization product access (Phase 3)
+
+`GET /api/products` reads the catalog. `GET /api/organizations/:organizationId/products` returns member product summaries and `can_manage`; it requires active membership without requiring an HR assignment. Management uses these selected-organization endpoints:
+
+| Method | Path below `/api/organizations/:organizationId/products/:productKey` | Body / purpose |
+|---|---|---|
+| POST | `/activate` | `{}`; initialize role copies without assignments |
+| GET | `/access` | Local roles, explicit assignments, active member identity metadata and finite permission catalog |
+| PUT | `/assignments/:membershipId` | `{role_id,status:'active'|'revoked'}` |
+| POST | `/roles` | `{name,description,permission_keys}`; Staff-persona custom role |
+| PATCH | `/roles/:roleId` | Local editable fields and full explicit permission replacement |
+| GET | `/template-preview` | Current/proposed role fields, latest version and per-copy `revision` |
+| POST | `/template-adoptions` | `{version,role_ids,expected_revisions,add_missing}`; selected explicit replacements only |
+
+Organization owner/admin authority authorizes those management operations; it never grants HR record access. The client sends `X-Organization-Id` and discards responses from earlier organization/identity revisions. Product access failures preserve the global sign-in; activation/assignment/profile/role unavailability removes cached HR state and offers product settings.
+
+The isolated platform entry adds `/api/platform/products` (including the HR permission registry), catalog `PATCH /products/:productKey`, template `GET|POST /products/:productKey/templates`, organization summary `GET /organizations/:organizationId/products`, and provisioning `PUT /organizations/:organizationId/products/:productKey`. Read/manage/provision permissions are distinct, live and MFA-protected. Mutations require an audit `reason`; no platform request includes a tenant header. Publishing a consecutive immutable template version never updates organization role copies automatically. HR is the only executable product.

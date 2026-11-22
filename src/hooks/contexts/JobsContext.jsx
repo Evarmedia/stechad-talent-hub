@@ -1,3 +1,4 @@
+import { managedPermissions, can } from "@/lib/permissions";
 import {
   createContext,
   useCallback,
@@ -64,6 +65,8 @@ export const JobsProvider = ({ children }) => {
   // -----------------------------------------------------
   useEffect(() => {
     if (!token || !user?.role || initialized || initializingRef.current) return;
+
+    if (managedPermissions(user) && !can(user, "hr.recruitment") && !can(user, "hr.talent")) { setInitialized(true); return; }
 
     const init = async () => {
       initializingRef.current = true;
