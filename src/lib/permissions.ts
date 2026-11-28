@@ -1,6 +1,6 @@
-export type PermissionUser = { effective_permissions?: string[]; role?: string; role_details?: { name?: string; is_system?: boolean; role_key?: string } } | null | undefined;
+export type PermissionUser = { effective_permissions?: string[]; role?: string; role_details?: { name?: string; is_system?: boolean; role_key?: string; permissions_managed?: boolean } } | null | undefined;
 export const normalizePermission = (key: string) => key === "create_project" ? "create_projects" : key;
-export const can = (user: PermissionUser, permission: string) => Boolean(user && (user.effective_permissions?.includes("*") || user.effective_permissions?.map(normalizePermission).includes(normalizePermission(permission))));
+export const can = (user: PermissionUser, permission: string) => Boolean(user && ((!user.role_details?.permissions_managed && user.effective_permissions?.includes("*")) || user.effective_permissions?.map(normalizePermission).includes(normalizePermission(permission))));
 export const canAny = (user: PermissionUser, permissions: string[]) => permissions.some((key) => can(user, key));
 export const managementPermissions = ["manage_staff", "manage_departments", "manage_kpis"];
 export const approvalPermissions = ["approve_leave", "approve_expenses", "verify_receipts", "approve_invoices"];
@@ -11,7 +11,7 @@ export const approvalPermission = (type: string, action: string) => type === "le
 export const isAdmin = (user: PermissionUser) => Boolean(user && ["admin", "super_admin"].includes(user.role || ""));
 export const approvalDestination = (user: PermissionUser) => isAdmin(user) ? "/admin/workforce?tab=approvals" : "/workforce/manage?tab=approvals";
 export const adminRedirectForPath = (user: PermissionUser, pathname: string, search = "") => {
-  if (!isAdmin(user)) return null;
+  if (!isAdmin(user) || (managedPermissions(user) && !can(user, "hr.admin"))) return null;
   if (pathname === "/settings") return "/admin/settings";
   if (pathname === "/workforce/manage") return `/admin/workforce${search}`;
   if (["/approvals", "/dashboard/staff/approvals", "/dashboard/pm/approvals"].includes(pathname)) return "/admin/workforce?tab=approvals";
@@ -22,3 +22,22 @@ export const adminRedirectForPath = (user: PermissionUser, pathname: string, sea
 export const isCustomEmployee = (user: PermissionUser) => Boolean(user?.role_details?.is_system === false && !["admin", "super_admin", "project_manager", "staff", "talent"].includes(user?.role || ""));
 export const roleName = (user: { role?: string; role_details?: { name?: string } } | null | undefined) => user?.role_details?.name || ({ super_admin: "Super Admin", admin: "Admin", project_manager: "Project Manager", staff: "Staff", talent: "Talent" }[user?.role || ""] || user?.role?.replace(/_/g, " ") || "Team member");
 export const personalBasePath = (user: PermissionUser) => isAdmin(user) ? "/admin" : user?.role === "project_manager" ? "/dashboard/pm" : user?.role === "talent" ? "/dashboard/talent" : "/dashboard/staff";
+
+// Role names describe the workspace persona; managed permissions alone authorize surfaces.
+export const managedPermissions = (user: PermissionUser) => user?.role_details?.permissions_managed === true;
+export const canUseHRSurface = (user: PermissionUser, roles: string[]) => managedPermissions(user)
+  ? roles.some(role => can(user, `hr.${role}`))
+  : roles.includes(user?.role || "");
+export const pathCapabilities = (path: string): string[] => {
+  if (/^\/admin\/(talents|project-managers|jobs|applications|talent-vetting)(\/|$)/.test(path)) return ["hr.recruitment", "hr.recruitment.manage_all"];
+  if (path === "/admin/projects") return ["hr.projects.manage_all"];
+  if (path === "/admin/roles") return ["hr.super_admin"];
+  if (path === "/admin") return ["hr.admin", "hr.analytics"];
+  if (/^\/admin(\/|$)/.test(path)) return ["hr.admin"];
+  if (/^\/dashboard\/pm\/(post-job|manage-jobs|talents|applicants|applications|interviews)(\/|$)/.test(path)) return ["hr.project_manager", "hr.recruitment"];
+  if (/^\/dashboard\/pm\/(projects|project-invoices)(\/|$)/.test(path)) return ["hr.project_manager", "hr.projects.manage_assigned"];
+  return [];
+};
+export const canVisitHRPath = (user: PermissionUser, path: string) => !managedPermissions(user) || pathCapabilities(path).every(key => can(user, key));
+
+export const hasHRResource = (user: PermissionUser, permission: string, legacyRoles: string[]) => managedPermissions(user) ? can(user, permission) : legacyRoles.includes(user?.role || "");

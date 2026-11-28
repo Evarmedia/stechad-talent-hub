@@ -49,6 +49,8 @@ class WebSocketService {
         if (this.socket !== socket || apiService.getOrganization() !== organizationId) return;
         if (response?.data?.active_organization_id !== organizationId) {
           window.dispatchEvent(new CustomEvent("stechad:organization-unavailable"));
+        } else if (response.data.user?.role === null) {
+          window.dispatchEvent(new CustomEvent("stechad:product-unavailable"));
         } else socket.connect();
       } catch {
         if (this.socket === socket && apiService.getToken() && apiService.getOrganization() === organizationId) {

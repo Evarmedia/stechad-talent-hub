@@ -1,3 +1,4 @@
+import { canUseHRSurface, canVisitHRPath } from "@/lib/permissions";
 import { toast } from "@/hooks/use-toast";
 import { createContext, useContext, useEffect, useState } from "react";
 import apiService from "../../services/apiService.js";
@@ -70,7 +71,7 @@ export const AdminProvider = ({ children }) => {
     if (!token || !user || initialized) return;
 
     const init = async () => {
-      if (user && ["admin", "super_admin"].includes(user.role)) {
+      if (user && canUseHRSurface(user, ["admin", "super_admin"]) && canVisitHRPath(user, "/admin")) {
         try {
         setLoading(true);
           // Admin fetch their dashboard ONLY
@@ -98,7 +99,7 @@ export const AdminProvider = ({ children }) => {
   // ---------------------------
   const value = {
     adminDashboardData,
-    loading: loading || Boolean(token && user && !initialized && ['admin', 'super_admin'].includes(user.role)),
+    loading: loading || Boolean(token && user && !initialized && canUseHRSurface(user, ["admin", "super_admin"]) && canVisitHRPath(user, "/admin")),
     resetAdminDashboardState,
     refreshAll: async () => {
       setInitialized(false); // allow re-run
