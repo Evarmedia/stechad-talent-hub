@@ -17,7 +17,7 @@
   },
   "commands": {
     "unit": "npm test",
-    "browser": "npm run build && node scripts/phase2-browser-check.mjs && node scripts/phase3-browser-check.mjs"
+    "browser": "VITE_BACKEND_URL=/api npm run build && node scripts/phase2-browser-check.mjs && node scripts/phase3-browser-check.mjs"
   },
   "requiredCommands": [
     "unit",

@@ -472,4 +472,12 @@ stechad-talent-hub/
 
 Serve the actual `/platform-admin.html` file before the customer SPA fallback; `vercel.json` includes this exception. Backend OAuth return paths must allow `/google-auth` and `/platform-admin.html`. Both entries use the configurable `VITE_BACKEND_URL` (default `/api`); production origins/CORS/HTTPS remain deployment configuration. Shared identity storage and cross-tab coordination require the same origin. Separate deployment domains need a separately designed identity handoff; this phase provisions no hosting or cookie/domain migration.
 
-The internal application requires the backend session/platform migrations, explicit platform grant bootstrap and `PLATFORM_MFA_ENCRYPTION_KEY` configuration described by the backend runbook. No HR administrator is automatically promoted. Run `npm test`, `npm run build`, and `node scripts/phase2-browser-check.mjs` for the changed behavior. The browser check uses installed Google Chrome, an ephemeral local HTTP fixture and disposable browser profile; it never grants a real account or touches the application database.
+The internal application requires the backend session/platform migrations, explicit platform grant bootstrap and `PLATFORM_MFA_ENCRYPTION_KEY` configuration described by the backend runbook. No HR administrator is automatically promoted. Run `npm test` for unit/rendered tests. For isolated browser checks, build against the same-origin fixture API so local `.env` endpoints cannot redirect fixture requests:
+
+```bash
+VITE_BACKEND_URL=/api npm run build
+node scripts/phase2-browser-check.mjs
+node scripts/phase3-browser-check.mjs
+```
+
+The browser checks use installed Google Chrome, ephemeral local HTTP fixtures and disposable browser profiles; they never grant a real account or touch the application database.
