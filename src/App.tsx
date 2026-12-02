@@ -1,4 +1,5 @@
 import OrganizationProducts from "@/products/OrganizationProducts";
+import OrganizationBilling from "@/billing/OrganizationBilling";
 import { useLocation, Navigate } from "react-router-dom";
 import { useAuthContext } from "@/hooks/useAuthContext";
 import type { ReactNode } from "react";
@@ -81,6 +82,7 @@ function ProductSurface({ children }: { children: ReactNode }) {
   const location = useLocation(); const { pathname } = location;
   const { user } = useAuthContext();
   if (pathname === "/organization/products") return user ? <OrganizationProducts /> : <Navigate to="/login" state={{ from: location }} replace />;
+  if (pathname === "/organization/billing") return user ? <OrganizationBilling /> : <Navigate to="/login" state={{ from: location }} replace />;
   return <>{children}</>;
 }
 

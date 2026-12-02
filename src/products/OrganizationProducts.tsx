@@ -64,6 +64,7 @@ export default function OrganizationProducts() {
             Choose products for this organization. Activation does not assign
             members or grant access to HR records.
           </p>
+          {data?.can_manage && <Link className="mt-3 block text-sm text-primary underline" to="/organization/billing">Manage subscriptions and billing</Link>}
           {user?.role && (
             <Link
               to="/dashboard"
