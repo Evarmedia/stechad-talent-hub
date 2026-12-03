@@ -76,3 +76,11 @@ it('discards an old organization billing response after switching organizations'
   release?.(summary()); await new Promise(resolve => setTimeout(resolve, 10));
   expect(screen.getByText('Beta subscription')).toBeInTheDocument(); expect(screen.queryByText('HR Free', { selector: 'strong' })).not.toBeInTheDocument();
 });
+
+it('directs an effective cancellation to plan selection without offering renewal reversal', async () => {
+  transport(url => { expect(url).toBe('/organizations/a/billing'); const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: paid, status: 'canceled', stored_status: 'canceled', can_access: false, cancel_at_period_end: true }; return result; });
+  render(<App />);
+  expect(await screen.findByText('Cancellation has taken effect. Choose a free plan or start a new paid term below.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Keep subscription' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Review plan and price' })).toBeEnabled();
+});
