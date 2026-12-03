@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "backend": "/home/mosi/Desktop/personal/stechad/stechad-backend",
+  "frontend": "/home/mosi/Desktop/personal/stechad/stechad-talent-hub",
+  "frontendMode": "production",
+  "apiOrigin": "http://127.0.0.1:35235",
+  "frontendOrigin": "http://127.0.0.1:37929",
+  "checks": [
+    "global sign-in opens workspace with no HR providers or private HR requests",
+    "visual comparison normalizes source 1487x1058 to 1440x1024 at density 1",
+    "selected horizontal visual target uses actual free-plan seats and assigned role",
+    "entering HR refreshes authority; preserved role routes and fixed sidebar respect shared header; future product actions disabled",
+    "organization rename refreshes header; member pause/restore persists; invite validation and last-owner protection are clear",
+    "subscription management shares shell; organization switch drops previous summary and management navigation",
+    "390px layout preserves organization/product/account navigation without document overflow",
+    "no uncaught exceptions or console errors across verified journeys"
+  ],
+  "denials": [
+    {
+      "page": "owner",
+      "url": "http://127.0.0.1:35235/api/organizations/94cfa8c5-9b93-48c8-a11c-dbbbcda5b9e5/leave",
+      "status": 409
+    }
+  ],
+  "consoleErrors": [],
+  "requestCount": 80,
+  "processesStopped": true
+}
