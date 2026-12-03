@@ -22,3 +22,7 @@ Before triaging, read `docs/agents/triage-labels.md`.
 
 Use a single-context layout: root `GLOSSARY.md` and `docs/adr/`.
 Before exploring the codebase, read `docs/agents/domain.md`.
+
+### Design and UI
+
+Before proposing designs or changing UI, layout, styling, components or interaction flows in any app/package, read root `DESIGN.md`. It is the sole design and interaction contract; update it when intentional behavior changes. Keep verification evidence there and screenshots under `docs/` instead of creating parallel design/UX/QA Markdown files.

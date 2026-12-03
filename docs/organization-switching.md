@@ -10,4 +10,4 @@ Sockets send `auth.organization_id`. Changing the organization disconnects and r
 
 `/accept-invite?token=…` remains public while selection is absent. Signed-in existing identities accept with `{}` and their Bearer token, then load the joined organization's projection. Signed-out users can sign in and return to the full invitation URL, or create a new account using the existing password-policy form. A consumed new-account invitation does not replay after login.
 
-The contract is covered by the rendered `OrganizationBoundary` and `AcceptInvites` tests, role guard tests, API request/response boundary tests, and Socket.IO client boundary tests. Existing dashboard/HR feature suites remain enabled. `DESIGN.md` records runtime token ownership; `UX-CONTRACT.md` records the selection behavior.
+The contract is covered by the rendered `OrganizationBoundary` and `AcceptInvites` tests, role guard tests, API request/response boundary tests, and Socket.IO client boundary tests. Existing dashboard/HR feature suites remain enabled. Root `DESIGN.md` is the sole reference for runtime token ownership, selection behavior and design verification.

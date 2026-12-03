@@ -320,7 +320,7 @@ The integrated contract and migration/rollout notes are documented in the backen
 
 ## Managed sessions and internal administration (Phase 2)
 
-`src/services/apiService.js` retains `stechad_token`, `stechad_refresh_token` and `stechad_user`. Access tokens are short lived; the shared transport rotates opaque refresh credentials using `POST /auth/refresh-token` with `{refresh_token}`. Responses retain `{data:{token,refreshToken,session}}`. Same-instance singleflight and same-origin Web Locks coordinate refreshes. A bounded `409 REFRESH_ALREADY_ROTATED` wait adopts credentials saved by the winning tab; at most one bounded retry follows. Network failures preserve refresh credentials. Identity revisions reject stale HTTP and refresh completions after logout or a new sign-in, independently of tab-local organization revisions.
+`packages/platform-client/src/apiService.js` retains `stechad_token`, `stechad_refresh_token` and `stechad_user`. Access tokens are short lived; the shared transport rotates opaque refresh credentials using `POST /auth/refresh-token` with `{refresh_token}`. Responses retain `{data:{token,refreshToken,session}}`. Same-instance singleflight and same-origin Web Locks coordinate refreshes. A bounded `409 REFRESH_ALREADY_ROTATED` wait adopts credentials saved by the winning tab; at most one bounded retry follows. Network failures preserve refresh credentials. Identity revisions reject stale HTTP and refresh completions after logout or a new sign-in, independently of tab-local organization revisions.
 
 | Method | Endpoint | Frontend behavior |
 |---|---|---|

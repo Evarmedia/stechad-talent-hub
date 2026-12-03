@@ -1,11 +1,12 @@
 {
   "profile": "product-admin",
   "sourceRoots": [
-    "src/platform",
-    "src/products"
+    "apps/platform-admin/src",
+    "apps/customer/src/products",
+    "packages/ui/src"
   ],
   "locale": "en",
-  "canonicalMap": "UX-CONTRACT.md",
+  "canonicalMap": "DESIGN.md",
   "requiredCapabilities": [
     "Select/Listbox",
     "Form",
@@ -24,7 +25,7 @@
     "browser"
   ],
   "evidence": {
-    "crudFullFlow": "src/platform/PlatformApp.test.tsx",
-    "failurePaths": "src/products/OrganizationProducts.test.tsx"
+    "crudFullFlow": "apps/platform-admin/src/PlatformApp.test.tsx",
+    "failurePaths": "apps/customer/src/products/OrganizationProducts.test.tsx"
   }
 }

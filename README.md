@@ -56,7 +56,7 @@ The STECHAD Talent Hub is the responsive React web application for the STECHAD w
 
 ## Architecture
 
-The application is a browser-based single-page application. `App.tsx` composes providers, layouts, protected routes, public routes, and role dashboards.
+The frontend is an npm-workspace monorepo coordinated by Turborepo. Customer and internal-administration apps build independently, then compose into one same-origin static distribution. The customer shell owns public/workspace routes; its lazy HR module owns role routes and private data/chat providers.
 
 ```mermaid
 flowchart LR
@@ -77,7 +77,7 @@ Route guards enforce authentication and role or permission requirements. Context
 
 ## Prerequisites
 
-- Node.js 18 or newer
+- Node.js 22 or newer (npm 11 requires a compatible Node runtime)
 - npm
 - A running STECHAD backend
 - A modern browser
@@ -93,7 +93,7 @@ Route guards enforce authentication and role or permission requirements. Context
 2. Install dependencies:
 
    ```bash
-   npm install
+   npm ci
    ```
 
 3. Create the frontend environment file:
@@ -280,7 +280,7 @@ To perform a manual chat check:
 
 ### API service
 
-`src/services/apiService.js` is the shared Axios client. It provides:
+`packages/platform-client/src/apiService.js` is the shared Axios client. It provides:
 
 - Shared base URL
 - Bearer-token injection
@@ -311,11 +311,11 @@ Server state is also coordinated through TanStack React Query and remote-data ho
 
 ### UI system
 
-Shared primitives live in `src/components/ui/`. Role pages and feature components compose these primitives with Tailwind utility classes. The `@` alias resolves to `src/`.
+Shared primitives live in `packages/ui/src/components/` and are imported through `@stechad/ui` exports. Shared identity and transport use `@stechad/platform-client`. App-local files use relative imports; apps never import each other. Root `DESIGN.md` is the sole design and interaction contract.
 
 ## Testing
 
-Run the Vitest suite:
+Run workspace import/design checks and every workspace Vitest suite:
 
 ```bash
 npm test
@@ -323,7 +323,7 @@ npm test
 
 The test suite uses jsdom and Testing Library. Existing tests cover areas including protected routes, account settings, role permissions, workforce management, notifications, chat alerts, and selected dashboard workflows.
 
-Account-settings regressions keep automatic clock-out hidden, including when a staff account already has that preference enabled. Notification sounds, location privacy, and password changes remain covered through the rendered page. Run this coverage alone with `npm test -- src/pages/AccountSettings.test.tsx`.
+Account-settings regressions keep automatic clock-out hidden, including when a staff account already has that preference enabled. Notification sounds, location privacy, and password changes remain covered through the rendered page. Run this coverage alone with `npx vitest run apps/customer/src/pages/AccountSettings.test.tsx`.
 
 For the companion `stechad-backend` suite, install its dependencies and provision a disposable local PostgreSQL database in an isolated test cluster. The test database role must be able to create and drop schemas and tables. Never point test URLs at the application database. From the backend repository, set all three URLs before running:
 
@@ -350,7 +350,7 @@ Build:
 npm run build
 ```
 
-The production output is written to `dist/`.
+Turborepo builds `apps/customer/dist` and `apps/platform-admin/dist` independently. The composition step validates collisions and writes both entries and assets to root `dist/`. Root `.env`/`.env.production` remain the shared Vite environment source; build-time `VITE_BACKEND_URL` and `VITE_SOCKET_URL` participate in cache keys.
 
 Build the development mode bundle:
 
@@ -395,29 +395,24 @@ Use HTTPS for the backend, frontend, and Socket.IO endpoints. Restrict backend C
 
 ```text
 stechad-talent-hub/
-├── public/                 # Static public assets
-├── src/
-│   ├── App.tsx             # Providers and route declarations
-│   ├── main.tsx            # React entry point
-│   ├── components/         # Shared and feature components
-│   │   ├── chat/           # Chat-specific UI
-│   │   └── ui/             # shadcn/Radix primitives
-│   ├── hooks/
-│   │   └── contexts/       # Domain and chat providers
-│   ├── layouts/            # Public and dashboard layouts
-│   ├── lib/                # Permissions and client utilities
-│   ├── pages/              # Public and role dashboards
-│   ├── services/           # REST, chat, export, and Socket.IO clients
-│   ├── types/              # Shared TypeScript types
-│   └── utils/              # Browser utilities
-├── API_ENDPOINTS.md        # API integration notes
-├── vite.config.ts          # Vite server and alias configuration
-├── tailwind.config.ts      # Tailwind configuration
-└── vitest.config.ts        # Test configuration
+├── apps/
+│   ├── customer/src/       # Customer shell, public routes, products and billing
+│   │   └── hr/             # HR routes, persona pages, domain providers/services
+│   └── platform-admin/src/ # Internal app; no customer or HR providers
+├── packages/
+│   ├── ui/src/             # Shared controls, logo, styles and feedback
+│   └── platform-client/src/# Identity, transport and API contracts
+├── tooling/                # Shared Vite/Vitest config and boundary checks
+├── scripts/                # Same-origin composition, preview and browser checks
+├── public/                 # Common static assets and licensed fonts
+├── DESIGN.md               # Sole design, interaction and verification contract
+├── package-lock.json       # One lockfile for all workspaces
+└── turbo.json              # Workspace task graph
 ```
 
 ## Development Guidelines
 
+- Read root `DESIGN.md` before design or UI changes; update it rather than adding parallel design/UX Markdown.
 - Keep API base URL configuration in environment variables.
 - Reuse `apiService` and existing context providers rather than creating separate Axios clients.
 - Keep password policy and auth validation aligned with `stechad-backend/utils/passwordPolicy.js`.
@@ -481,3 +476,12 @@ node scripts/phase3-browser-check.mjs
 ```
 
 The browser checks use installed Google Chrome, ephemeral local HTTP fixtures and disposable browser profiles; they never grant a real account or touch the application database.
+
+
+## Workspace development and verification
+
+Run commands from this repository root. `npm run dev -- --host 127.0.0.1 --port 8080` serves the customer app and `/platform-admin.html` on the same development origin. `npm run dev:platform` is an internal-app-only development server; use the combined root server to test shared identity across entries. `npm run build --workspace @stechad/customer` and `npm run build --workspace @stechad/platform-admin` exercise independent builds; root `npm run build` composes the deployment output. Root `npm run preview -- --host 127.0.0.1 --port 4173` serves the composed output with the existing SPA fallback.
+
+`npm test` runs the architecture/design contract checks and all workspace test tasks. Use `npx vitest run <relocated-test-path>` for a focused test. `npm run check:boundaries` checks declared dependencies and rejects app-to-app or package-to-app source imports. Run `npm run typecheck` and `npm run lint` as well; the inherited baseline has 20 TypeScript errors and 41 ESLint errors / 14 warnings and must not be described as passing.
+
+Turborepo is pinned and uses local caching; no remote cache or new hosting is configured. See the official [npm workspace documentation](https://docs.npmjs.com/cli/v11/using-npm/workspaces/) and [Turborepo repository conventions](https://turborepo.dev/docs/crafting-your-repository/structuring-a-repository) for tooling mechanics.
