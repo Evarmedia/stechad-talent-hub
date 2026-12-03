@@ -17,7 +17,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthContext } from "../hooks/useAuthContext";
 
-export function AppNavbar() {
+export function AppNavbar({ compact = false }: { compact?: boolean }) {
   const { user, logout } = useAuthContext();
   const {
     resetTalentState,
@@ -115,17 +115,15 @@ export function AppNavbar() {
     <header className="w-full shadow-sm sticky top-0 z-40 bg-white flex items-center justify-between h-[56px] px-4 md:px-8">
       <div className="flex items-center gap-2">
         <SidebarTrigger className="mr-2" />
-        <Link to="/" className="flex items-center gap-2">
+        {!compact && <Link to="/" className="flex items-center gap-2">
           <STECHADLogo size={32} />
           <span className="ml-1 font-bold text-xl text-primary hidden md:inline lg:inline">STECHAD</span>
-        </Link>
+        </Link>}
         <span className="ml-4 text-muted-foreground font-medium text-base hidden md:inline">| {currentRole}</span>
       </div>
       <nav className="flex gap-2 md:gap-4 items-center text-sm">
-        <OrganizationSwitcher />
-        <span className="text-muted-foreground hidden md:inline">
-          Welcome, {user?.first_name}
-        </span>
+        {!compact && <OrganizationSwitcher />}
+        {!compact && <span className="text-muted-foreground hidden md:inline">Welcome, {user?.first_name}</span>}
         {showNotifications && (
           <DropdownMenu open={notifOpen} onOpenChange={handleNotificationsToggle}>
             <DropdownMenuTrigger asChild>
@@ -225,10 +223,10 @@ export function AppNavbar() {
           <User />
         </Link>
         
-        { user ? (<button onClick={handleLogout} className="hover:underline text-muted-foreground hidden md:inline-block">
+        { !compact && user ? (<button onClick={handleLogout} className="hover:underline text-muted-foreground hidden md:inline-block">
           Logout
         </button>) : (<></>)}
-        {user ? (<button onClick={handleLogout} className="hover:underline text-muted-foreground md:hidden">
+        {!compact && user ? (<button onClick={handleLogout} className="hover:underline text-muted-foreground md:hidden">
           <LogOut className="h-5 w-5 text-slate-700" />
         </button>) : (<></>)}
         

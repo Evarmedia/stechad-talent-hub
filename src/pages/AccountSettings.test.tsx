@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AccountSettings from "./AccountSettings";
+import websocketService from "@/services/websocketService";
 import { AuthProvider } from "@/hooks/useAuthContext";
 const mocks = vi.hoisted(() => ({ get: vi.fn(), putNoId: vi.fn(), post: vi.fn(), setToken: vi.fn(), setRefreshToken: vi.fn(), permission: vi.fn() }));
 vi.mock("@/services/apiService", () => ({ default: { ...mocks, getToken: () => "test-token" } }));
@@ -60,6 +61,16 @@ describe("account settings", () => {
     mocks.post.mockResolvedValueOnce({ data: { token: "replacement", refreshToken: "replacement-refresh" } }); fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() => expect(mocks.setToken).toHaveBeenCalledWith("replacement")); expect(mocks.setRefreshToken).toHaveBeenCalledWith("replacement-refresh");
     expect(screen.getByLabelText("Current password")).toHaveValue("");
+    expect(websocketService.connect).not.toHaveBeenCalled();
+  });
+  it("changes a membership-only account password without opening an HR socket", async () => {
+    mocks.get.mockResolvedValue({ success: true, data: { user: { ...user, role: null } } });
+    mocks.post.mockResolvedValue({ data: { token: "replacement", refreshToken: "refresh" } });
+    show(); await screen.findByLabelText("Current password");
+    for (const [label, value] of [["Current password", "current-password"], ["New password", "new-password"], ["Confirm new password", "new-password"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await waitFor(() => expect(mocks.setToken).toHaveBeenCalledWith("replacement"));
+    expect(websocketService.connect).not.toHaveBeenCalled();
   });
   it("toggles visibility for each change-password field", async () => {
     show();

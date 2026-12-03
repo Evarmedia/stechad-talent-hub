@@ -11,7 +11,7 @@ import api from '@/services/apiService';
 import { getErrorMessage } from '@/lib/errors';
 import { type BillingSummary, type Quote, type Payment, money, date } from './types';
 const selectClass = 'min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm';
-export default function OrganizationBilling() {
+export default function OrganizationBilling({ embedded = false }: { embedded?: boolean }) {
   const { activeOrganizationId, user, logout, selectOrganization } = useAuthContext();
   const base = `organizations/${encodeURIComponent(activeOrganizationId)}/billing`;
   const [data, setData] = useState<BillingSummary | null>(null);
@@ -67,8 +67,8 @@ export default function OrganizationBilling() {
     finally { if (request === sequence.current) setBusy(false); }
   };
   return <div className="min-h-screen bg-muted/40">
-    <header className="border-b bg-background p-4"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3"><span className="font-montserrat font-bold text-primary">STECHAD</span><OrganizationSwitcher /><Button variant="outline" onClick={() => void logout()}>Sign out</Button></div></header>
-    <main className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
+    {!embedded && <header className="border-b bg-background p-4"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3"><span className="font-montserrat font-bold text-primary">STECHAD</span><OrganizationSwitcher /><Button variant="outline" onClick={() => void logout()}>Sign out</Button></div></header>}
+    <main id="workspace-main" tabIndex={-1} className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Organization billing</h1><p className="mt-2 text-sm text-muted-foreground">Manage subscriptions, seats and payment history for this organization.</p></div><Link className="text-primary underline" to="/organization/products">Organization products</Link></div>
       {error && <p role="alert" className="rounded-md border border-destructive/30 bg-background p-4 text-destructive">{error}</p>}
       {message && <p role="status">{message}</p>}

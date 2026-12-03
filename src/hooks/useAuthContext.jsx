@@ -94,8 +94,8 @@ export const AuthProvider = ({ children }) => {
   // --------------------------
   // GOOGLE LOGIN (REDIRECT FLOW)
   // --------------------------
-  const googleLogin = async () => {
-    window.location.assign(await googleSignInUrl());
+  const googleLogin = async (destination = '/workspace') => {
+    window.location.assign(await googleSignInUrl('/google-auth', destination));
   };
 
   const updateUser = useCallback((updatedUser) => {

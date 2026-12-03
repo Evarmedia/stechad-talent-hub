@@ -50,27 +50,7 @@ const Login = () => {
       const response = await login(form.email, form.password, form.role);
       toast({ title: `Welcome ${response.data?.user?.first_name} ${response.data?.user?.last_name}`, description: "Login successful!" });
 
-      // Navigate based on role and onboarding status
-      if (from !== "/") {
-        navigate(from, { replace: true });
-      } else {
-        if (response.data.user.role === "talent") {
-          // Check if talent has completed onboarding
-          // if (!response.data.user.talent.is_onboarded) {
-          //   navigate("/onboarding");
-          // } else {
-          navigate("/dashboard/talent");
-          // }
-        } else if (response.data.user.role === "project_manager") {
-          navigate("/dashboard/pm");
-        } else if (response.data.user.role === "staff") {
-          navigate("/dashboard/staff");
-        } else if (["admin", "super_admin"].includes(response.data.user.role)) {
-          navigate("/admin");
-        } else {
-          navigate("/dashboard/staff");
-        }
-      }
+      navigate(from !== '/' ? from : '/workspace', { replace: true });
     } catch (error) {
       setError(error.message || "Invalid credentials");
       // Keep user on page to edit credentials; avoid throwing to React boundary
@@ -140,7 +120,7 @@ const Login = () => {
               type="button"
               className="flex items-center px-4 py-2 border border-border rounded-md text-sm font-semibold hover:bg-muted cursor-pointer"
               disabled={authLoading}
-              onClick={googleLogin}
+              onClick={() => void googleLogin(from !== '/' ? from : '/workspace')}
             >
               <img src="https://img.icons8.com/external-those-icons-flat-those-icons/96/external-Google-logos-and-brands-those-icons-flat-those-icons.png" alt="Google" className="w-5 h-5 mr-2" />
               Google

@@ -1,6 +1,6 @@
 import Login from "./Login";
 import { beforeEach, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/hooks/useAuthContext";
@@ -34,7 +34,7 @@ it("lets an authenticated existing identity accept without changing a password",
   expect(screen.queryByPlaceholderText("Enter new password")).not.toBeInTheDocument();
   expect(screen.getByText(/sam@example.test/)).toBeInTheDocument();
   fireEvent.click(accept);
-  expect(await screen.findByRole("heading", { name: "Joined organization" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Joined organization" })).toBeInTheDocument());
   expect(submitted).toEqual({ payload: {}, bearer: "Bearer existing-identity" });
   expect(api.getToken()).toBe("existing-identity"); expect(api.getOrganization()).toBe("b");
 });
@@ -61,7 +61,7 @@ it("returns from existing-account sign-in with the invitation bearer intact", as
   fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "Existing123!" } });
   fireEvent.click(screen.getByRole("button", { name: "Login" }));
   fireEvent.click(await screen.findByRole("button", { name: "Accept invitation" }));
-  expect(await screen.findByRole("heading", { name: "Joined organization" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Joined organization" })).toBeInTheDocument());
   expect(acceptanceUrl).toBe(`/auth/accept-invite/${token}`);
   expect(submitted.payload).toEqual({});
 });
