@@ -40,7 +40,7 @@ The product is an employment operations workspace for staff, talent, project man
 
 The existing application uses English. The repository provides no separate locale or Japan-market contract. Desktop administration and narrow-screen employee access share the same controls and copy. Organization selection should remain quiet, recognizable and keyboard operable.
 
-Runtime tokens remain canonical: `tailwind.config.ts` owns the palette, families, radii and smooth shadow; `src/index.css` owns the document font and scrollbar baseline. This file mirrors those values and does not generate CSS. Match each `colors` key to the equivalent Tailwind token (`danger` maps to `destructive`); match `typography.sans` to the document stack and `typography.display` to `font-montserrat`. Spacing entries describe the selection panel's `p-6` and `space-y-5` utilities.
+Runtime tokens remain canonical: `tailwind.config.ts` owns the palette, families, radii and smooth shadow; `src/index.css` owns the document font faces and scrollbar baseline; licensed Inter/Montserrat WOFF2 assets are served from `public/fonts/`. This file mirrors those values and does not generate CSS. Match each `colors` key to the equivalent Tailwind token (`danger` maps to `destructive`); match `typography.sans` to the document stack and `typography.display` to `font-montserrat`. Spacing entries describe the selection panel's `p-6` and `space-y-5` utilities.
 
 ## Colors
 
@@ -52,7 +52,7 @@ Use the existing Inter/Roboto/sans-serif document stack for body copy, labels an
 
 ## Layout
 
-Retain the existing sidebar and 56px navbar. The organization selector occupies a bounded 128px column on narrow screens, 180px on small screens and 240px on desktop; its label remains visible. The selection panel uses a 28rem maximum width with 1rem outer padding and 1.5rem inner padding. Do not constrain existing feature panels or change their scroll owner.
+HR retains its contextual sidebar and 56px toolbar beneath the shared customer header. The organization selector occupies a bounded 128px column on narrow screens, 180px on small screens and 240px on desktop; its label remains visible. The selection panel uses a 28rem maximum width with 1rem outer padding and 1.5rem inner padding. Do not constrain existing feature panels or change their scroll owner.
 
 ## Elevation & Depth
 
@@ -80,3 +80,12 @@ Keep existing Lucide iconography and shared toast owners. The switch flow uses p
 The separate internal administration entry reuses this office-directory vocabulary: burgundy identity/navigation, white bordered cards, native tables, wrapping labels, and a muted page surround. Its signature is an explicit “Internal administration” label and a permission-limited navigation strip; it adds no marketing illustration, alternate palette, customer sidebar or HR providers. Native status/role selects deliberately retain operating-system popup geometry and keyboard behavior. Lists own horizontal overflow; forms keep natural document scrolling. `ReasonDialog` composes the existing Radix alert-dialog and Button owners for audited security changes. `SecretField` owns masked platform setup keys/codes and reveal controls; provisioning material is held only in mounted component state.
 
 Organization products uses the same quiet operational shell and bounded white cards as internal administration, with the existing organization switcher in its header. Catalog entries state actual activation/access status; coming-soon products have no action. Assignment tables own horizontal overflow, while local role and template forms retain document/dialog scrolling. Shared Button supplies pointer, active, focus and disabled behavior. No new palette, fonts, decorative media or tenant branding is introduced.
+
+
+## Unified customer workspace (Phase 5)
+
+The selected horizontal design is `docs/phase5/selected-layout.png`; `future-products.png` is an illustrative future suite only. `WorkspaceHeader` owns common customer navigation and the existing native organization selector. Its adjacent product menu loads current access on opening and provides a workspace return. `WorkspaceHome` owns the restrained burgundy HR entry panel, manager-only subscription summary and joined coming-soon directory. No fictional counts, cross-product charts or active future products appear in the application.
+
+`src/workspace/workspace.css` maps the existing palette and spacing to the approved composition. Desktop uses a full-width white surface, a compact selector/account row and horizontal navigation. Narrow screens wrap selectors into two columns, keep navigation in its own horizontal scroll area and stack the product/subscription areas. Page overflow must never hide organization or account controls. HR's fixed sidebar uses the measured shared-header height so it cannot cover global navigation. Existing feature panels retain their scroll owners.
+
+Organization settings uses existing controls and confirmation dialogs, with a single member table owning horizontal overflow. Product and billing workflows reuse their existing components without duplicate page headers. Account security is global; HR notification/location preferences require HR authority. Standard status text carries meaning independently of color. No decorative motion is added.

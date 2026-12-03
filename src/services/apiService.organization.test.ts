@@ -46,3 +46,17 @@ it("clears global credentials when identity authentication is rejected", async (
   await expect(api.get("auth/me")).rejects.toMatchObject({ status: 401 });
   expect(api.getToken()).toBeNull(); expect(api.getOrganization()).toBeNull();
 });
+
+it.each(['auth/preferences', '/auth/preferences/', 'auth/PREFERENCES'])('keeps HR preferences %s scoped and discards an older organization response', async resource => {
+  api.setToken('preferences-identity'); api.setOrganization('org-a');
+  let finish: ((value: AxiosResponse) => void) | undefined;
+  let sent: InternalAxiosRequestConfig | undefined;
+  api.api.defaults.adapter = config => { sent = config; return new Promise(resolve => { finish = resolve; }); };
+  const request = api.putNoId(resource, { notification_sound_enabled: false });
+  const rejected = expect(request).rejects.toMatchObject({ code: 'ORGANIZATION_CHANGED' });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(sent?.headers['X-Organization-Id']).toBe('org-a');
+  api.setOrganization('org-b');
+  finish?.({ config: sent!, data: { success: true, data: { user: { notification_sound_enabled: false } } }, status: 200, statusText: 'OK', headers: {} });
+  await rejected;
+});

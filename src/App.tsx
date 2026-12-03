@@ -1,3 +1,7 @@
+import WorkspaceHeader from "@/workspace/WorkspaceHeader";
+import WorkspaceHome from "@/workspace/WorkspaceHome";
+import OrganizationSettings from "@/workspace/OrganizationSettings";
+import { isWorkspacePath } from "@/workspace/navigation";
 import OrganizationProducts from "@/products/OrganizationProducts";
 import OrganizationBilling from "@/billing/OrganizationBilling";
 import { useLocation, Navigate } from "react-router-dom";
@@ -81,8 +85,13 @@ const queryClient = new QueryClient();
 function ProductSurface({ children }: { children: ReactNode }) {
   const location = useLocation(); const { pathname } = location;
   const { user } = useAuthContext();
-  if (pathname === "/organization/products") return user ? <OrganizationProducts /> : <Navigate to="/login" state={{ from: location }} replace />;
-  if (pathname === "/organization/billing") return user ? <OrganizationBilling /> : <Navigate to="/login" state={{ from: location }} replace />;
+  if (isWorkspacePath(pathname)) {
+    if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
+    const path = pathname.replace(/\/$/, '');
+    return <TooltipProvider><Toaster /><Sonner /><WorkspaceHeader />{
+      path === '/workspace' ? <WorkspaceHome /> : path === '/organization/products' ? <OrganizationProducts embedded /> : path === '/organization/billing' ? <OrganizationBilling embedded /> : path === '/organization/settings' ? <OrganizationSettings /> : <main id="workspace-main" tabIndex={-1}><AccountSettings /></main>
+    }</TooltipProvider>;
+  }
   return <>{children}</>;
 }
 

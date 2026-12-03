@@ -9,7 +9,7 @@ import api from "@/services/apiService";
 import { getErrorMessage } from "@/lib/errors";
 import ProductAccess from "./ProductAccess";
 import type { Product } from "./types";
-export default function OrganizationProducts() {
+export default function OrganizationProducts({ embedded = false }: { embedded?: boolean }) {
   const { activeOrganizationId, user, logout } = useAuthContext();
   const [data, setData] = useState<{
     products: Product[];
@@ -46,7 +46,7 @@ export default function OrganizationProducts() {
   }, [base, reload]);
   return (
     <div className="min-h-screen bg-muted/40">
-      <header className="border-b bg-background p-4">
+      {!embedded && <header className="border-b bg-background p-4">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
           <span className="font-montserrat font-bold text-primary">
             STECHAD
@@ -56,8 +56,8 @@ export default function OrganizationProducts() {
             Sign out
           </Button>
         </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
+      </header>}
+      <main id="workspace-main" tabIndex={-1} className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
         <div>
           <h1 className="text-2xl font-semibold">Organization products</h1>
           <p className="mt-2 text-sm text-muted-foreground">

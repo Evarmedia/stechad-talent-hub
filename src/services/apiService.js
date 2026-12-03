@@ -169,7 +169,9 @@ class ApiService {
 
   requestConfig(resource) {
     const path = String(resource || "").replace(/^\/+/, "");
-    const global = path.startsWith("platform/") || (path.startsWith("auth/") && path !== "auth/me");
+    const normalized = path.split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase();
+    const tenantAuth = ['auth/me', 'auth/preferences'].includes(normalized);
+    const global = normalized.startsWith("platform/") || (normalized.startsWith("auth/") && !tenantAuth);
     return { ...this.organizationConfig(), _identityRevision: this.identityRevision(), _globalIdentity: global, _organizationId: global ? null : this.getOrganization() };
   }
 

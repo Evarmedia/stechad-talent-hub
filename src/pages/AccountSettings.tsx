@@ -128,7 +128,7 @@ export default function AccountSettings({
           {error}
         </p>
       )}
-      <Card>
+      {user?.role && <Card>
         <CardHeader>
           <CardTitle>Preferences</CardTitle>
         </CardHeader>
@@ -187,7 +187,7 @@ export default function AccountSettings({
             />
           </div>
         </CardContent>
-      </Card>
+      </Card>}
       <SessionControls />
       <Card>
         <CardHeader>

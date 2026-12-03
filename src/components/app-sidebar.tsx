@@ -101,7 +101,7 @@ export function AppSidebar() {
     .sort((first, second) => second.to.length - first.to.length)[0]?.to;
   
   return (
-    <Sidebar>
+    <Sidebar className="hr-product-sidebar">
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>
