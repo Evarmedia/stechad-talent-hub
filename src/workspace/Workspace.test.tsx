@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import App from '@/App';
 import api from '@/services/apiService';
@@ -93,4 +93,18 @@ it('validates invitation email with focus before sending a request', async () =>
   expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.');
   expect(screen.getByLabelText('Email address')).toHaveFocus();
   expect(calls.some(call => call.url.endsWith('/invitations'))).toBe(false);
+});
+
+it('revalidates history navigation into HR before mounting private providers', async () => {
+  active = true;
+  render(<App />); await screen.findByText('3 of 5 seats assigned');
+  const initialSessionCalls = calls.filter(call => call.url === '/auth/me').length;
+  active = false;
+  await act(async () => {
+    window.history.pushState({}, '', '/admin');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(await screen.findByText(/HR access is unavailable in this organization/)).toBeInTheDocument();
+  expect(calls.filter(call => call.url === '/auth/me')).toHaveLength(initialSessionCalls + 1);
+  expect(calls.every(call => call.url === '/auth/me' || call.url === '/organizations/a/products')).toBe(true);
 });

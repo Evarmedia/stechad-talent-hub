@@ -8,7 +8,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuthContext } from "@/hooks/useAuthContext";
 import { getErrorMessage } from "@/lib/errors";
 import apiService from "@/services/apiService";
-import websocketService from "@/services/websocketService";
 import { requestBrowserLocationPermission } from "@/utils/locationPermission";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
@@ -88,8 +87,6 @@ export default function AccountSettings({
       const result = await apiService.post("auth/edit-password", password);
       apiService.setToken(result.data.token);
       apiService.setRefreshToken(result.data.refreshToken);
-      websocketService.disconnect();
-      websocketService.connect();
       setPassword({ old_password: "", new_password: "", confirm_password: "" });
       setVisiblePasswords({
         old_password: false,

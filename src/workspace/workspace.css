@@ -64,7 +64,7 @@
   .workspace-selectors > label select, .workspace-product-picker .workspace-product-trigger { min-width: 160px; max-width: 190px; }
   .workspace-brand { font-size: 22px; gap: 8px; }
   .workspace-account { gap: 10px; }
-  .workspace-signout { display: none; }
+  .workspace-account .workspace-signout { display: none; }
   .workspace-nav { gap: 4px; margin: 0 20px; }
   .workspace-nav a { padding: 0 18px; font-size: 15px; }
   .workspace-launch { padding: 32px; gap: 22px; }

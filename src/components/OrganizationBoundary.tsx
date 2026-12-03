@@ -1,6 +1,6 @@
 import { isWorkspacePath } from "@/workspace/navigation";
 import { Link, useLocation } from "react-router-dom";
-import { Fragment, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthContext } from "@/hooks/useAuthContext";
 import { Button } from "@/components/ui/button";
@@ -11,15 +11,32 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
   const { pathname } = useLocation();
   const managementPath = isWorkspacePath(pathname);
   const globalAccountPath = pathname === "/settings";
+  const publicPath = /^\/(accept-invite|forgot-password|reset-password|verify-otp|google-auth|talent-signup|login|landing)(\/|$)/.test(pathname);
+  const surface = managementPath ? "workspace" : publicPath ? "public" : "hr";
+  const [checkedSurface, setCheckedSurface] = useState(surface);
+  const refreshing = useRef(false);
+  const currentSurface = useRef(surface);
+  currentSurface.current = surface;
+  // History navigation must pass the same fresh-authority gate as Open HR.
+  // Keep this gate outside the tenant-keyed subtree so a refresh cannot remount it.
+  const enteringHR = surface === "hr" && checkedSurface !== "hr" && Boolean(user && activeOrganizationId);
+  useEffect(() => {
+    if (surface !== "hr") { setCheckedSurface(surface); return; }
+    if (!enteringHR || refreshing.current) return;
+    refreshing.current = true;
+    void selectOrganization(activeOrganizationId).finally(() => {
+      refreshing.current = false;
+      setCheckedSurface(currentSurface.current);
+    });
+  }, [surface, enteringHR, activeOrganizationId, selectOrganization]);
   useEffect(() => {
     if (organizationLoading || loading) document.title = "Loading organization | STECHAD";
     else if (!managementPath && user && organizations !== null && (!activeOrganizationId || !user.role)) document.title = "Choose an organization | STECHAD";
   }, [loading, organizationLoading, user, organizations, activeOrganizationId, pathname, managementPath]);
   const authority = JSON.stringify([user?.role, user?.role_details?.role_id, user?.effective_permissions]);
   useLayoutEffect(() => { void cache.cancelQueries(); cache.clear(); }, [cache, tenantVersion, activeOrganizationId, user?.user_id, authority]);
-  if (loading || organizationLoading) return <main className="flex min-h-screen items-center justify-center p-6" role="status">Loading organization…</main>;
+  if (loading || organizationLoading || enteringHR) return <main className="flex min-h-screen items-center justify-center p-6" role="status">Loading organization…</main>;
   // Invitation and account recovery remain available before choosing HR access.
-  const publicPath = /^\/(accept-invite|forgot-password|reset-password|verify-otp|google-auth|talent-signup|login|landing)(\/|$)/.test(pathname);
   if (user && organizations !== null && (!activeOrganizationId || (!user.role && !managementPath)) && !publicPath && !globalAccountPath) return <main className="flex min-h-screen items-center justify-center bg-muted p-4">
     <section className="w-full max-w-md space-y-5 rounded-xl border border-border bg-background p-6 shadow-smooth">
       <div><h1 className="text-xl font-semibold">Choose an organization</h1><p className="mt-2 text-sm text-text-muted">{activeOrganizationId ? "HR access is unavailable in this organization. Choose another organization or contact your organization administrator." : "Choose where you want to work. Your access is specific to each organization."}</p></div>
