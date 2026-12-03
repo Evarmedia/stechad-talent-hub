@@ -1,0 +1,20 @@
+{
+  "name": "@stechad/platform-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "axios": "^1.12.2"
+  },
+  "exports": {
+    "./errors": "./src/errors.ts",
+    "./contracts/products": "./src/contracts/products.ts",
+    "./contracts/billing": "./src/contracts/billing.ts",
+    "./identityAuth": "./src/identityAuth.ts",
+    "./apiService": "./src/apiService.js"
+  },
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts --passWithNoTests",
+    "lint": "eslint src"
+  }
+}

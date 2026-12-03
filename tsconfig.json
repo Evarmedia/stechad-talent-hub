@@ -7,7 +7,7 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./apps/customer/src/*"]
     },
     "noImplicitAny": false,
     "noUnusedParameters": false,

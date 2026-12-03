@@ -1,0 +1,19 @@
+{
+  "name": "@stechad/platform-admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@stechad/platform-client": "*",
+    "@stechad/ui": "*",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts --passWithNoTests",
+    "lint": "eslint src",
+    "build": "vite build --config vite.config.ts",
+    "build:dev": "vite build --mode development --config vite.config.ts",
+    "dev": "vite --config vite.config.ts"
+  }
+}

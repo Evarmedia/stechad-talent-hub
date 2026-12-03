@@ -1,0 +1,45 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": [
+    "tooling/**",
+    "tailwind.config.ts",
+    "postcss.config.js",
+    "vitest.config.ts",
+    "tsconfig*.json",
+    "public/**",
+    ".env*"
+  ],
+  "globalEnv": [
+    "VITE_BACKEND_URL",
+    "VITE_SOCKET_URL"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "build:dev": {
+      "dependsOn": [
+        "^build:dev"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "test": {
+      "cache": false,
+      "outputs": []
+    },
+    "lint": {
+      "outputs": []
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

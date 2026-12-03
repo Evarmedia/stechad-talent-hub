@@ -3,13 +3,11 @@ import animate from "tailwindcss-animate";
 
 export default {
   darkMode: ["class"],
-  content: [
-    "./pages/**/*.{ts,tsx}",
-    "./components/**/*.{ts,tsx}",
-    "./layouts/**/*.{ts,tsx}",
-    "./app/**/*.{ts,tsx}",
-    "./src/**/*.{ts,tsx}",
-  ],
+  content: { relative: true, files: [
+    "./apps/*/src/**/*.{ts,tsx,js,jsx}",
+    "./packages/ui/src/**/*.{ts,tsx,js,jsx}",
+    "./packages/platform-client/src/contracts/**/*.{ts,tsx}",
+  ] },
   prefix: "",
   theme: {
     container: {

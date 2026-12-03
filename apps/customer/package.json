@@ -1,0 +1,26 @@
+{
+  "name": "@stechad/customer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@stechad/platform-client": "*",
+    "@stechad/ui": "*",
+    "@tanstack/react-query": "^5.56.2",
+    "date-fns": "^3.6.0",
+    "lucide-react": "^0.462.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2",
+    "socket.io-client": "^4.8.4",
+    "sonner": "^1.5.0",
+    "xlsx": "^0.18.5"
+  },
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts --passWithNoTests",
+    "lint": "eslint src",
+    "build": "vite build --config vite.config.ts",
+    "build:dev": "vite build --mode development --config vite.config.ts",
+    "dev": "vite --config vite.config.ts"
+  }
+}

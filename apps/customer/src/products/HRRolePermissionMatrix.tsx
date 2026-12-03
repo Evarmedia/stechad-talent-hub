@@ -1,0 +1,211 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
+import { Switch } from "@stechad/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@stechad/ui/table";
+import { useAuthContext } from "../hooks/useAuthContext";
+import { canUseHRSurface, managedPermissions } from "../hr/lib/permissions";
+import ReasonDialog from "@stechad/ui/ReasonDialog";
+import api from "@stechad/platform-client/apiService";
+type MatrixRole = {
+  role_id: string;
+  role_key: string;
+  name: string;
+  is_system: boolean;
+  permissions_managed?: boolean;
+  permission_keys: string[];
+};
+type MatrixPermission = {
+  id: string;
+  key: string;
+  name: string;
+  super_admin?: boolean;
+  admin?: boolean;
+  project_manager?: boolean;
+  staff?: boolean;
+};
+type Change = {
+  label: string;
+  enabled: boolean;
+  resource: string;
+  id: string;
+  payload: Record<string, unknown>;
+};
+export default function HRRolePermissionMatrix({
+  roles,
+  permissions,
+  busy,
+  onLegacySystemChange,
+  onLegacyCustomChange,
+  onSaved,
+}: {
+  roles: MatrixRole[];
+  permissions: MatrixPermission[];
+  busy: boolean;
+  onLegacySystemChange: (
+    permission: MatrixPermission,
+    role: string,
+    enabled: boolean,
+  ) => void;
+  onLegacyCustomChange: (role: MatrixRole, keys: string[]) => void;
+  onSaved: () => Promise<void>;
+}) {
+  const { user } = useAuthContext();
+  const [change, setChange] = useState<Change | null>(null);
+  const managed =
+    managedPermissions(user) || roles.some((role) => role.permissions_managed);
+  const value = (
+    roleKey: "super_admin" | "admin" | "project_manager" | "staff",
+    permission: MatrixPermission,
+  ) => {
+    const local = roles.find((role) => role.role_key === roleKey);
+    return managed && local
+      ? local.permission_keys.includes(permission.key)
+      : Boolean(permission[roleKey]);
+  };
+  const systemChange = (
+    permission: MatrixPermission,
+    role: string,
+    enabled: boolean,
+  ) => {
+    if (managed)
+      setChange({
+        label: `${permission.name} for ${role === "super_admin" ? "Super Admin" : role.replace(/_/g, " ")}`,
+        enabled,
+        resource: "admin/role-permissions",
+        id: permission.id,
+        payload: { [role]: enabled },
+      });
+    else onLegacySystemChange(permission, role, enabled);
+  };
+  const customChange = (
+    permission: MatrixPermission,
+    role: MatrixRole,
+    enabled: boolean,
+  ) => {
+    const keys = enabled
+      ? [...role.permission_keys, permission.key]
+      : role.permission_keys.filter((key) => key !== permission.key);
+    if (managed)
+      setChange({
+        label: `${permission.name} for ${role.name}`,
+        enabled,
+        resource: "admin/roles",
+        id: role.role_id,
+        payload: { permission_keys: keys },
+      });
+    else onLegacyCustomChange(role, keys);
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Role permissions</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-4 text-sm text-muted-foreground">
+          {managed
+            ? "Managed role permissions are explicit. HR administrators can edit Admin, Project Manager and Staff grants; the Super Admin capability is required for protected Super Admin and custom role grants. Changes apply to assigned members after confirmation."
+            : "Admins can configure permissions for Admin, Project Manager, and Staff roles. Only Super Admin can change custom role permissions. Super Admin permissions are always enabled and cannot be changed."}
+        </p>
+        {managed && (
+          <Link
+            to="/organization/products"
+            className="mb-4 inline-block text-sm text-primary underline"
+          >
+            Manage organization product roles and templates
+          </Link>
+        )}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Permission</TableHead>
+              <TableHead>Super Admin</TableHead>
+              <TableHead>Admin</TableHead>
+              <TableHead>Project Manager</TableHead>
+              <TableHead>Staff</TableHead>
+              {roles
+                .filter((role) => !role.is_system)
+                .map((role) => (
+                  <TableHead key={role.role_id}>{role.name}</TableHead>
+                ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {permissions.map((permission) => (
+              <TableRow key={permission.id}>
+                <TableCell>{permission.name}</TableCell>
+                <TableCell>
+                  <Switch
+                    checked={managed ? value("super_admin", permission) : true}
+                    disabled={
+                      !managed ||
+                      busy ||
+                      !canUseHRSurface(user, ["super_admin"])
+                    }
+                    onCheckedChange={(enabled) =>
+                      systemChange(permission, "super_admin", enabled)
+                    }
+                    aria-label={`${permission.name} for Super Admin`}
+                  />
+                </TableCell>
+                {(["admin", "project_manager", "staff"] as const).map(
+                  (role) => (
+                    <TableCell key={role}>
+                      <Switch
+                        disabled={
+                          busy ||
+                          !canUseHRSurface(user, ["admin", "super_admin"])
+                        }
+                        checked={value(role, permission)}
+                        onCheckedChange={(enabled) =>
+                          systemChange(permission, role, enabled)
+                        }
+                        aria-label={`${permission.name} for ${role.replace("_", " ")}`}
+                      />
+                    </TableCell>
+                  ),
+                )}
+                {roles
+                  .filter((role) => !role.is_system)
+                  .map((role) => (
+                    <TableCell key={role.role_id}>
+                      <Switch
+                        disabled={
+                          busy || !canUseHRSurface(user, ["super_admin"])
+                        }
+                        checked={role.permission_keys.includes(permission.key)}
+                        onCheckedChange={(enabled) =>
+                          customChange(permission, role, enabled)
+                        }
+                        aria-label={`${permission.name} for ${role.name}`}
+                      />
+                    </TableCell>
+                  ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {change && (
+          <ReasonDialog
+            requireReason={false}
+            title={`${change.enabled ? "Enable" : "Disable"} role permission`}
+            description={`${change.enabled ? "Enable" : "Disable"} ${change.label}? This updates the local role and takes effect for assigned members. Other organizations retain their settings.`}
+            action="Confirm permission change"
+            onClose={() => setChange(null)}
+            onConfirm={async () => {
+              await api.put(change.resource, change.id, change.payload);
+              await onSaved();
+            }}
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
