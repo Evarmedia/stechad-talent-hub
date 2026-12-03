@@ -1,0 +1,99 @@
+# Stechad platform and HR
+
+Stechad provides a shared identity and organization foundation for an existing HR product and future business products.
+
+## Language
+
+**Global user**:
+A person's single account across the suite, independent of any organization or product access.
+_Avoid_: Employee account, tenant user
+
+**Organization**:
+A company using the platform, with its own members, configuration and business records.
+_Avoid_: Company profile, project-manager company
+
+**Membership**:
+The relationship between a global user and an organization, including whether that relationship is active, suspended or removed.
+_Avoid_: Global account, employee
+
+**Organization administrator**:
+A member authorized to manage an organization's settings and memberships. Organization administration does not by itself grant access to sensitive HR records.
+_Avoid_: Universal admin
+
+**HR profile**:
+A member's employment details, reporting relationships and HR-specific configuration within one organization.
+_Avoid_: Global user profile
+
+**HR role**:
+An organization's definition of the actions a member may perform within HR.
+_Avoid_: Platform role
+
+**HR super admin**:
+A member with the highest administrative access within an organization's HR product. Existing Stechad super-admin access has this meaning unless platform authority is separately granted.
+_Avoid_: Platform super admin
+
+**Platform administrator**:
+An explicitly authorized operator of the shared platform, with authority separate from organization management and HR roles.
+_Avoid_: HR super admin
+
+**Talent**:
+A candidate or contractor represented in an organization's HR recruitment and delivery workflows; their vetting and onboarding belong to that organization.
+_Avoid_: Global candidate pool
+
+**HR project**:
+A project managed by the existing HR product, including its managers and talent assignments. It is distinct from a future standalone Projects product.
+
+**HR invoice**:
+A staff, talent or project invoice handled by the existing HR product. It is distinct from platform subscription billing and future Finance invoices.
+
+**Managed session**:
+A revocable sign-in on one browser or device for a global user, independent of organization selection.
+_Avoid_: Organization session
+
+**Platform grant**:
+An explicit assignment of platform authority to a global user, independent of HR roles or organization ownership.
+_Avoid_: HR super-admin upgrade
+
+**Platform assurance**:
+Recent verification of a platform operator's additional authentication factor for one managed session.
+_Avoid_: HR permission, permanent MFA bypass
+
+**Product activation**:
+An organization's enabled use of an available product. Activation alone grants no member access and is distinct from a commercial subscription.
+_Avoid_: Member assignment, paid subscription
+
+**Product assignment**:
+An explicit grant of one product's access to an organization member through an organization-owned product role.
+_Avoid_: Membership, employment profile
+
+**Product role template**:
+A versioned product default from which organizations create their own role copies. Publishing a new version does not change existing copies.
+_Avoid_: Shared organization role
+
+**Product role instance**:
+An organization's own named set of permissions within one product, copied from a template or created locally.
+_Avoid_: Global role, universal administrator
+
+**Product plan**:
+A versioned commercial offer for one product, defining its price, seat capacity and feature allowances.
+_Avoid_: Product role, permission template
+
+**Product subscription**:
+An organization's commercial access to one product under a selected plan and billing period.
+_Avoid_: Product activation, member assignment
+
+**Product seat**:
+Capacity for one active product assignment held by an active organization member.
+_Avoid_: Invitation reservation, global user limit
+
+**Feature entitlement**:
+A product subscription's allowance to use a feature, separate from a member's authority to perform actions within it.
+_Avoid_: HR permission, organization role
+
+**Subscription invoice**:
+The organization's request for payment for a product subscription, including its seats and metered usage.
+_Avoid_: HR invoice, Finance invoice
+
+**Metered usage**:
+Successfully created HR projects or recruitment job postings counted within the organization's product billing period.
+_Avoid_: Existing record count, attempted creation

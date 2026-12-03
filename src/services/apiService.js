@@ -75,7 +75,7 @@ class ApiService {
         if ([403, 409].includes(error.response?.status) && ["MEMBERSHIP_UNAVAILABLE", "ORGANIZATION_REQUIRED", "HR_PROFILE_REQUIRED"].includes(code)) {
           window.dispatchEvent(new CustomEvent("stechad:organization-unavailable", { detail: { code } }));
         }
-        if (error.response?.status === 403 && ["PRODUCT_ACTIVATION_REQUIRED", "PRODUCT_ASSIGNMENT_REQUIRED", "PRODUCT_PROFILE_MISMATCH", "PRODUCT_PROFILE_UNAVAILABLE", "PRODUCT_ROLE_UNAVAILABLE"].includes(code)) {
+        if (error.response?.status === 403 && ["PRODUCT_ACTIVATION_REQUIRED", "PRODUCT_ASSIGNMENT_REQUIRED", "PRODUCT_PROFILE_MISMATCH", "PRODUCT_PROFILE_UNAVAILABLE", "PRODUCT_ROLE_UNAVAILABLE", "SUBSCRIPTION_REQUIRED", "SUBSCRIPTION_UNAVAILABLE"].includes(code)) {
           window.dispatchEvent(new CustomEvent("stechad:product-unavailable", { detail: { code } }));
         }
         const url = `/${(originalRequest.url || "").replace(/^\/+/, "")}`;
