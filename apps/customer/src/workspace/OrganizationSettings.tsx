@@ -3,6 +3,8 @@ import { useAuthContext } from '../hooks/useAuthContext';
 import { Button } from '@stechad/ui/button';
 import { Input } from '@stechad/ui/input';
 import ReasonDialog from '@stechad/ui/ReasonDialog';
+import JoinAccess from './JoinAccess';
+import SupportAccess from './SupportAccess';
 import { toast } from '@stechad/ui/hooks/use-toast';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
@@ -32,6 +34,12 @@ export default function OrganizationSettings() {
     } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setLoading(false); }
   }, [base]);
+  // An approved join request adds a member; refresh only the list, keeping the page in place.
+  const reloadMembers = async () => {
+    const request = sequence.current;
+    try { const listed = await api.get(`${base}/members`); if (request === sequence.current) setMembers(listed.data.members); }
+    catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
+  };
   useEffect(() => { document.title = 'Organization settings | STECHAD'; void load(); const request = sequence.current; return () => { sequence.current = request + 1; }; }, [load]);
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy) return;
@@ -70,6 +78,8 @@ export default function OrganizationSettings() {
         {!filtered.length && <p className="mt-4">{members.length ? 'No members match this search.' : 'No members to display.'}</p>}
       </section>}
       {canManage && <section className="workspace-section"><h2>Invite a member</h2><p className="mb-4 text-sm text-text-muted">The invitation grants organization membership. Assign HR access from Products after they join.</p><form className="workspace-form" noValidate onSubmit={event => void inviteMember(event)}><label htmlFor="member-email">Email address<Input id="member-email" type="email" value={invite.email} disabled={busy} onChange={event => setInvite({ ...invite, email: event.target.value })} /></label><label htmlFor="member-name">First name (optional)<Input id="member-name" value={invite.first_name} disabled={busy} onChange={event => setInvite({ ...invite, first_name: event.target.value })} maxLength={100} /></label><label htmlFor="member-role">Organization role<select id="member-role" className="h-10 px-3" value={invite.membership_role} disabled={busy} onChange={event => setInvite({ ...invite, membership_role: event.target.value })}><option value="member">Member</option>{ownRole === 'owner' && <><option value="admin">Administrator</option><option value="owner">Owner</option></>}</select></label><Button disabled={busy}>Send invitation</Button></form></section>}
+      {canManage && <JoinAccess base={base} onMembersChanged={() => void reloadMembers()} />}
+      {canManage && <SupportAccess base={base} />}
       <section className="workspace-section"><h2>Leave organization</h2><p className="mb-4 max-w-prose text-sm text-text-muted">Leaving removes your access to this organization. Your global account and other memberships remain available. An organization must retain an active owner.</p><Button variant="outline" disabled={busy} onClick={() => setLeaving(true)}>Leave {organization.name}</Button></section>
     </>}
     {change && <ReasonDialog requireReason={false} title={change.label} description={`${change.member.user.email}: ${change.updates.membership_role ? `change organization role to ${change.updates.membership_role}` : `set membership to ${change.updates.status}`}. Existing records are retained. HR permissions are assigned separately.`} action="Confirm membership change" onClose={() => setChange(null)} onConfirm={async () => {

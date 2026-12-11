@@ -32,11 +32,13 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
     void api.get(base).then(async response => {
       if (request !== sequence.current) return;
       const next = response.data as BillingSummary; setData(next); setProvider(next.providers[0]?.provider_key || '');
-      const reference = new URLSearchParams(window.location.search).get('payment_reference');
+      const query = new URLSearchParams(window.location.search), reference = query.get('payment_reference');
+      // Flutterwave adds its transaction id to the return URL; the server only uses it as a lookup hint.
+      const transactionId = query.get('transaction_id'), hint = transactionId && /^[0-9]{1,30}$/.test(transactionId) ? { transaction_id: transactionId } : {};
       if (reference && next.payments.some(payment => payment.reference === reference) && callbackChecked.current !== `${base}:${reference}`) {
         callbackChecked.current = `${base}:${reference}`;
         try {
-          const checked = await api.post(`${base}/payments/${encodeURIComponent(reference)}/verify`, {});
+          const checked = await api.post(`${base}/payments/${encodeURIComponent(reference)}/verify`, hint);
           if (request !== sequence.current) return;
           if (checked.data.status === 'succeeded') {
             const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data);
@@ -100,7 +102,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
           <Button disabled={busy || !data.plans.length} onClick={() => void review()}>Review plan and price</Button>
         </CardContent></Card>
         <Card><CardHeader><h2 className="text-xl font-semibold">Payment preferences</h2></CardHeader><CardContent className="space-y-3">
-          {data.providers.length ? <><Label htmlFor="billing-provider">Payment provider</Label><select id="billing-provider" value={provider} className={selectClass} onChange={event => { setProvider(event.target.value); setAutoRenew(false); }}>{data.providers.map(row => <option key={row.provider_key} value={row.provider_key}>{row.name}{row.mode === 'test' ? ' (test mode)' : ''}</option>)}</select><label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={autoRenew} disabled={!configuredProvider?.automatic_renewal_available} onChange={event => setAutoRenew(event.target.checked)} />I agree to automatic monthly renewal, including my selected seats and any metered usage charges, if this payment method supports reusable authorization.</label><p className="text-sm text-muted-foreground">You can turn off automatic renewal at any time. Without consent or a reusable authorization, renewal requires another checkout payment.</p></> : <p>Online payment is not configured. Free plan management remains available.</p>}
+          {data.providers.length ? <><Label htmlFor="billing-provider">Payment provider</Label><select id="billing-provider" value={provider} className={selectClass} onChange={event => { setProvider(event.target.value); setAutoRenew(false); }}>{data.providers.map(row => <option key={row.provider_key} value={row.provider_key}>{row.name}{row.mode === 'test' ? ' (test mode)' : ''}</option>)}</select><label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={autoRenew} disabled={!configuredProvider?.automatic_renewal_available} onChange={event => setAutoRenew(event.target.checked)} />I agree to automatic monthly renewal, including my selected seats and any metered usage charges, if this payment method supports reusable authorization.</label>{configuredProvider && !configuredProvider.automatic_renewal_available && <p className="text-xs text-text-muted">Automatic renewal is not available with {configuredProvider.name}. Pay each renewal invoice from this page before the grace period ends.</p>}<p className="text-sm text-muted-foreground">You can turn off automatic renewal at any time. Without consent or a reusable authorization, renewal requires another checkout payment.</p></> : <p>Online payment is not configured. Free plan management remains available.</p>}
           {checkout && <div className="space-y-2 rounded-md border p-3"><p>Payment status: {checkout.status}</p>{checkout.checkout_url && <a className="text-primary underline" href={checkout.checkout_url}>Continue to {configuredProvider?.name || 'payment provider'}</a>}<Button variant="outline" disabled={busy} onClick={() => void action(`payments/${encodeURIComponent(checkout.reference)}/verify`, {}, 'Payment checked.')}>Check this payment</Button></div>}
         </CardContent></Card>
         <Card><CardHeader><h2 className="text-xl font-semibold">Invoices and payments</h2></CardHeader><CardContent className="space-y-4">

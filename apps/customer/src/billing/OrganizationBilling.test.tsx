@@ -84,3 +84,32 @@ it('directs an effective cancellation to plan selection without offering renewal
   expect(screen.getByRole('button', { name: 'Keep subscription' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Review plan and price' })).toBeEnabled();
 });
+it('offers each enabled provider and explains manual renewal for FairsurePay', async () => {
+  let checkoutBody: Record<string, unknown> | undefined;
+  transport((url, body) => {
+    if (url === '/organizations/a/billing') return { ...summary(), providers: [{ provider_key: 'paystack', name: 'Paystack', mode: 'test', automatic_renewal_available: true }, { provider_key: 'fairsure', name: 'FairsurePay', mode: 'test', automatic_renewal_available: false }] };
+    if (url.endsWith('/quote')) return { plan: paid, seats: 5, currency: 'NGN', amount_minor: 120000, lines: [], effective_at: null, trial_available: false };
+    if (url.endsWith('/checkout')) { checkoutBody = body; return { reference: 'stechad_fs', status: 'pending', checkout_url: 'https://sandbox.fairsurepay.com/?ref=stechad_fs', provider_key: 'fairsure' }; }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText('Payment provider'), { target: { value: 'fairsure' } });
+  expect(screen.getByRole('checkbox', { name: /I agree to automatic monthly renewal/ })).toBeDisabled();
+  expect(screen.getByText(/Automatic renewal is not available with FairsurePay/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('HR plan'), { target: { value: 'paid' } }); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' })); fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
+  expect(await screen.findByRole('link', { name: 'Continue to FairsurePay' })).toHaveAttribute('href', 'https://sandbox.fairsurepay.com/?ref=stechad_fs');
+  expect(checkoutBody).toEqual({ plan_id: 'paid', seats: 5, provider_key: 'fairsure', auto_renew: false });
+});
+it('passes the Flutterwave transaction id back to the server when returning from checkout', async () => {
+  window.history.replaceState({}, '', '/organization/billing?payment_reference=stechad_flw&status=successful&tx_ref=stechad_flw&transaction_id=288200108');
+  let verifyBody: Record<string, unknown> | undefined;
+  transport((url, body) => {
+    if (url === '/organizations/a/billing') return { ...summary(), payments: [{ payment_id: 'p1', invoice_id: 'i1', reference: 'stechad_flw', status: 'pending', provider_key: 'flutterwave', automatic: false }] };
+    if (url.endsWith('/payments/stechad_flw/verify')) { verifyBody = body; return { reference: 'stechad_flw', status: 'pending' }; }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />);
+  expect(await screen.findByText(/awaiting confirmation/)).toBeInTheDocument();
+  expect(verifyBody).toEqual({ transaction_id: '288200108' });
+});

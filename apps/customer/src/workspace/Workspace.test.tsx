@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import App from '../App';
 import api from '@stechad/platform-client/apiService';
@@ -6,14 +6,17 @@ import type { Product } from '@stechad/platform-client/contracts/products';
 let manager = true, active = false, organizationName = 'Alpha', calls: { url: string; body: Record<string, unknown>; method: string }[];
 const products = (): Product[] => [{ product_key: 'hr', name: 'HR', description: 'People operations', status: 'available', activation: { status: 'active' }, can_access: active, access_reason: active ? null : 'PRODUCT_ASSIGNMENT_REQUIRED', access_role: active ? 'Staff' : null, subscription: manager ? { plan_name: 'HR Free', seats_used: 3, seat_quantity: 5, can_access: true, status: 'active', period_end: '2027-01-03T00:00:00Z' } : null }, ...['crm', 'finance', 'projects'].map(key => ({ product_key: key, name: key === 'crm' ? 'CRM' : key[0].toUpperCase() + key.slice(1), status: 'coming_soon', activation: null, can_access: false }))];
 let handler: ((url: string, body: Record<string, unknown>, method: string) => unknown | Promise<unknown>) | undefined;
+let access: typeof handler;
 beforeEach(() => {
-  manager = true; active = false; organizationName = 'Alpha'; calls = []; handler = undefined;
+  manager = true; active = false; organizationName = 'Alpha'; calls = []; handler = undefined; access = undefined;
   window.history.replaceState({}, '', '/workspace'); sessionStorage.clear(); api.setToken('workspace-owner'); api.setOrganization('a');
   api.api.defaults.adapter = async config => {
     const url = '/' + (config.url || '').replace(/^\/+/, ''), method = config.method || 'get', body = config.data ? JSON.parse(config.data) : {};
     calls.push({ url, method, body });
     let data: unknown;
     if (url === '/auth/me') data = { user: { user_id: 'owner', first_name: 'Samira', email: 'owner@example.test', role: active ? 'staff' : null }, organizations: [{ organization_id: 'a', name: organizationName, membership_role: manager ? 'owner' : 'member' }, { organization_id: 'b', name: 'Beta', membership_role: 'member' }], active_organization_id: config.headers['X-Organization-Id'] || 'a' };
+    // Join and support access sections load alongside organization settings for managers.
+    else if (/\/(join-code|join-requests|support-access)/.test(url)) data = access ? await access(url, body, method) : url.endsWith('/join-code') ? { enabled: false, join_code: null, rotated_at: null } : url.includes('join-requests') ? { requests: [] } : { grants: [] };
     else if (handler) data = await handler(url, body, method);
     else if (/\/organizations\/[ab]\/products$/.test(url)) data = { products: products(), can_manage: manager };
     else throw new Error(`Unexpected request ${url}`);
@@ -107,4 +110,37 @@ it('revalidates history navigation into HR before mounting private providers', a
   expect(await screen.findByText(/HR access is unavailable in this organization/)).toBeInTheDocument();
   expect(calls.filter(call => call.url === '/auth/me')).toHaveLength(initialSessionCalls + 1);
   expect(calls.every(call => call.url === '/auth/me' || call.url === '/organizations/a/products')).toBe(true);
+});
+
+it('lets managers share a join code, approve join requests and approve time-boxed support access', async () => {
+  window.history.replaceState({}, '', '/organization/settings');
+  handler = url => url.endsWith('/members') ? { members: [] } : { organization: { organization_id: 'a', name: 'Alpha', slug: 'alpha' }, can_manage: true };
+  let enabled = false, requests = [{ request_id: 'r1', created_at: '2026-12-01T00:00:00Z', user: { email: 'joiner@example.test', first_name: 'Jo' } }];
+  let grant = { grant_id: 'g1', reason: 'Leave balance looks wrong', duration_minutes: 45, status: 'pending', requested_at: '2026-12-01T00:00:00Z', expires_at: null as string | null, requested_by: { email: 'support@stechad.com' } };
+  access = (url, body, method) => {
+    if (url.endsWith('/join-code')) { if (method === 'patch') enabled = Boolean(body.enabled); return { enabled, join_code: enabled ? 'ABCDE-12345' : null, rotated_at: null }; }
+    if (url.endsWith('/r1/approve')) { requests = []; return { request: { request_id: 'r1', status: 'approved' } }; }
+    if (url.includes('join-requests')) return { requests };
+    if (url.endsWith('/g1/approve')) { grant = { ...grant, status: 'active', expires_at: '2026-12-01T01:00:00Z' }; return { grant }; }
+    return { grants: [grant] };
+  };
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn on join code' }));
+  expect(await screen.findByLabelText('Join code')).toHaveTextContent('ABCDE-12345');
+  fireEvent.click(within(screen.getByRole('region', { name: 'Join code' })).getByRole('button', { name: 'Approve' }));
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('joiner@example.test becomes a member');
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  expect(await screen.findByText('No one is waiting.')).toBeInTheDocument();
+  expect(calls.some(call => call.url === '/organizations/a/join-requests/r1/approve' && call.method === 'post')).toBe(true);
+  expect(calls.some(call => call.url.includes('/products/'))).toBe(false);
+
+  const support = screen.getByRole('region', { name: 'Support access' });
+  expect(support).toHaveTextContent('Waiting for your decision');
+  fireEvent.click(within(support).getByRole('button', { name: 'Approve' }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(within(dialog).getAllByRole('option').map(option => option.textContent)).toEqual(['15 minutes', '30 minutes', '45 minutes']);
+  fireEvent.change(within(dialog).getByLabelText('Allow access for'), { target: { value: '30' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+  expect(await within(support).findByRole('button', { name: 'End access now' })).toBeInTheDocument();
+  expect(calls.find(call => call.url === '/organizations/a/support-access/g1/approve')?.body).toEqual({ duration_minutes: 30 });
 });
