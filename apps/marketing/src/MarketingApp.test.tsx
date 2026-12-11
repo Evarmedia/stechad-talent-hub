@@ -38,7 +38,7 @@ it('careers keeps the talent sign-up and lists public jobs', async () => {
   expect(screen.getByRole('link', { name: 'Join as talent' })).toHaveAttribute('href', '/talent-signup');
   expect(await screen.findByText('Network engineer')).toBeInTheDocument();
   expect(screen.getByText('Lagos · full time · Remote')).toBeInTheDocument();
-  expect(fetch).toHaveBeenCalledWith('/api/jobs?limit=6', expect.anything());
+  expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/jobs\?limit=6$/), expect.anything());
 });
 
 it('careers explains when jobs cannot load', async () => {

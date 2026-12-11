@@ -4,9 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@stechad/ui/card';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import SecretField from '@stechad/ui/SecretField';
+import QrCode from './QrCode';
 import type { PlatformIdentity } from './PlatformApp';
 export default function MfaPanel({ identity, onVerified, replacement = false, reason = '', onCancel }: { identity: PlatformIdentity; onVerified: () => void; replacement?: boolean; reason?: string; onCancel?: () => void }) {
-  const [pending, setPending] = useState<{ secret: string; expires_at: string } | null>(null);
+  const [pending, setPending] = useState<{ secret: string; otpauth_url: string; expires_at: string } | null>(null);
   const [expired, setExpired] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [code, setCode] = useState('');
@@ -44,8 +45,8 @@ export default function MfaPanel({ identity, onVerified, replacement = false, re
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {expired && <p role="alert">Setup expired. Start a new setup.</p>}
     {recoveryCodes.length > 0 ? <><SecretField id="recovery-codes" label="Recovery codes" value={recoveryCodes.join('  ')} readOnly /><Button onClick={() => { setRecoveryCodes([]); onVerified(); }}>I have saved my recovery codes</Button></> : <>
-      {setup && !pending && <><p className="text-sm">Add a new account in your authenticator using the setup key, then enter its six-digit code. First setup requires a sign-in within the last 10 minutes.</p><Button disabled={busy} onClick={() => void enroll()}>Set up authenticator</Button></>}
-      {pending && <><SecretField id="mfa-secret" label="Authenticator setup key" value={pending.secret} readOnly /><p className="text-sm">Setup expires at {new Date(pending.expires_at).toLocaleTimeString()}. Do not share this key.</p></>}
+      {setup && !pending && <><p className="text-sm">Scan the QR code with your authenticator app, then enter its six-digit code. First setup requires a sign-in within the last 10 minutes.</p><Button disabled={busy} onClick={() => void enroll()}>Set up authenticator</Button></>}
+      {pending && <>{pending.otpauth_url && <><QrCode value={pending.otpauth_url} label="QR code for your authenticator app" /><p className="text-sm">Can't scan it? Show the setup key and enter it in your authenticator instead.</p></>}<SecretField id="mfa-secret" label="Authenticator setup key" value={pending.secret} readOnly /><p className="text-sm">Setup expires at {new Date(pending.expires_at).toLocaleTimeString()}. Do not share this QR code or key.</p></>}
       {(pending || !setup) && <form noValidate onSubmit={event => void verify(event)} className="space-y-4"><SecretField id="mfa-code" label={recovery && !pending ? 'Recovery code' : 'Authenticator code'} value={code} onChange={setCode} autoComplete="one-time-code" disabled={busy} /><Button disabled={busy} aria-busy={busy}>{pending ? 'Confirm authenticator' : recovery ? 'Use recovery code' : 'Verify authenticator'}</Button>{!pending && <Button type="button" variant="ghost" disabled={busy} onClick={() => { setRecovery(!recovery); setCode(''); setError(''); }}>{recovery ? 'Use authenticator instead' : 'Use a recovery code instead'}</Button>}</form>}
       {onCancel && <Button variant="ghost" disabled={busy} onClick={onCancel}>Cancel replacement</Button>}
     </>}
