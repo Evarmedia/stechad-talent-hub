@@ -254,7 +254,7 @@ Root workspace tests pass: 154 Vitest tests (customer 121, platform administrati
 - **Platform administration**: Billing shows payment providers with key status and renewal mode, and enables or disables each one through a reason dialog. The Support access view requests time-boxed, read-only access to one organization, lists your own requests, opens the five read-only resources while access is active, and ends access early.
 - **Customer billing** shows only enabled, configured providers. It explains that FairsurePay renews manually.
 
-Platform MFA setup shows a QR code drawn in the browser (inline SVG via `qrcode-generator`) from the `otpauth://` URI; the secret is never sent to a third party. The setup key stays masked below it, revealed with its Show button, as the manual fallback.
+Platform MFA setup shows a QR code drawn in the browser (inline SVG via `qrcode-generator`) from the `otpauth://` URI; the secret is never sent to a third party. The setup key stays masked below it, revealed with its Show button, as the manual fallback. The recovery-codes step offers "Download as .txt": the file is built in memory and saved by the browser, and the codes are never stored or sent anywhere.
 
 Interaction contracts: the platform support request is a `noValidate` form with explicit submit and first-invalid focus (organization ID, then minutes). Customer join-code and support-access panels use stale-response sequence guards. Platform-admin views share one list of authorization-change codes (`authorizationChange.ts`). The careers page lists up to six public jobs from `GET /api/jobs`, with loading, empty and failure states. Its failure state still offers sign-in.
 
