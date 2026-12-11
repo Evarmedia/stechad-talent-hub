@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@stechad/ui/button';
 import ReasonDialog from '@stechad/ui/ReasonDialog';
 import api from '@stechad/platform-client/apiService';
@@ -16,12 +16,13 @@ export default function JoinAccess({ base, onMembersChanged }: { base: string; o
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<'rotate' | 'disable' | null>(null);
   const [decision, setDecision] = useState<{ request: JoinRequest; action: 'approve' | 'reject' } | null>(null);
+  const sequence = useRef(0);
   const load = useCallback(async () => {
-    setError('');
+    const request = ++sequence.current; setError('');
     try {
       const [current, pending] = await Promise.all([api.get(`${base}/join-code`), api.get(`${base}/join-requests`, { status: 'pending' })]);
-      setCode(current.data); setRequests(pending.data.requests || []);
-    } catch (cause) { setError(getErrorMessage(cause)); }
+      if (request === sequence.current) { setCode(current.data); setRequests(pending.data.requests || []); }
+    } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
   }, [base]);
   useEffect(() => { void load(); }, [load]);
   const enable = async () => {

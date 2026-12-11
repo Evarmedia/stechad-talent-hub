@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { brand, careers, hr, offices, products, suite, type Product, type ProductKey } from './content';
 import { appLink, hostConfig, siteLink, type HostConfig } from './hosts';
 import { pageFor, type PageKey } from './routes';
+import OpenJobs from './OpenJobs';
 
 const icons: Record<ProductKey, typeof Users> = { hr: Users, crm: Handshake, finance: Wallet, projects: Briefcase };
 const primaryLink = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
@@ -114,7 +115,7 @@ function CareersPage({ config }: { config: HostConfig }) {
     <div className="rounded-lg border border-border bg-background p-6">
       <h2 className="font-semibold text-text-main">Ways to work with us</h2>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">{careers.roles.map((role) => <li key={role} className="rounded-md border border-border bg-muted p-4 text-sm font-medium text-text-main">{role}</li>)}</ul>
-      <p className="mt-6 text-sm text-text-muted">Already joined? <a className="font-semibold text-primary underline" href={appLink(config, '/login')}>Sign in</a> to see open jobs.</p>
+      <OpenJobs config={config} />
     </div>
   </section>;
 }

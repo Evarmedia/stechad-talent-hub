@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isAuthorizationChange } from '../authorizationChange';
 import { Button } from '@stechad/ui/button';
 import { Card, CardContent, CardHeader } from '@stechad/ui/card';
 import { Input } from '@stechad/ui/input';
@@ -10,7 +11,6 @@ import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import { type BillingSummary, type Feature, type Plan, money, date } from '@stechad/platform-client/contracts/billing';
 const keys = ['hr.core', 'hr.projects', 'hr.recruitment', 'hr.performance', 'hr.analytics', 'hr.chat'];
-const authCodes = ['MFA_SETUP_REQUIRED', 'MFA_REQUIRED', 'MFA_EXPIRED', 'PLATFORM_ACCESS_DENIED'];
 type Draft = Omit<Plan, 'plan_id' | 'product_key' | 'visibility' | 'available'>;
 const empty = (): Draft => ({ plan_key: '', version: 1, name: '', currency: 'NGN', base_amount_minor: 0, seat_amount_minor: 0, included_seats: 5, max_seats: null, trial_days: 14, grace_days: 7, features: Object.fromEntries(keys.map(key => [key, { enabled: true, included_units: null, hard_limit: null, unit_amount_minor: 0 }])) });
 const draftOf = (plan: Plan, all: Plan[]): Draft => ({ plan_key: plan.plan_key, version: Math.max(...all.filter(row => row.plan_key === plan.plan_key).map(row => row.version)) + 1, name: plan.name, currency: plan.currency, base_amount_minor: plan.base_amount_minor, seat_amount_minor: plan.seat_amount_minor, included_seats: plan.included_seats, max_seats: plan.max_seats, trial_days: plan.trial_days, grace_days: plan.grace_days, features: structuredClone(plan.features) });
@@ -22,7 +22,7 @@ export default function PlatformBilling({ identity, onAuthorizationChanged }: { 
   const [target, setTarget] = useState<Plan | null>(null), [status, setStatus] = useState<'active' | 'suspended' | null>(null);
   const sequence = useRef(0), organizationSequence = useRef(0);
   const canManage = identity.permissions.includes('platform.billing.manage'), canProvision = identity.permissions.includes('platform.billing.provision');
-  const fail = useCallback((cause: unknown) => { if (authCodes.includes((cause as { code?: string }).code || '')) onAuthorizationChanged(); else setError(getErrorMessage(cause)); }, [onAuthorizationChanged]);
+  const fail = useCallback((cause: unknown) => { if (isAuthorizationChange(cause)) onAuthorizationChanged(); else setError(getErrorMessage(cause)); }, [onAuthorizationChanged]);
   useEffect(() => {
     const request = ++sequence.current; setLoading(true); setError('');
     void api.get('platform/billing/plans').then(response => { if (request === sequence.current) setPlans(response.data.plans); }).catch(cause => { if (request === sequence.current) fail(cause); }).finally(() => { if (request === sequence.current) setLoading(false); });

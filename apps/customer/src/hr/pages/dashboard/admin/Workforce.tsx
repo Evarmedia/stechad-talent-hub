@@ -18,6 +18,7 @@ import { useToast } from "@stechad/ui/hooks/use-toast";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { useServerState } from "../../../../hooks/useServerState";
 import apiService from "@stechad/platform-client/apiService";
+import { getErrorMessage } from "@stechad/platform-client/errors";
 import { ChevronDown, Loader2, MapPin, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -49,7 +50,6 @@ type Kpi = {
   criteria: Criterion[]; currentAppraisal?: KpiAppraisal | null; currentPeriod?: { label?: string } | null; appraisals?: KpiAppraisal[];
 };
 type Metric = { label: string; value: string | number; delta?: string };
-const message = (error: unknown) => (error instanceof Error ? error.message : "Try again.");
 
 const AdminWorkforce = () => {
   const { toast } = useToast();
@@ -107,7 +107,7 @@ const AdminWorkforce = () => {
       resolve();
     } catch (error) {
       reject(error);
-      toast({ title: "Could not load workforce", description: message(error), variant: "destructive" });
+      toast({ title: "Could not load workforce", description: getErrorMessage(error), variant: "destructive" });
     }
   };
 
@@ -121,7 +121,7 @@ const AdminWorkforce = () => {
       await loadWorkforce();
       return result || true;
     } catch (error) {
-      toast({ title: "Action failed", description: message(error), variant: "destructive" });
+      toast({ title: "Action failed", description: getErrorMessage(error), variant: "destructive" });
       return false;
     } finally {
       setBusy(false);

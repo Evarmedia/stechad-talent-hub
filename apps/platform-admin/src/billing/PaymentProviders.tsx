@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isAuthorizationChange } from '../authorizationChange';
 import { Button } from '@stechad/ui/button';
 import ReasonDialog from '@stechad/ui/ReasonDialog';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 
 export type PaymentProvider = { provider_key: string; name: string; enabled: boolean; configuration: 'configured' | 'missing' | 'invalid'; mode: string | null; automatic_renewal_supported: boolean; updated_at: string | null };
-const authCodes = ['MFA_SETUP_REQUIRED', 'MFA_REQUIRED', 'MFA_EXPIRED', 'PLATFORM_ACCESS_DENIED'];
 const configurationText = { configured: 'Keys configured', missing: 'Keys not set in the server environment', invalid: 'Keys set but invalid' } as const;
 
 export default function PaymentProviders({ canManage, onAuthorizationChanged }: { canManage: boolean; onAuthorizationChanged: () => void }) {
   const [providers, setProviders] = useState<PaymentProvider[]>([]), [loading, setLoading] = useState(true);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [target, setTarget] = useState<PaymentProvider | null>(null), [reload, setReload] = useState(0);
   const sequence = useRef(0);
-  const fail = useCallback((cause: unknown) => { if (authCodes.includes((cause as { code?: string }).code || '')) onAuthorizationChanged(); else setError(getErrorMessage(cause)); }, [onAuthorizationChanged]);
+  const fail = useCallback((cause: unknown) => { if (isAuthorizationChange(cause)) onAuthorizationChanged(); else setError(getErrorMessage(cause)); }, [onAuthorizationChanged]);
   useEffect(() => {
     const request = ++sequence.current; setLoading(true); setError('');
     void api.get('platform/billing/providers').then(response => { if (request === sequence.current) setProviders(response.data.providers); }).catch(cause => { if (request === sequence.current) fail(cause); }).finally(() => { if (request === sequence.current) setLoading(false); });

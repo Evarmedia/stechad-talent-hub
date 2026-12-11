@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import MarketingApp from './MarketingApp';
 import { pageFor } from './routes';
@@ -29,9 +29,22 @@ it('the HR page sends people into the HR sign-up and sign-in flows', () => {
   expect(screen.getByRole('img', { name: /3 of 5 seats assigned/ })).toHaveAttribute('src', '/marketing/hr-workspace.png');
 });
 
-it('careers keeps the talent sign-up', () => {
+afterEach(() => vi.unstubAllGlobals());
+
+it('careers keeps the talent sign-up and lists public jobs', async () => {
+  const fetch = vi.fn(async () => new Response(JSON.stringify({ success: true, data: { jobs: [{ jobs_id: 'j1', title: 'Network engineer', location: 'Lagos', employment_type: 'full_time', remote: true }] } }), { status: 200 }));
+  vi.stubGlobal('fetch', fetch);
   render(<MarketingApp pathname="/careers" config={paths} />);
   expect(screen.getByRole('link', { name: 'Join as talent' })).toHaveAttribute('href', '/talent-signup');
+  expect(await screen.findByText('Network engineer')).toBeInTheDocument();
+  expect(screen.getByText('Lagos · full time · Remote')).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledWith('/api/jobs?limit=6', expect.anything());
+});
+
+it('careers explains when jobs cannot load', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+  render(<MarketingApp pathname="/careers" config={paths} />);
+  expect(await screen.findByText(/Open jobs can't be shown right now/)).toBeInTheDocument();
 });
 
 it('redirects hosts only when hostnames are configured', () => {

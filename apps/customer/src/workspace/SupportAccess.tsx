@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@stechad/ui/button';
 import ReasonDialog from '@stechad/ui/ReasonDialog';
 import api from '@stechad/platform-client/apiService';
@@ -14,10 +14,11 @@ export default function SupportAccess({ base }: { base: string }) {
   const [error, setError] = useState('');
   const [action, setAction] = useState<{ grant: Grant; kind: 'approve' | 'reject' | 'revoke' } | null>(null);
   const [minutes, setMinutes] = useState(60);
+  const sequence = useRef(0);
   const load = useCallback(async () => {
-    setError('');
-    try { setGrants((await api.get(`${base}/support-access`)).data.grants || []); }
-    catch (cause) { setError(getErrorMessage(cause)); }
+    const request = ++sequence.current; setError('');
+    try { const grants = (await api.get(`${base}/support-access`)).data.grants || []; if (request === sequence.current) setGrants(grants); }
+    catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
   }, [base]);
   useEffect(() => { void load(); }, [load]);
   const open = (grant: Grant, kind: 'approve' | 'reject' | 'revoke') => { setMinutes(grant.duration_minutes); setAction({ grant, kind }); };

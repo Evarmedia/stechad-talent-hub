@@ -50,10 +50,11 @@ const Login = () => {
       const response = await login(form.email, form.password, form.role);
       toast({ title: `Welcome ${response.data?.user?.first_name} ${response.data?.user?.last_name}`, description: "Login successful!" });
 
-      // Product sign-in without an organization continues into organization setup.
+      // HR sign-in continues to organization setup, or to the products page where HR is turned on.
       const product = new URLSearchParams(location.search).get("product");
       const organizations = response.data?.organizations;
-      navigate(product === "hr" && Array.isArray(organizations) && !organizations.length ? "/get-started?product=hr" : from !== '/' ? from : '/workspace', { replace: true });
+      const productHome = Array.isArray(organizations) && !organizations.length ? "/get-started?product=hr" : "/organization/products";
+      navigate(from !== '/' ? from : product === "hr" ? productHome : '/workspace', { replace: true });
     } catch (error) {
       setError(error.message || "Invalid credentials");
       // Keep user on page to edit credentials; avoid throwing to React boundary

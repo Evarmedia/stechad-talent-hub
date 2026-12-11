@@ -1,4 +1,5 @@
 import PlatformProducts from "./PlatformProducts";
+import { isAuthorizationChange } from './authorizationChange';
 import PlatformBilling from "./billing/PlatformBilling";
 import PlatformSupport from "./PlatformSupport";
 import GrantDialog from "./GrantDialog";
@@ -59,7 +60,6 @@ const pages: PageDefinition[] = [
   { view: 'roles', label: 'Role catalog', permission: 'platform.grants.read', key: 'roles', id: 'role_id', columns: [['name','Name'],['role_key','Role key'],['permission_keys','Permissions']] },
   { view: 'audit-log', label: 'Audit log', permission: 'platform.audit.read', key: 'entries', id: 'audit_log_id', columns: [['occurred_at','Time'],['actor_name','Actor'],['action','Action'],['target_type','Target type'],['target_id','Target ID'],['outcome','Outcome'],['changes','Details']], filter: { label: 'Filter by action', parameter: 'action' } },
 ];
-const authCodes = ['MFA_SETUP_REQUIRED','MFA_REQUIRED','MFA_EXPIRED','SESSION_UPGRADE_REQUIRED','PLATFORM_ACCESS_DENIED','EMAIL_VERIFICATION_REQUIRED'];
 export default function PlatformWorkspace({ identity, onAuthorizationChanged }: { identity: PlatformIdentity; onAuthorizationChanged: () => void }) {
   const allowed = pages.filter(page => identity.permissions.includes(page.permission));
   const initial = new URLSearchParams(window.location.search);
@@ -79,7 +79,7 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
   const sequence = useRef(0);
   const definition = allowed.find(item => item.view === view);
   const fail = useCallback((cause: unknown) => {
-    if (authCodes.includes((cause as { code?: string })?.code)) onAuthorizationChanged();
+    if (isAuthorizationChange(cause)) onAuthorizationChanged();
     else setError(getErrorMessage(cause));
   }, [onAuthorizationChanged]);
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
     try {
       await api.request(action.resource, { method: action.method, data: { ...action.payload, reason } });
       setMessage(`${action.title} completed.`); setReload(count => count + 1);
-    } catch (cause) { if (authCodes.includes(cause?.code)) onAuthorizationChanged(); throw cause; }
+    } catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); throw cause; }
   };
   const navigate = (next: View) => { setView(next); setPage(1); setSearch(''); setQuery(''); setStatus(''); setMessage(''); };
   const value = (row: Row, key: string) => {
