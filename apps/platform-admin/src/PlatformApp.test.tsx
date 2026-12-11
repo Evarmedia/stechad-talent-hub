@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import api from '@stechad/platform-client/apiService';
 import PlatformApp from './PlatformApp';
 beforeEach(() => window.history.replaceState({}, '', '/platform-admin.html'));
@@ -32,11 +32,25 @@ it('enrolls MFA and shows recovery codes once before exposing platform metadata'
   render(<PlatformApp />);
   fireEvent.click(await screen.findByRole('button', { name: 'Set up authenticator' }));
   expect(await screen.findByLabelText('Authenticator setup key')).toHaveAttribute('type', 'password');
+  const qr = screen.getByRole('img', { name: 'QR code for your authenticator app' });
+  expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M\d/);
+  fireEvent.click(screen.getByRole('button', { name: 'Show authenticator setup key' }));
+  expect(screen.getByLabelText('Authenticator setup key')).toHaveAttribute('type', 'text');
   expect(listRequested).toBe(false);
   fireEvent.change(screen.getByLabelText('Authenticator code'), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm authenticator' }));
   expect(await screen.findByRole('heading', { name: 'Save recovery codes' })).toBeInTheDocument();
   expect(listRequested).toBe(false);
+  const blobs: Blob[] = []; let downloaded = '';
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', Object.assign(Object.create(URL), { createObjectURL: (blob: Blob) => { blobs.push(blob); return 'blob:recovery'; }, revokeObjectURL: revoke }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloaded = this.download; });
+  fireEvent.click(screen.getByRole('button', { name: 'Download as .txt' }));
+  expect(downloaded).toBe('stechad-platform-recovery-codes.txt');
+  const text = await new Promise<string>(resolve => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(blobs[0]); });
+  expect(text).toContain('operator@example.test'); expect(text).toMatch(/recovery-one\nrecovery-two/);
+  expect(revoke).toHaveBeenCalledWith('blob:recovery');
+  vi.unstubAllGlobals(); click.mockRestore();
   fireEvent.click(screen.getByRole('button', { name: 'I have saved my recovery codes' }));
   expect(await screen.findByRole('heading', { name: 'Organizations' })).toBeInTheDocument();
   expect(listRequested).toBe(true);
@@ -109,7 +123,7 @@ it('uses recovery verification and replaces the authenticator only with an audit
     let data:unknown;
     if(config.url==='/platform/me') data={user:{user_id:'operator',email:'operator@example.test'},roles:[],permissions:['platform.organizations.read'],mfa:{enrolled:true,verified,assurance_expires_at:verified?new Date(Date.now()+900000).toISOString():null},requires_mfa_enrollment:false};
     else if(config.url==='/platform/mfa/verify'){expect(JSON.parse(config.data)).toEqual({recovery_code:'one-use-code'});verified=true;data={assurance_expires_at:new Date(Date.now()+900000).toISOString()};}
-    else if(config.url==='/platform/mfa/enroll'){expect(JSON.parse(config.data)).toEqual({replace:true,reason:'New phone'});replacement=true;data={secret:'NEWKEY',expires_at:new Date(Date.now()+600000).toISOString()};}
+    else if(config.url==='/platform/mfa/enroll'){expect(JSON.parse(config.data)).toEqual({replace:true,reason:'New phone'});replacement=true;data={secret:'NEWKEY',otpauth_url:'otpauth://totp/test?secret=NEWKEY',expires_at:new Date(Date.now()+600000).toISOString()};}
     else data={organizations:[],pagination:{total:0,total_pages:1}};
     return {config,status:200,statusText:'OK',headers:{},data:{success:true,data}};
   };
