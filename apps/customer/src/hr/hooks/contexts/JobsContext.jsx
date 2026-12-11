@@ -45,7 +45,7 @@ export const JobsProvider = ({ children }) => {
         params.skills = filters.skills.join(",");
       }
 
-      const response = await apiService.get("jobs", params);
+      const response = await apiService.get("jobs/organization", params);
 
       const jobsData = response.data.jobs || [];
       setJobs(jobsData);
@@ -90,7 +90,7 @@ export const JobsProvider = ({ children }) => {
   // -----------------------------------------------------
   const getJobById = async (id) => {
     try {
-      const response = await apiService.get("jobs", id);
+      const response = await apiService.get("jobs/organization", {}, id);
       return response.data?.job || response.data;
     } catch (error) {
       console.error("Error fetching job:", error);
