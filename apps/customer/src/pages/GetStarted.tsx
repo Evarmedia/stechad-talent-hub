@@ -15,6 +15,15 @@ const destination = "/get-started?product=hr";
 const slugify = (name: string) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100);
 type JoinRequest = { request_id: string; status: string; organization?: { name?: string } | null };
 type Created = { organization_id: string; name: string; membership_id: string };
+// Switching organization remounts this page (OrganizationBoundary), so the step after
+// creating an organization lives in the tab, not in component state.
+const stepKey = "stechad_get_started";
+const readCreated = (userId: string): Created | null => {
+  try { const saved = JSON.parse(sessionStorage.getItem(stepKey) || "null"); return saved?.user_id === userId ? saved.created : null; }
+  catch { return null; }
+};
+const saveCreated = (userId: string, created: Created) => sessionStorage.setItem(stepKey, JSON.stringify({ user_id: userId, created }));
+const clearCreated = () => sessionStorage.removeItem(stepKey);
 
 function Panel({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -92,6 +101,7 @@ function VerifyStep({ email }: { email: string }) {
 
 function OrganizationStep({ onCreated }: { onCreated: (created: Created) => void }) {
   const { organizations } = useAuthContext();
+  const [adding, setAdding] = useState(false);
   const [mode, setMode] = useState<"create" | "join">("create");
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -129,6 +139,7 @@ function OrganizationStep({ onCreated }: { onCreated: (created: Created) => void
   };
   return <Panel title="Set up your organization" lead="Create one for your company, or join one that already uses STECHAD.">
     {organizations?.length ? <p className="rounded-md border border-border p-3 text-sm">You already belong to {organizations.length === 1 ? organizations[0].name : `${organizations.length} organizations`}. <Link className="font-semibold text-primary underline" to="/workspace">Go to your workspace</Link></p> : null}
+    {organizations?.length && !adding ? <Button type="button" variant="outline" className="w-full" onClick={() => setAdding(true)}>Add another organization</Button> : <>
     <div role="radiogroup" aria-label="How to set up" className="grid grid-cols-2 gap-2">
       {(["create", "join"] as const).map((value) => <Button key={value} type="button" role="radio" aria-checked={mode === value} variant={mode === value ? "default" : "outline"} onClick={() => { setMode(value); setError(""); }}>{value === "create" ? "Create new" : "Join with a code"}</Button>)}
     </div>
@@ -141,7 +152,7 @@ function OrganizationStep({ onCreated }: { onCreated: (created: Created) => void
       <div className="space-y-1"><Label htmlFor="join-code">Join code</Label><Input id="join-code" autoComplete="off" placeholder="ABCDE-12345" value={code} onChange={(event) => { setError(""); setCode(event.target.value.toUpperCase()); }} /><p className="text-xs text-text-muted">Ask an owner or admin of your organization for the code. They approve your request before you get access.</p></div>
       <Alert message={error} />
       <Button type="submit" className="w-full" disabled={busy}>{busy ? "Sending…" : "Request to join"}</Button>
-    </form>}
+    </form>}</>}
     {requests.length > 0 && <div className="space-y-2" aria-live="polite"><h2 className="text-sm font-semibold">Waiting for approval</h2>
       <ul className="space-y-2">{requests.map((row) => <li key={row.request_id} className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"><span>{row.organization?.name || "Organization"}</span><Button type="button" size="sm" variant="ghost" onClick={() => void cancel(row.request_id)}>Cancel request</Button></li>)}</ul>
       <p className="text-xs text-text-muted">You will see the organization in your workspace after it is approved.</p></div>}
@@ -153,34 +164,46 @@ function ProductStep({ created }: { created: Created }) {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Selecting the organization remounts this page, so it happens last, right before leaving.
+  const openWorkspace = async () => {
+    await selectOrganization(created.organization_id);
+    clearCreated();
+    navigate("/workspace", { replace: true });
+  };
   const enable = async () => {
     setBusy(true); setError("");
+    // Product routes take the organization from the URL; the header only has to agree with it.
+    const previous = apiService.getOrganization();
+    apiService.setOrganization(created.organization_id);
     try {
-      await selectOrganization(created.organization_id);
       const base = `organizations/${encodeURIComponent(created.organization_id)}/products/hr`;
       const activated = await apiService.post(`${base}/activate`, {});
       const admin = (activated?.data?.roles || []).find((role: { role_key: string }) => role.role_key === "super_admin");
       if (!admin) throw new Error("HR is on, but the administrator role is missing. Assign yourself a role from Products.");
       await apiService.put(`${base}/assignments`, created.membership_id, { role_id: admin.role_id });
-      await selectOrganization(created.organization_id);
-      navigate("/workspace", { replace: true });
-    } catch (cause) { setError(getErrorMessage(cause, "Could not turn on HR. Try again from Products.")); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      apiService.setOrganization(previous);
+      setError(getErrorMessage(cause, "Could not turn on HR. Try again from Products."));
+      setBusy(false);
+      return;
+    }
+    await openWorkspace();
   };
   return <Panel title={`Turn on HR for ${created.name}`} lead="You start on the free plan, and you become the HR administrator. You decide who else gets access.">
     <Alert message={error} />
     <Button type="button" className="w-full" disabled={busy} onClick={() => void enable()}>{busy ? "Turning on HR…" : "Turn on HR"}</Button>
-    <Button type="button" variant="ghost" className="w-full" onClick={() => { void selectOrganization(created.organization_id).then(() => navigate("/workspace", { replace: true })); }}>Not now</Button>
+    <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={() => { setBusy(true); void openWorkspace(); }}>Not now</Button>
   </Panel>;
 }
 
 export default function GetStarted() {
   const { user, loading } = useAuthContext();
-  const [created, setCreated] = useState<Created | null>(null);
+  const [, setStepSaved] = useState(0);
   useEffect(() => { document.title = "Get started | STECHAD HR"; }, []);
   if (loading) return <main role="status" className="p-6">Loading…</main>;
   if (!user) return <AccountStep />;
   if (!user.is_verified) return <VerifyStep email={user.email} />;
+  const created = readCreated(user.user_id);
   if (created) return <ProductStep created={created} />;
-  return <OrganizationStep onCreated={setCreated} />;
+  return <OrganizationStep onCreated={(next) => { saveCreated(user.user_id, next); setStepSaved((count) => count + 1); }} />;
 }
