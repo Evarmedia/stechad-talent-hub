@@ -74,7 +74,7 @@ Reuse the shared small/medium/large radius family. Buttons and selects use the m
 
 During selection, remove the previous tenant subtree and show an app-owned status region. Successful selection mounts fresh data/chat providers with empty caches. Failure keeps organization choices and a text alert available. Empty membership state explains how to regain access. Organization management authority never implies an HR role or grants.
 
-Keep existing Lucide iconography and shared toast owners. The switch flow uses persistent inline guidance rather than a toast. It adds no animation; reduced motion has no special switch transition to disable.
+Keep existing Lucide iconography and shared toast owners. The switch flow uses persistent inline guidance rather than a toast. Full-page waits (organization load, Open HR, lazy routes, sign-up session check) use `@stechad/ui/LoadingScreen`: brand mark, a burgundy indeterminate bar and the task in words inside one `role="status"` region. It fades in after 150ms so fast loads do not flash; under reduced motion the bar is static and nothing fades.
 
 ## Do's and Don'ts
 
@@ -137,6 +137,8 @@ Business sources: [API_ENDPOINTS.md](API_ENDPOINTS.md#managed-sessions-and-inter
 | Scrollbar | packages/ui/src/styles.css | runtime scrollbar tokens | horizontal native table overflow and bounded modal overflow | browser check |
 | Secret reveal | packages/ui/src/SecretField.tsx | security API response contract | masked setup key, authenticator/recovery code, one-time recovery-code list | PlatformApp.test.tsx |
 | Session controls | apps/customer/src/components/SessionControls.tsx | own-session API | confirmed device revoke, confirmed logout-all; legacy upgrade guidance | SessionControls.test.tsx |
+
+The session card lists this device first ("This device" badge), then other active devices by last activity, five at a time. Rows show a plain "Browser on OS" name with a device icon, sign-in method, relative last activity and sign-in date; the raw user agent is the row tooltip. Signed-out and expired sessions are collapsed behind a disclosure button.
 
 Customer preferences, role dashboards and per-tab organization switching keep their existing behavior. Account settings adds a device session card. Revoking another device reloads the list and leaves the current identity active; revoking the current device or logout-all clears shared identity. Current logout clears local identity before awaiting server revocation so old in-flight responses cannot restore it. Managed logout submits a revocation-only refresh proof, including during the bounded concurrent-rotation window, without waiting for winning credentials to enter shared storage. Cross-tab storage events remove stale identity projections; rotation alone does not clear HR authority.
 

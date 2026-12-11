@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import OrganizationBoundary from "./components/OrganizationBoundary";
 import AccountSettings from "./pages/AccountSettings";
 import { Toaster as Sonner } from "@stechad/ui/sonner";
+import LoadingScreen from "@stechad/ui/LoadingScreen";
 import { Toaster } from "@stechad/ui/toaster";
 import { TooltipProvider } from "@stechad/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -45,7 +46,7 @@ function ProductSurface({ children }: { children: ReactNode }) {
 const HRApplication = lazy(() => import('./hr/HRApplication'));
 const App = () => (
   <BrowserRouter><QueryClientProvider client={queryClient}><AuthProvider><OrganizationBoundary><ProductSurface>
-    <TooltipProvider><Toaster /><Sonner /><Suspense fallback={<main role="status">Loading HR…</main>}>
+    <TooltipProvider><Toaster /><Sonner /><Suspense fallback={<LoadingScreen label="Loading" detail="Getting your workspace ready…" />}>
 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route element={<PublicLayout />}>

@@ -4,6 +4,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthContext } from "../hooks/useAuthContext";
 import { Button } from "@stechad/ui/button";
+import LoadingScreen from "@stechad/ui/LoadingScreen";
 
 export default function OrganizationBoundary({ children }: { children: ReactNode }) {
   const { user, loading, organizations, activeOrganizationId, organizationLoading, organizationError, tenantVersion, selectOrganization, logout } = useAuthContext();
@@ -35,7 +36,7 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
   }, [loading, organizationLoading, user, organizations, activeOrganizationId, pathname, managementPath]);
   const authority = JSON.stringify([user?.role, user?.role_details?.role_id, user?.effective_permissions]);
   useLayoutEffect(() => { void cache.cancelQueries(); cache.clear(); }, [cache, tenantVersion, activeOrganizationId, user?.user_id, authority]);
-  if (loading || organizationLoading || enteringHR) return <main className="flex min-h-screen items-center justify-center p-6" role="status">Loading organization…</main>;
+  if (loading || organizationLoading || enteringHR) return <LoadingScreen label={enteringHR ? "Opening HR" : "Loading organization"} detail="Getting your workspace ready…" />;
   // Invitation and account recovery remain available before choosing HR access.
   if (user && organizations !== null && (!activeOrganizationId || (!user.role && !managementPath)) && !publicPath && !globalAccountPath) return <main className="flex min-h-screen items-center justify-center bg-muted p-4">
     <section className="w-full max-w-md space-y-5 rounded-xl border border-border bg-background p-6 shadow-smooth">
