@@ -11,13 +11,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
 import { Input } from "@stechad/ui/input";
 import { Switch } from "@stechad/ui/switch";
 import { useToast } from "@stechad/ui/hooks/use-toast";
+import { getErrorMessage } from "@stechad/platform-client/errors";
 import apiService from "@stechad/platform-client/apiService";
 import { requestBrowserLocationPermission } from "../../../../utils/locationPermission";
 import { Camera, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const emptyForm = { first_name: "", last_name: "", phone_number: "", country: "", city: "", current_assignment: "", work_region: "", date_of_birth: "" };
-const locationLabel = (profile: any) => [...new Set([profile?.browser_location_country].filter(Boolean))].join(", ");
+type Person = { first_name?: string; last_name?: string; email?: string };
+type StaffProfileView = Person & {
+  employee_id?: string | null; department?: { name?: string } | null; reporting_manager?: Person | null;
+  location_permission_status?: string; location_sharing_enabled?: boolean;
+  browser_location_address?: string; browser_location_city?: string; browser_location_state?: string; browser_location_country?: string;
+};
+const locationLabel = (profile: StaffProfileView | null) => [...new Set([profile?.browser_location_country].filter(Boolean))].join(", ");
 
 
 // [profile?.browser_location_city, profile?.browser_location_state, profile?.browser_location_country]
@@ -25,7 +32,7 @@ const StaffProfile = () => {
   const { toast } = useToast();
   const { user: account, updateUser } = useAuthContext();
   const { loading: dataLoading, error: dataError, start, resolve, reject } = useServerState();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<StaffProfileView | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [avatar, setAvatar] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState("");
@@ -49,9 +56,9 @@ const StaffProfile = () => {
         date_of_birth: birthdayMonthDay(user.date_of_birth),
       });
       resolve();
-    } catch (error: any) {
+    } catch (error) {
       reject(error);
-      toast({ title: "Could not load profile", description: error.message, variant: "destructive" });
+      toast({ title: "Could not load profile", description: getErrorMessage(error), variant: "destructive" });
     }
   };
   useEffect(() => {
@@ -61,7 +68,7 @@ const StaffProfile = () => {
     return () => window.removeEventListener("stechad:location-updated", loadProfile);
   }, []);
 
-  useEffect(() => { if (account && profile) setProfile((current: any) => ({ ...current, ...account })); }, [account]);
+  useEffect(() => { if (account && profile) setProfile((current) => (current ? { ...current, ...account } : current)); }, [account]);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -75,7 +82,7 @@ const StaffProfile = () => {
       toast({ title: "Profile updated" });
       await loadProfile();
     }
-    catch (error: any) { toast({ title: "Could not update profile", description: error.message, variant: "destructive" }); }
+    catch (error) { toast({ title: "Could not update profile", description: getErrorMessage(error), variant: "destructive" }); }
     finally { setSaving(false); }
   };
 
@@ -103,7 +110,7 @@ const StaffProfile = () => {
       setProfile(response.data.user);
       if (enabled && !canEnable) toast({ title: "Location permission not granted", description: "Allow location access in your browser settings to enable this feature." });
     }
-    catch (error: any) { toast({ title: "Could not update location consent", description: error.message, variant: "destructive" }); }
+    catch (error) { toast({ title: "Could not update location consent", description: getErrorMessage(error), variant: "destructive" }); }
   };
 
   if (dataLoading || dataError) return <ServerDataState title="Staff profile" error={dataError} onRetry={() => void loadProfile()} />;

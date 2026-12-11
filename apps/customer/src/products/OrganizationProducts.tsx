@@ -112,10 +112,11 @@ export default function OrganizationProducts({ embedded = false }: { embedded?: 
                           ? "Suspended by platform administration"
                           : "Not activated"}
                 </p>
-                {product.status === "available" && (
+                {product.product_key === "hr" && (
                   <div className="flex flex-wrap gap-3">
                     {data.can_manage &&
                       !product.activation &&
+                      product.status === "available" &&
                       product.self_service && (
                         <Button onClick={() => setActivate(product)}>
                           Activate {product.name}

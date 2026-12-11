@@ -11,11 +11,12 @@ export function takeGoogleDestination() {
   return customerDestination(value);
 }
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export async function googleSignInUrl(returnTo: '/google-auth' | '/platform-admin.html' = '/google-auth', destination = '/workspace') {
+// /google-auth/account is business sign-up: a new Google identity joins no talent pool.
+export async function googleSignInUrl(returnTo: '/google-auth' | '/google-auth/account' | '/platform-admin.html' = '/google-auth', destination = '/workspace') {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   sessionStorage.setItem(verifierKey, verifier);
-  if (returnTo === '/google-auth') sessionStorage.setItem(destinationKey, customerDestination(destination));
+  if (returnTo !== '/platform-admin.html') sessionStorage.setItem(destinationKey, customerDestination(destination));
   const params = new URLSearchParams({ code_challenge: base64url(new Uint8Array(digest)), return_to: returnTo });
   return `${api.baseURL}/auth/google?${params}`;
 }

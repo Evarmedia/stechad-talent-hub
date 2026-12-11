@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@stechad/platform-client/errors";
 import BirthdayInput from "../../../components/BirthdayInput";
 import { birthdayMonthDay } from "../../../lib/birthday";
 
@@ -131,9 +132,9 @@ const AdminProfile = () => {
       } else {
         toast({ title: "Error", description: response?.message || "Failed to update profile" });
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Profile update error:", error);
-      toast({ title: "Error", description: error.message || "An error occurred while updating profile" });
+      toast({ title: "Error", description: getErrorMessage(error, "An error occurred while updating profile") });
     } finally {
       setLoading(false);
     }

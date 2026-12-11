@@ -1,12 +1,11 @@
 {
+  "redirects": [
+    { "source": "/landing", "destination": "/hr", "permanent": true }
+  ],
   "rewrites": [
-    {
-      "source": "/platform-admin.html",
-      "destination": "/platform-admin.html"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/platform-admin.html", "destination": "/platform-admin.html" },
+    { "source": "/", "destination": "/marketing.html" },
+    { "source": "/(hr|careers|crm|finance|projects)", "destination": "/marketing.html" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

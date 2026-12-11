@@ -44,22 +44,22 @@ beforeEach(() => {
 
 it("soft-deletes a user, lists them as deleted, and restores them to the current directory", async () => {
   render(<MemoryRouter><Users /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole("button", { name: "Delete", exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
   let dialog = screen.getByRole("dialog");
   expect(within(dialog).getByText(/history and existing relationships are preserved/)).toBeInTheDocument();
   expect(within(dialog).queryByText(/reassigned first/)).not.toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Delete user", exact: true }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete user" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   await screen.findByText("No users match these filters.");
   expect(state.delete).toHaveBeenCalledWith("admin/users", "employee");
   expect(state.toast).toHaveBeenCalledWith({ title: "User deleted. History preserved." });
 
   fireEvent.change(screen.getByLabelText("Account status"), { target: { value: "deleted" } });
-  fireEvent.click(await screen.findByRole("button", { name: "Restore", exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
   dialog = screen.getByRole("dialog");
   expect(within(dialog).getByText(/Later reassignments are preserved/)).toBeInTheDocument();
   expect(within(dialog).getByText(/must log in again/)).toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Restore account", exact: true }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Restore account" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   await screen.findByText("No users match these filters.");
   expect(state.post).toHaveBeenCalledWith("admin/users/employee/restore", {});
@@ -68,7 +68,7 @@ it("soft-deletes a user, lists them as deleted, and restores them to the current
   fireEvent.change(screen.getByLabelText("Account status"), { target: { value: "current" } });
   await screen.findByText("Amina Bello");
   expect(screen.getByText("Active", { selector: "div" })).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Delete", exact: true })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "Delete" })).toBeEnabled();
 });
 
 it.each(["delete", "restore"])("keeps the confirmation open and allows retry after a %s request fails", async (action) => {
@@ -77,9 +77,9 @@ it.each(["delete", "restore"])("keeps the confirmation open and allows retry aft
   mutation.mockRejectedValueOnce(new Error("Unable to complete this request"));
   render(<MemoryRouter><Users /></MemoryRouter>);
   if (action === "restore") fireEvent.change(screen.getByLabelText("Account status"), { target: { value: "deleted" } });
-  fireEvent.click(await screen.findByRole("button", { name: action === "delete" ? "Delete" : "Restore", exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: action === "delete" ? "Delete" : "Restore" }));
   const dialog = screen.getByRole("dialog");
-  const confirm = within(dialog).getByRole("button", { name: action === "delete" ? "Delete user" : "Restore account", exact: true });
+  const confirm = within(dialog).getByRole("button", { name: action === "delete" ? "Delete user" : "Restore account" });
   const directoryReads = state.get.mock.calls.length;
   fireEvent.click(confirm);
   expect(await within(dialog).findByRole("alert")).toHaveTextContent("Unable to complete this request");

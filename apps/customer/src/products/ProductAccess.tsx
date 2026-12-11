@@ -13,12 +13,13 @@ type Preview = {
   changes: {
     role_id: string;
     revision: string;
-    current: { name: string; permission_keys: string[] };
-    proposed: { name: string; permission_keys: string[] };
+    current: { name: string; description?: string | null; permission_keys: string[] };
+    proposed: { name: string; description?: string | null; permission_keys: string[] };
   }[];
   additions: {
     template_key: string;
     name: string;
+    description?: string | null;
     permission_keys: string[];
   }[];
 };
@@ -402,6 +403,12 @@ export default function ProductAccess({
                       <span className="min-w-0 text-sm">
                         Replace {change.current.name} with{" "}
                         {change.proposed.name}
+                        <span className="block whitespace-pre-wrap break-words text-muted-foreground">
+                          Current description: {change.current.description || "None"}
+                        </span>
+                        <span className="block whitespace-pre-wrap break-words text-muted-foreground">
+                          Proposed description: {change.proposed.description || "None"}
+                        </span>
                         <span className="block break-words text-muted-foreground">
                           Current permissions:{" "}
                           {permissionNames(change.current.permission_keys) ||
@@ -428,7 +435,7 @@ export default function ProductAccess({
                         {preview.additions
                           .map(
                             (item) =>
-                              `${item.name} (${permissionNames(item.permission_keys) || "No permissions"})`,
+                              `${item.name} — Description: ${item.description || "None"} (${permissionNames(item.permission_keys) || "No permissions"})`,
                           )
                           .join("; ")}
                       </span>

@@ -18,14 +18,38 @@ import { useToast } from "@stechad/ui/hooks/use-toast";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { useServerState } from "../../../../hooks/useServerState";
 import apiService from "@stechad/platform-client/apiService";
+import { getErrorMessage } from "@stechad/platform-client/errors";
 import { ChevronDown, Loader2, MapPin, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const emptyInvite = { first_name: "", last_name: "", email: "", department_id: "", job_title: "", role: "staff" };
 const emptyDepartment = { name: "", code: "", description: "", location: "", manager_user_id: "" };
 const emptyHoliday = { name: "", date: "", type: "Public holiday", region: "" };
-const createCriterion = () => ({ id: globalThis.crypto?.randomUUID?.() || `criterion-${Date.now()}-${Math.random()}`, title: "" });
+const createCriterion = (): Criterion => ({ id: globalThis.crypto?.randomUUID?.() || `criterion-${Date.now()}-${Math.random()}`, title: "" });
 const createEmptyKpi = () => ({ assigned_to_user_id: "", title: "", description: "", review_cycle: "Monthly", criteria: [createCriterion()] });
+
+type Notes = { description?: string; notes?: string };
+type WorkforceMember = {
+  id: string; name: string; email: string; employeeId?: string | null; jobTitle?: string; departmentId?: string | null; roleKey?: string; status: string;
+  location?: string; attendance?: string; permissions?: string[]; browserLocation?: { formattedAddress?: string } | null;
+  reportingManager?: EmploymentPerson["reporting_manager"]; employment: EmploymentPerson;
+};
+type Department = { department_id: string; name: string; code?: string; description?: string; location?: string; manager_user_id?: string | null; status?: string; manager?: { first_name?: string; last_name?: string; email?: string } | null; members?: unknown[] };
+type PermissionRow = { id: string; key: string; name: string } & Record<string, unknown>;
+type Approval = {
+  id: string; type: string; item: string; owner: string; status: string;
+  receipt_url?: string; receiptUrl?: string; url?: string; receipt?: { url?: string } | null;
+  description?: string; notes?: string; note?: string; details?: string; meta?: Notes | null; payload?: Notes | null;
+};
+type Holiday = { holiday_id: string; name: string; date: string; type?: string; region?: string };
+type Criterion = { id: string; title: string };
+type CriterionScore = { criterionId: string; score: number };
+type KpiAppraisal = { id: string; periodLabel?: string; overallScore?: number; notes?: string; criteriaScores?: CriterionScore[] };
+type Kpi = {
+  id: string; title: string; description?: string; review?: string; assignedToUserId: string; owner?: string; status?: string;
+  criteria: Criterion[]; currentAppraisal?: KpiAppraisal | null; currentPeriod?: { label?: string } | null; appraisals?: KpiAppraisal[];
+};
+type Metric = { label: string; value: string | number; delta?: string };
 
 const AdminWorkforce = () => {
   const { toast } = useToast();
@@ -35,14 +59,14 @@ const AdminWorkforce = () => {
   const tabs = ["people", "approvals", "holidays", "zoho", "permissions", ...(can(user, "manage_departments") ? ["departments"] : []), ...(can(user, "manage_kpis") ? ["kpis"] : [])];
   const tab = tabs.includes(params.get("tab") || "") ? params.get("tab")! : "people";
   const [editingPerson, setEditingPerson] = useState<EmploymentPerson | null>(null);
-  const [staff, setStaff] = useState<any[]>([]);
+  const [staff, setStaff] = useState<WorkforceMember[]>([]);
   const [roles, setRoles] = useState<{ role_id: string; role_key: string; name: string; is_system: boolean; permissions_managed?: boolean; permission_keys: string[] }[]>([]);
-  const [departments, setDepartments] = useState<any[]>([]);
-  const [permissions, setPermissions] = useState<any[]>([]);
-  const [approvals, setApprovals] = useState<any[]>([]);
-  const [holidays, setHolidays] = useState<any[]>([]);
-  const [kpis, setKpis] = useState<any[]>([]);
-  const [zohoMetrics, setZohoMetrics] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [permissions, setPermissions] = useState<PermissionRow[]>([]);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [holidays, setHolidays] = useState<Holiday[]>([]);
+  const [kpis, setKpis] = useState<Kpi[]>([]);
+  const [zohoMetrics, setZohoMetrics] = useState<Metric[]>([]);
   const [zohoConfigured, setZohoConfigured] = useState(false);
   const [invite, setInvite] = useState(emptyInvite);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -52,9 +76,9 @@ const AdminWorkforce = () => {
   const [editingKpiId, setEditingKpiId] = useState<string | null>(null);
   const [editingDepartmentId, setEditingDepartmentId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [permissionDialog, setPermissionDialog] = useState<any>(null);
+  const [permissionDialog, setPermissionDialog] = useState<WorkforceMember | null>(null);
   const [permissionValue, setPermissionValue] = useState<string[]>([]);
-  const [approvalDialog, setApprovalDialog] = useState<{ item: any; action: string } | null>(null);
+  const [approvalDialog, setApprovalDialog] = useState<{ item: Approval; action: string } | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
   const [memberChange, setMemberChange] = useState<{ member: { id: string; name: string }; updates: Record<string, unknown>; title: string; description: string } | null>(null);
   const roleLabel = (role: string) => roles.find((item) => item.role_key === role)?.name || role.replace(/_/g, " ");
@@ -63,7 +87,7 @@ const AdminWorkforce = () => {
     const saved = await updateMember(memberChange.member.id, memberChange.updates);
     if (saved) setMemberChange(null);
   };
-  const [appraisalDialog, setAppraisalDialog] = useState<any>(null);
+  const [appraisalDialog, setAppraisalDialog] = useState<Kpi | null>(null);
   const [appraisal, setAppraisal] = useState<{ scores: Record<string, string>; notes: string }>({ scores: {}, notes: "" });
 
   const loadWorkforce = async () => {
@@ -71,7 +95,7 @@ const AdminWorkforce = () => {
     try {
       const response = await apiService.get("admin/workforce");
       const payload = response?.data || response;
-      setStaff((payload.staff || []).map((member: any) => ({ ...member, employment: { ...member.employment, reporting_manager: member.reportingManager } })));
+      setStaff((payload.staff || []).map((member: WorkforceMember) => ({ ...member, employment: { ...member.employment, reporting_manager: member.reportingManager } })));
       setRoles(payload.roles || []);
       setDepartments(payload.departments || []);
       setPermissions(payload.permissions || []);
@@ -81,23 +105,23 @@ const AdminWorkforce = () => {
       setZohoMetrics(payload.zohoMetrics || []);
       setZohoConfigured(Boolean(payload.zoho?.configured));
       resolve();
-    } catch (error: any) {
+    } catch (error) {
       reject(error);
-      toast({ title: "Could not load workforce", description: error.message, variant: "destructive" });
+      toast({ title: "Could not load workforce", description: getErrorMessage(error), variant: "destructive" });
     }
   };
 
   useEffect(() => { void loadWorkforce(); const refresh = () => void loadWorkforce(); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, []);
 
-  const mutate = async (work: () => Promise<any>, success: string) => {
+  const mutate = async <T,>(work: () => Promise<T>, success: string): Promise<T | true | false> => {
     setBusy(true);
     try {
       const result = await work();
       if (success) toast({ title: success });
       await loadWorkforce();
       return result || true;
-    } catch (error: any) {
-      toast({ title: "Action failed", description: error.message, variant: "destructive" });
+    } catch (error) {
+      toast({ title: "Action failed", description: getErrorMessage(error), variant: "destructive" });
       return false;
     } finally {
       setBusy(false);
@@ -107,9 +131,10 @@ const AdminWorkforce = () => {
   const handleInvite = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    const result = await mutate(() => apiService.post("admin/workforce/invite", { ...invite, department_id: invite.department_id || null }), "");
+    const result = await mutate(() => apiService.post("admin/workforce/invite", { ...invite, department_id: invite.department_id || null }) as Promise<{ data?: { employee_id?: string } }>, "");
     if (result) {
-      toast({ title: "Invitation sent", description: result?.data?.employee_id ? `Employee ID ${result.data.employee_id} has been reserved.` : undefined });
+      const employeeId = result === true ? undefined : result.data?.employee_id;
+      toast({ title: "Invitation sent", description: employeeId ? `Employee ID ${employeeId} has been reserved.` : undefined });
       setInvite(emptyInvite);
       setInviteOpen(false);
     }
@@ -120,7 +145,7 @@ const AdminWorkforce = () => {
     "Staff record updated",
   );
 
-  const manageMemberPermissions = (member: any) => {
+  const manageMemberPermissions = (member: WorkforceMember) => {
     setPermissionValue(member.permissions || []);
     setPermissionDialog(member);
   };
@@ -145,7 +170,7 @@ const AdminWorkforce = () => {
     setEditingDepartmentId(null);
   };
 
-  const editDepartment = (item: any) => {
+  const editDepartment = (item: Department) => {
     setEditingDepartmentId(item.department_id);
     setDepartment({
       name: item.name || "",
@@ -156,7 +181,7 @@ const AdminWorkforce = () => {
     });
   };
 
-  const reviewApproval = (item: any, action: string) => {
+  const reviewApproval = (item: Approval, action: string) => {
     setReviewNotes("");
     setApprovalDialog({ item, action });
   };
@@ -191,7 +216,7 @@ const AdminWorkforce = () => {
     }
   };
 
-  const editKpiTemplate = (item: any) => {
+  const editKpiTemplate = (item: Kpi) => {
     setEditingKpiId(item.id);
     setKpi({
       assigned_to_user_id: item.assignedToUserId,
@@ -202,8 +227,8 @@ const AdminWorkforce = () => {
     });
   };
 
-  const editKpi = (item: any) => {
-    const currentScores = Object.fromEntries((item.currentAppraisal?.criteriaScores || []).map((score: any) => [score.criterionId, String(score.score)]));
+  const editKpi = (item: Kpi) => {
+    const currentScores = Object.fromEntries((item.currentAppraisal?.criteriaScores || []).map((score) => [score.criterionId, String(score.score)]));
     setAppraisal({ scores: currentScores, notes: item.currentAppraisal?.notes || "" });
     setAppraisalDialog(item);
   };
@@ -213,7 +238,7 @@ const AdminWorkforce = () => {
     if (!appraisalDialog) return;
     const saved = await mutate(
       () => apiService.post(`admin/kpis/${appraisalDialog.id}/appraisals`, {
-        criteria_scores: appraisalDialog.criteria.map((criterion: any) => ({ criterion_id: criterion.id, score: Number(appraisal.scores[criterion.id]) })),
+        criteria_scores: appraisalDialog.criteria.map((criterion) => ({ criterion_id: criterion.id, score: Number(appraisal.scores[criterion.id]) })),
         notes: appraisal.notes.trim(),
       }),
       appraisalDialog.currentAppraisal ? "Periodic appraisal updated" : "Periodic appraisal recorded",
@@ -222,13 +247,13 @@ const AdminWorkforce = () => {
   };
 
   const appraisalScores = appraisalDialog?.criteria
-    ?.map((criterion: any) => Number(appraisal.scores[criterion.id]))
+    ?.map((criterion) => Number(appraisal.scores[criterion.id]))
     .filter((score: number) => Number.isFinite(score)) || [];
   const calculatedAppraisalScore = appraisalDialog?.criteria?.length && appraisalScores.length === appraisalDialog.criteria.length
     ? (appraisalScores.reduce((sum: number, score: number) => sum + score, 0) / appraisalScores.length).toFixed(1)
     : null;
 
-  const setPermission = (permission: any, role: string, value: boolean) => mutate(
+  const setPermission = (permission: PermissionRow, role: string, value: boolean) => mutate(
     () => apiService.put("admin/role-permissions", permission.id, { [role]: value }),
     "Permission matrix updated",
   );
@@ -415,11 +440,11 @@ const AdminWorkforce = () => {
               </summary>
               <div className="border-t p-4">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div>{item.description && <p className="text-sm">{item.description}</p>}</div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => editKpiTemplate(item)}>Edit</Button><Button size="sm" onClick={() => editKpi(item)}>Appraise</Button><Button size="sm" variant="destructive" onClick={() => mutate(() => apiService.delete("admin/kpis", item.id), "KPI deleted")}>Delete</Button></div></div>
-                <div className="mt-4 space-y-2">{item.criteria.map((criterion: any, index: number) => {
-                  const score = item.currentAppraisal?.criteriaScores?.find((entry: any) => entry.criterionId === criterion.id)?.score;
+                <div className="mt-4 space-y-2">{item.criteria.map((criterion, index) => {
+                  const score = item.currentAppraisal?.criteriaScores?.find((entry) => entry.criterionId === criterion.id)?.score;
                   return <div key={criterion.id} className="flex items-center justify-between gap-3 rounded-md bg-muted/50 px-3 py-2 text-sm"><span>{index + 1}. {criterion.title}</span><span className="shrink-0 font-semibold text-primary">{score === undefined ? "—" : `${score}%`}</span></div>;
                 })}</div>
-                {item.appraisals?.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-primary">Score history ({item.appraisals.length})</summary><div className="mt-2 space-y-2">{item.appraisals.map((record: any) => <div key={record.id} className="rounded-md border px-3 py-2 text-sm"><div className="flex justify-between"><span>{record.periodLabel}</span><strong>{record.overallScore}%</strong></div>{record.notes && <p className="mt-1 text-muted-foreground">{record.notes}</p>}</div>)}</div></details>}
+                {item.appraisals?.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-primary">Score history ({item.appraisals.length})</summary><div className="mt-2 space-y-2">{item.appraisals.map((record) => <div key={record.id} className="rounded-md border px-3 py-2 text-sm"><div className="flex justify-between"><span>{record.periodLabel}</span><strong>{record.overallScore}%</strong></div>{record.notes && <p className="mt-1 text-muted-foreground">{record.notes}</p>}</div>)}</div></details>}
               </div>
             </details>)}
             {!kpis.length && <p className="py-8 text-center text-muted-foreground">No reusable KPI assignments yet.</p>}
@@ -485,7 +510,7 @@ const AdminWorkforce = () => {
           </DialogHeader>
           <form className="space-y-5" onSubmit={saveKpiAppraisal}>
             <div className="space-y-3">
-              {appraisalDialog?.criteria?.map((criterion: any, index: number) => <div key={criterion.id} className="grid grid-cols-[1fr_110px] items-center gap-3 rounded-lg border p-3"><Label htmlFor={`criterion-score-${criterion.id}`} className="leading-5">{index + 1}. {criterion.title}</Label><div className="relative"><Input id={`criterion-score-${criterion.id}`} type="number" min="0" max="100" step="0.1" required value={appraisal.scores[criterion.id] || ""} onChange={(event) => setAppraisal((current) => ({ ...current, scores: { ...current.scores, [criterion.id]: event.target.value } }))} className="pr-7" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span></div></div>)}
+              {appraisalDialog?.criteria?.map((criterion, index) => <div key={criterion.id} className="grid grid-cols-[1fr_110px] items-center gap-3 rounded-lg border p-3"><Label htmlFor={`criterion-score-${criterion.id}`} className="leading-5">{index + 1}. {criterion.title}</Label><div className="relative"><Input id={`criterion-score-${criterion.id}`} type="number" min="0" max="100" step="0.1" required value={appraisal.scores[criterion.id] || ""} onChange={(event) => setAppraisal((current) => ({ ...current, scores: { ...current.scores, [criterion.id]: event.target.value } }))} className="pr-7" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span></div></div>)}
             </div>
             <div className="rounded-lg border border-primary/20 bg-primary/5 p-4"><p className="text-sm text-muted-foreground">Calculated overall KPI score</p><p className="mt-1 text-3xl font-bold text-primary">{calculatedAppraisalScore === null ? "—" : `${calculatedAppraisalScore}%`}</p><p className="mt-1 text-xs text-muted-foreground">Average of all individual KPI line-item scores.</p></div>
             <div className="space-y-2"><Label htmlFor="appraisal-notes">Appraisal note (optional)</Label><Textarea id="appraisal-notes" className="min-h-[100px]" placeholder="Add context, feedback, or follow-up actions..." value={appraisal.notes} onChange={(event) => setAppraisal((current) => ({ ...current, notes: event.target.value }))} /></div>

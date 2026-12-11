@@ -39,7 +39,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole,
   if (adminRedirect) return <Navigate to={adminRedirect} replace />;
 
   const permittedRoles = requiredRole ? (Array.isArray(requiredRole) ? requiredRole : [requiredRole]) : [];
-  const roleAllowed = canUseHRSurface(user, permittedRoles) || (allowCustomEmployee && isCustomEmployee(user) && permittedRoles.includes("staff"));
+  const roleAllowed = canUseHRSurface(user, permittedRoles) || (!managedPermissions(user) && allowCustomEmployee && isCustomEmployee(user) && permittedRoles.includes("staff"));
   if (managedPermissions(user) && ((requiredRole && !roleAllowed) || !canVisitHRPath(user, location.pathname))) return <div role="alert" className="p-8"><h1 className="text-xl font-semibold">Access denied</h1><p className="mt-2 text-muted-foreground">Your role does not include the permissions for this feature.</p></div>;
   if (requiredRole && !roleAllowed) {
     return <Navigate to={personalBasePath(user)} replace />;

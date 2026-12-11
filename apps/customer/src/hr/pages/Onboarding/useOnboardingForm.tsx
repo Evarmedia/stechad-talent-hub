@@ -4,6 +4,7 @@ import { useAuthContext } from "../../../hooks/useAuthContext";
 import { format } from "date-fns";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getErrorMessage } from "@stechad/platform-client/errors";
 import apiService from "@stechad/platform-client/apiService";
 
 export interface OnboardingFormData {
@@ -270,14 +271,14 @@ export const useOnboardingForm = () => {
         });
       }
 
-    } catch (error: any) {
+    } catch (error) {
       console.error('🔴 [ONBOARDING] ❌ ERROR during submission:');
       console.error('  Error object:', error);
       // console.error('  Error status:', error?.status);
       // console.error('  Error message:', error?.message);
       // console.error('  Response data:', error?.response?.data);
       
-      const errorMessage = error.message || error.error || error.response?.data?.error || "Failed to complete onboarding. Please try again.";
+      const errorMessage = getErrorMessage(error, "Failed to complete onboarding. Please try again.");
       toast({ 
         title: "Error", 
         description: errorMessage,

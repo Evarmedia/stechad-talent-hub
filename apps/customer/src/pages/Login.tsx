@@ -50,7 +50,11 @@ const Login = () => {
       const response = await login(form.email, form.password, form.role);
       toast({ title: `Welcome ${response.data?.user?.first_name} ${response.data?.user?.last_name}`, description: "Login successful!" });
 
-      navigate(from !== '/' ? from : '/workspace', { replace: true });
+      // HR sign-in continues to organization setup, or to the products page where HR is turned on.
+      const product = new URLSearchParams(location.search).get("product");
+      const organizations = response.data?.organizations;
+      const productHome = Array.isArray(organizations) && !organizations.length ? "/get-started?product=hr" : "/organization/products";
+      navigate(from !== '/' ? from : product === "hr" ? productHome : '/workspace', { replace: true });
     } catch (error) {
       setError(error.message || "Invalid credentials");
       // Keep user on page to edit credentials; avoid throwing to React boundary
@@ -145,11 +149,9 @@ const Login = () => {
         </form>
         <div className="flex flex-col md:flex-row items-center justify-between text-sm text-text-muted mt-4 gap-2">
           <Link to="/forgot-password" className="text-primary font-semibold underline text-center">Forgot password?</Link>
-          <div>
-            New talent?{" "}
-            <Link to="/talent-signup" className="text-primary font-semibold underline">
-              Create account
-            </Link>
+          <div className="text-center md:text-right">
+            <div>New to STECHAD? <Link to="/get-started?product=hr" className="text-primary font-semibold underline">Create an account</Link></div>
+            <div>Looking for work? <Link to="/talent-signup" className="text-primary font-semibold underline">Join as talent</Link></div>
           </div>
         </div>
       </div>

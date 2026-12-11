@@ -8,7 +8,10 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 createServer(async (req, res) => {
   try {
     let url = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    if (!path.extname(url)) url = '/index.html';
+    // Mirrors vercel.json: public pages, the /landing redirect, then the app.
+    if (url === '/landing') { res.writeHead(301, { Location: '/hr' }); return res.end(); }
+    if (['/', '/hr', '/careers', '/crm', '/finance', '/projects'].includes(url.replace(/(.)\/$/, '$1'))) url = '/marketing.html';
+    else if (!path.extname(url)) url = '/index.html';
     const filename = path.resolve(root, '.' + url);
     if (!filename.startsWith(root + path.sep)) { res.writeHead(404); return res.end(); }
     const content = await readFile(filename);

@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Button } from "@stechad/ui/button";
+import { Input } from "@stechad/ui/input";
+import { Label } from "@stechad/ui/label";
+import apiService from "@stechad/platform-client/apiService";
+import { getErrorMessage } from "@stechad/platform-client/errors";
+import { googleSignInUrl } from "@stechad/platform-client/identityAuth";
+import { useAuthContext } from "../hooks/useAuthContext";
+import { emailError, passwordError } from "../lib/authValidation";
+
+// Business sign-up for a product: account → email check → organization → turn on HR.
+// Joining with a code ends at a pending request; an owner or admin approves it.
+const destination = "/get-started?product=hr";
+const slugify = (name: string) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100);
+type JoinRequest = { request_id: string; status: string; organization?: { name?: string } | null };
+type Created = { organization_id: string; name: string; membership_id: string };
+
+function Panel({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, [title]);
+  return <main className="flex min-h-screen items-start justify-center bg-muted px-4 py-12">
+    <section className="w-full max-w-md space-y-5 rounded-lg border border-border bg-background p-6 shadow-smooth" aria-labelledby="get-started-title">
+      <div><p className="text-sm font-semibold text-primary">STECHAD HR</p><h1 id="get-started-title" ref={heading} tabIndex={-1} className="mt-1 text-xl font-semibold focus:outline-none">{title}</h1>{lead && <p className="mt-2 text-sm text-text-muted">{lead}</p>}</div>
+      {children}
+    </section>
+  </main>;
+}
+const Alert = ({ message }: { message: string }) => message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null;
+
+function AccountStep() {
+  const { signup, authLoading } = useAuthContext();
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", password: "", confirm_password: "" });
+  const [error, setError] = useState("");
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => { setError(""); setForm((current) => ({ ...current, [key]: event.target.value })); };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const problem = !form.first_name.trim() ? "Enter your first name" : emailError(form.email) || passwordError(form.password) || (form.password !== form.confirm_password ? "Passwords do not match" : "");
+    if (problem) { setError(problem); return; }
+    try {
+      await signup({ ...form, first_name: form.first_name.trim(), last_name: form.last_name.trim(), role: "account" });
+      await apiService.post("auth/send-otp", { email: form.email.trim().toLowerCase(), purpose: "email_verification" }).catch(() => undefined);
+    } catch (cause) { setError(getErrorMessage(cause, "Could not create your account. Try again.")); }
+  };
+  const google = async () => { window.location.assign(await googleSignInUrl("/google-auth/account", destination)); };
+  return <Panel title="Create your account" lead="HR is free for teams of up to 5 people.">
+    <Button type="button" variant="outline" className="w-full" onClick={() => void google()}>Continue with Google</Button>
+    <p className="text-center text-xs uppercase tracking-wide text-text-muted">or use your email</p>
+    <form noValidate onSubmit={submit} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1"><Label htmlFor="first-name">First name</Label><Input id="first-name" autoComplete="given-name" value={form.first_name} onChange={set("first_name")} /></div>
+        <div className="space-y-1"><Label htmlFor="last-name">Last name</Label><Input id="last-name" autoComplete="family-name" value={form.last_name} onChange={set("last_name")} /></div>
+      </div>
+      <div className="space-y-1"><Label htmlFor="email">Work email</Label><Input id="email" type="email" autoComplete="email" value={form.email} onChange={set("email")} /></div>
+      <div className="space-y-1"><Label htmlFor="password">Password</Label><Input id="password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} /></div>
+      <div className="space-y-1"><Label htmlFor="confirm-password">Confirm password</Label><Input id="confirm-password" type="password" autoComplete="new-password" value={form.confirm_password} onChange={set("confirm_password")} /></div>
+      <Alert message={error} />
+      <Button type="submit" className="w-full" disabled={authLoading}>{authLoading ? "Creating account…" : "Create account"}</Button>
+    </form>
+    <p className="text-sm text-text-muted">Already have an account? <Link className="font-semibold text-primary underline" to="/login?product=hr">Sign in</Link></p>
+  </Panel>;
+}
+
+function VerifyStep({ email }: { email: string }) {
+  const { selectOrganization, logout } = useAuthContext();
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(code.trim())) { setError("Enter the 6-digit code from your email"); return; }
+    setBusy(true); setError("");
+    try { await apiService.post("auth/verify-email", { email, otp: code.trim() }); await selectOrganization(null); }
+    catch (cause) { setError(getErrorMessage(cause, "That code did not work. Check it or send a new one.")); }
+    finally { setBusy(false); }
+  };
+  const resend = async () => {
+    setError(""); setNotice("");
+    try { await apiService.post("auth/send-otp", { email, purpose: "email_verification" }); setNotice("We sent a new code."); }
+    catch (cause) { setError(getErrorMessage(cause, "Could not send a code. Try again shortly.")); }
+  };
+  return <Panel title="Check your email" lead={`Enter the 6-digit code we sent to ${email}.`}>
+    <form noValidate onSubmit={submit} className="space-y-4">
+      <div className="space-y-1"><Label htmlFor="verification-code">Verification code</Label><Input id="verification-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => { setError(""); setCode(event.target.value); }} /></div>
+      <Alert message={error} />{notice && <p role="status" className="text-sm text-text-muted">{notice}</p>}
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Checking…" : "Verify email"}</Button>
+    </form>
+    <div className="flex flex-wrap gap-3"><Button type="button" variant="ghost" onClick={() => void resend()}>Send a new code</Button><Button type="button" variant="ghost" onClick={() => void logout()}>Use a different account</Button></div>
+  </Panel>;
+}
+
+function OrganizationStep({ onCreated }: { onCreated: (created: Created) => void }) {
+  const { organizations } = useAuthContext();
+  const [mode, setMode] = useState<"create" | "join">("create");
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const loadRequests = () => apiService.get("organizations/join-requests").then((response) => setRequests((response?.data?.requests || []).filter((row: JoinRequest) => row.status === "pending"))).catch(() => undefined);
+  useEffect(() => { void loadRequests(); }, []);
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    const finalSlug = slug || slugify(name);
+    if (!name.trim()) { setError("Enter your organization's name"); return; }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(finalSlug)) { setError("Use lowercase letters, numbers and single hyphens in the web address"); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await apiService.post("organizations", { name: name.trim(), slug: finalSlug });
+      const { organization, membership } = response.data;
+      onCreated({ organization_id: organization.organization_id, name: organization.name, membership_id: membership.membership_id });
+    } catch (cause) { setError(getErrorMessage(cause, "Could not create the organization. Try another web address.")); }
+    finally { setBusy(false); }
+  };
+  const join = async (event: FormEvent) => {
+    event.preventDefault();
+    if (code.replace(/[^0-9a-z]/gi, "").length !== 10) { setError("Join codes have 10 letters and numbers, like ABCDE-12345"); return; }
+    setBusy(true); setError("");
+    try { await apiService.post("organizations/join-requests", { code }); setCode(""); await loadRequests(); }
+    catch (cause) { setError(getErrorMessage(cause, "Could not send your request. Check the code.")); }
+    finally { setBusy(false); }
+  };
+  const cancel = async (requestId: string) => {
+    try { await apiService.delete("organizations/join-requests", requestId); await loadRequests(); }
+    catch (cause) { setError(getErrorMessage(cause)); }
+  };
+  return <Panel title="Set up your organization" lead="Create one for your company, or join one that already uses STECHAD.">
+    {organizations?.length ? <p className="rounded-md border border-border p-3 text-sm">You already belong to {organizations.length === 1 ? organizations[0].name : `${organizations.length} organizations`}. <Link className="font-semibold text-primary underline" to="/workspace">Go to your workspace</Link></p> : null}
+    <div role="radiogroup" aria-label="How to set up" className="grid grid-cols-2 gap-2">
+      {(["create", "join"] as const).map((value) => <Button key={value} type="button" role="radio" aria-checked={mode === value} variant={mode === value ? "default" : "outline"} onClick={() => { setMode(value); setError(""); }}>{value === "create" ? "Create new" : "Join with a code"}</Button>)}
+    </div>
+    {mode === "create" ? <form noValidate onSubmit={create} className="space-y-4">
+      <div className="space-y-1"><Label htmlFor="organization-name">Organization name</Label><Input id="organization-name" autoComplete="organization" value={name} onChange={(event) => { setError(""); setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} /></div>
+      <div className="space-y-1"><Label htmlFor="organization-slug">Web address</Label><Input id="organization-slug" value={slug} aria-describedby="organization-slug-help" onChange={(event) => { setError(""); setSlugEdited(true); setSlug(event.target.value.toLowerCase()); }} /><p id="organization-slug-help" className="text-xs text-text-muted">Lowercase letters, numbers and hyphens. You can change the name later.</p></div>
+      <Alert message={error} />
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Creating…" : "Create organization"}</Button>
+    </form> : <form noValidate onSubmit={join} className="space-y-4">
+      <div className="space-y-1"><Label htmlFor="join-code">Join code</Label><Input id="join-code" autoComplete="off" placeholder="ABCDE-12345" value={code} onChange={(event) => { setError(""); setCode(event.target.value.toUpperCase()); }} /><p className="text-xs text-text-muted">Ask an owner or admin of your organization for the code. They approve your request before you get access.</p></div>
+      <Alert message={error} />
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Sending…" : "Request to join"}</Button>
+    </form>}
+    {requests.length > 0 && <div className="space-y-2" aria-live="polite"><h2 className="text-sm font-semibold">Waiting for approval</h2>
+      <ul className="space-y-2">{requests.map((row) => <li key={row.request_id} className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"><span>{row.organization?.name || "Organization"}</span><Button type="button" size="sm" variant="ghost" onClick={() => void cancel(row.request_id)}>Cancel request</Button></li>)}</ul>
+      <p className="text-xs text-text-muted">You will see the organization in your workspace after it is approved.</p></div>}
+  </Panel>;
+}
+
+function ProductStep({ created }: { created: Created }) {
+  const { selectOrganization } = useAuthContext();
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const enable = async () => {
+    setBusy(true); setError("");
+    try {
+      await selectOrganization(created.organization_id);
+      const base = `organizations/${encodeURIComponent(created.organization_id)}/products/hr`;
+      const activated = await apiService.post(`${base}/activate`, {});
+      const admin = (activated?.data?.roles || []).find((role: { role_key: string }) => role.role_key === "super_admin");
+      if (!admin) throw new Error("HR is on, but the administrator role is missing. Assign yourself a role from Products.");
+      await apiService.put(`${base}/assignments`, created.membership_id, { role_id: admin.role_id });
+      await selectOrganization(created.organization_id);
+      navigate("/workspace", { replace: true });
+    } catch (cause) { setError(getErrorMessage(cause, "Could not turn on HR. Try again from Products.")); }
+    finally { setBusy(false); }
+  };
+  return <Panel title={`Turn on HR for ${created.name}`} lead="You start on the free plan, and you become the HR administrator. You decide who else gets access.">
+    <Alert message={error} />
+    <Button type="button" className="w-full" disabled={busy} onClick={() => void enable()}>{busy ? "Turning on HR…" : "Turn on HR"}</Button>
+    <Button type="button" variant="ghost" className="w-full" onClick={() => { void selectOrganization(created.organization_id).then(() => navigate("/workspace", { replace: true })); }}>Not now</Button>
+  </Panel>;
+}
+
+export default function GetStarted() {
+  const { user, loading } = useAuthContext();
+  const [created, setCreated] = useState<Created | null>(null);
+  useEffect(() => { document.title = "Get started | STECHAD HR"; }, []);
+  if (loading) return <main role="status" className="p-6">Loading…</main>;
+  if (!user) return <AccountStep />;
+  if (!user.is_verified) return <VerifyStep email={user.email} />;
+  if (created) return <ProductStep created={created} />;
+  return <OrganizationStep onCreated={setCreated} />;
+}

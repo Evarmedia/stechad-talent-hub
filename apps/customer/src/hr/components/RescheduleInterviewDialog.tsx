@@ -19,8 +19,8 @@ interface RescheduleInterviewDialogProps {
   onClose: () => void;
   interview: {
     interviews_id: string;
-    candidate_name: string;
-    job_title: string;
+    candidate_name?: string;
+    job_title?: string;
     date_time: string;
   };
 }

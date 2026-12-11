@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isAuthorizationChange } from '../authorizationChange';
 import { Button } from '@stechad/ui/button';
 import { Card, CardContent, CardHeader } from '@stechad/ui/card';
 import { Input } from '@stechad/ui/input';
 import { Label } from '@stechad/ui/label';
 import ReasonDialog from '@stechad/ui/ReasonDialog';
+import PaymentProviders from './PaymentProviders';
 import type { PlatformIdentity } from '../PlatformApp';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import { type BillingSummary, type Feature, type Plan, money, date } from '@stechad/platform-client/contracts/billing';
 const keys = ['hr.core', 'hr.projects', 'hr.recruitment', 'hr.performance', 'hr.analytics', 'hr.chat'];
-const authCodes = ['MFA_SETUP_REQUIRED', 'MFA_REQUIRED', 'MFA_EXPIRED', 'PLATFORM_ACCESS_DENIED'];
 type Draft = Omit<Plan, 'plan_id' | 'product_key' | 'visibility' | 'available'>;
 const empty = (): Draft => ({ plan_key: '', version: 1, name: '', currency: 'NGN', base_amount_minor: 0, seat_amount_minor: 0, included_seats: 5, max_seats: null, trial_days: 14, grace_days: 7, features: Object.fromEntries(keys.map(key => [key, { enabled: true, included_units: null, hard_limit: null, unit_amount_minor: 0 }])) });
 const draftOf = (plan: Plan, all: Plan[]): Draft => ({ plan_key: plan.plan_key, version: Math.max(...all.filter(row => row.plan_key === plan.plan_key).map(row => row.version)) + 1, name: plan.name, currency: plan.currency, base_amount_minor: plan.base_amount_minor, seat_amount_minor: plan.seat_amount_minor, included_seats: plan.included_seats, max_seats: plan.max_seats, trial_days: plan.trial_days, grace_days: plan.grace_days, features: structuredClone(plan.features) });
@@ -21,7 +22,7 @@ export default function PlatformBilling({ identity, onAuthorizationChanged }: { 
   const [target, setTarget] = useState<Plan | null>(null), [status, setStatus] = useState<'active' | 'suspended' | null>(null);
   const sequence = useRef(0), organizationSequence = useRef(0);
   const canManage = identity.permissions.includes('platform.billing.manage'), canProvision = identity.permissions.includes('platform.billing.provision');
-  const fail = useCallback((cause: unknown) => { if (authCodes.includes((cause as { code?: string }).code || '')) onAuthorizationChanged(); else setError(getErrorMessage(cause)); }, [onAuthorizationChanged]);
+  const fail = useCallback((cause: unknown) => { if (isAuthorizationChange(cause)) onAuthorizationChanged(); else setError(getErrorMessage(cause)); }, [onAuthorizationChanged]);
   useEffect(() => {
     const request = ++sequence.current; setLoading(true); setError('');
     void api.get('platform/billing/plans').then(response => { if (request === sequence.current) setPlans(response.data.plans); }).catch(cause => { if (request === sequence.current) fail(cause); }).finally(() => { if (request === sequence.current) setLoading(false); });
@@ -41,6 +42,7 @@ export default function PlatformBilling({ identity, onAuthorizationChanged }: { 
     <p className="text-sm text-muted-foreground">Plan versions and invoice prices are retained. Publishing a version changes no existing subscription. Billing controls grant no HR assignment or access.</p>
     <div className="flex flex-wrap gap-3"><Button variant="outline" disabled={loading} onClick={() => setReload(value => value + 1)}>Refresh plans</Button>{canManage && <Button onClick={() => { setDraft(empty()); setInvalid(''); }}>Publish a new plan</Button>}</div>
     <div className="grid gap-4 md:grid-cols-2">{plans.map(plan => <section className="space-y-3 rounded-md border p-4" key={plan.plan_id}><h2 className="font-semibold">{plan.name} · version {plan.version}</h2><p className="text-sm">{plan.product_key} / {plan.plan_key} · {plan.visibility} · {plan.available ? 'Available' : 'Retired'}</p><p>{money(plan.base_amount_minor)} / month · {plan.included_seats} included seats · {money(plan.seat_amount_minor)} per additional seat</p><p className="text-sm">Maximum seats: {plan.max_seats ?? 'unlimited'} · trial {plan.trial_days} days · grace {plan.grace_days} days</p>{canManage && plan.visibility === 'public' && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => { setDraft(draftOf(plan, plans)); setInvalid(''); }}>New version of {plan.name}</Button><Button variant="outline" onClick={() => setTarget(plan)}>{plan.available ? 'Retire' : 'Make available'} {plan.name}</Button></div>}</section>)}</div>
+    <PaymentProviders canManage={canManage} onAuthorizationChanged={onAuthorizationChanged} />
     <section className="space-y-4"><h2 className="text-xl font-semibold">Organization billing</h2><form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); void loadOrganization(); }}><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="billing-organization">Organization ID</Label><Input id="billing-organization" value={organization} disabled={busy} onChange={event => { organizationSequence.current++; setOrganization(event.target.value); setOrganizationData(null); setStatus(null); }} /></div><Button disabled={busy}>Load billing</Button></form>{busy && <p role="status">Loading organization billing…</p>}
       {organizationData && <div className="space-y-4">{organizationData.subscriptions.length ? organizationData.subscriptions.map(row => <section key={row.subscription_id} className="space-y-2 rounded-md border p-3"><h3 className="font-medium">{row.product_key} · {row.plan.name}</h3><p>{row.status.replace(/_/g, ' ')} · {row.seats_used} / {row.seat_quantity ?? 'unlimited'} seats</p><p className="text-sm">Period ends {date(row.period_end)} · automatic renewal {row.auto_renew ? 'on' : 'off'}</p>{canProvision && <Button variant="outline" onClick={() => setStatus(row.stored_status === 'suspended' ? 'active' : 'suspended')}>{row.stored_status === 'suspended' ? 'Resume subscription' : 'Suspend subscription'}</Button>}</section>) : <p>No product subscriptions.</p>}<p>{organizationData.invoices.length} recent invoices · {organizationData.payments.length} recent payment attempts</p>{organizationData.invoices.map(row => <p className="break-words text-sm" key={row.invoice_id}>{row.invoice_id}: {money(row.amount_minor, row.currency)} · {row.status}</p>)}</div>}
     </section>

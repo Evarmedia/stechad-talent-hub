@@ -6,7 +6,7 @@ import { ProjectForm, type ProjectFormData, type Task } from "./ProjectForm";
 type ProjectFormSubmitData = ProjectFormData & { name: string };
 type ProjectInitialData = Partial<Omit<ProjectFormData, "tasks">> & {
   name?: string;
-  tasks?: Array<Partial<Task> & { task_id?: number; name?: string }>;
+  tasks?: InitialTask[];
 };
 
 interface ProjectFormDialogProps {
@@ -17,6 +17,14 @@ interface ProjectFormDialogProps {
   mode: 'create' | 'edit';
 }
 
+type InitialTask = Partial<Task> & { task_id?: number; name?: string };
+const normalizeTasks = (tasks: InitialTask[] = []): Task[] => tasks.map((task, index) => ({
+  id: task.id ?? task.task_id ?? index,
+  title: task.title || task.name || '',
+  assignee: task.assignee || '',
+  status: task.status || 'pending'
+}));
+
 export const ProjectFormDialog: React.FC<ProjectFormDialogProps> = ({
   isOpen,
   onClose,
@@ -24,7 +32,7 @@ export const ProjectFormDialog: React.FC<ProjectFormDialogProps> = ({
   initialData,
   mode
 }) => {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<ProjectFormData>({
     title: initialData?.title || initialData?.name || '',
     description: initialData?.description || '',
     status: initialData?.status || 'planning',
@@ -32,7 +40,7 @@ export const ProjectFormDialog: React.FC<ProjectFormDialogProps> = ({
     deadline: initialData?.deadline || '',
     priority: initialData?.priority || 'medium',
     team: initialData?.team || [],
-    tasks: initialData?.tasks || []
+    tasks: normalizeTasks(initialData?.tasks)
   });
 
   const [newTeamMember, setNewTeamMember] = useState('');
@@ -48,12 +56,7 @@ export const ProjectFormDialog: React.FC<ProjectFormDialogProps> = ({
       return value.includes('T') ? value?.split('T')[0] : value;
     };
 
-    const normalizedTasks = (initialData?.tasks || []).map((task, index) => ({
-      id: task.id ?? task.task_id ?? index,
-      title: task.title || task.name || '',
-      assignee: task.assignee || '',
-      status: task.status || 'pending'
-    }));
+    const normalizedTasks = normalizeTasks(initialData?.tasks);
 
     setFormData({
       title: initialData?.title || initialData?.name || '',

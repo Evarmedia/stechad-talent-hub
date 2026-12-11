@@ -2,6 +2,7 @@
 import React from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
 import STECHADLogo from "@stechad/ui/STECHADLogo";
+import { siteHome } from "../lib/hosts";
 import { useAuthContext } from "../hooks/useAuthContext";
 
 const PublicLayout: React.FC = () => {
@@ -12,10 +13,10 @@ const PublicLayout: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-white">
       <header className="w-full shadow-sm bg-white">
         <div className="container flex items-center justify-between py-3 px-2 md:px-8">
-          <Link to="/" className="flex items-center gap-2">
+          <a href={siteHome()} className="flex items-center gap-2">
             <STECHADLogo size={36} />
             <span className="font-inter font-bold text-2xl text-primary ml-2 tracking-wide">STECHAD</span>
-          </Link>
+          </a>
           
           {token ? (<nav className="hidden md:flex gap-6">
             <Link to="/talent-signup" className="font-medium hover:underline text-primary">Talent Signup</Link>

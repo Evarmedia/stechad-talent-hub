@@ -4,7 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
-const workspaces = ['apps/customer', 'apps/platform-admin', 'packages/ui', 'packages/platform-client'];
+const workspaces = ['apps/customer', 'apps/platform-admin', 'apps/marketing', 'packages/ui', 'packages/platform-client'];
 async function files(directory) {
   const result = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -32,7 +32,8 @@ test('application and shared-package imports respect workspace ownership and dec
     }
     for (const target of Object.values(manifest.exports || {})) assert.ok((await readFile(path.join(base, target))).length, `${workspace}: missing export ${target}`);
     if (workspace === 'packages/platform-client') assert.ok(!Object.keys(manifest.dependencies).some(name => name.startsWith('@stechad/')), 'identity transport cannot depend on UI or product implementations');
-    assert.ok(!manifest.dependencies?.['@stechad/customer'] && !manifest.dependencies?.['@stechad/platform-admin'], 'apps are terminal consumers');
+    assert.ok(!['@stechad/customer', '@stechad/platform-admin', '@stechad/marketing'].some((name) => manifest.dependencies?.[name]), 'apps are terminal consumers');
+    if (workspace === 'apps/marketing') assert.ok(!manifest.dependencies['@stechad/platform-client'], 'the public site carries no identity or API client');
   }
   assert.deepEqual(violations, []);
 });

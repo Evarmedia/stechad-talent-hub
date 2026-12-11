@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../hooks/useAuthContext";
@@ -67,4 +67,27 @@ it("allows an explicit admin capability for a custom role without changing its S
   expect(
     await screen.findByRole("heading", { name: "Admin workspace" }),
   ).toBeInTheDocument();
+});
+
+it("revalidates a managed custom Staff dashboard when its explicit capability is removed and restored", async () => {
+  role = "custom_staff_reviewer";
+  permissions = ["hr.staff"];
+  render(
+    <MemoryRouter initialEntries={["/dashboard/staff"]}>
+      <AuthProvider>
+        <ProtectedRoute requiredRole="staff" allowCustomEmployee>
+          <h1>Staff dashboard</h1>
+        </ProtectedRoute>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole("heading", { name: "Staff dashboard" })).toBeInTheDocument();
+  permissions = [];
+  fireEvent.focus(window);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Access denied");
+  expect(screen.queryByRole("heading", { name: "Staff dashboard" })).not.toBeInTheDocument();
+  permissions = ["hr.staff"];
+  fireEvent.focus(window);
+  expect(await screen.findByRole("heading", { name: "Staff dashboard" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 });

@@ -21,7 +21,7 @@ import TalentSignup from "./pages/TalentSignup";
 import ForgotPassword from "./pages/ForgotPassword";
 import GoogleAuthHandler from "./pages/GoogleAuthHandler";
 import Index from "./pages/Index";
-import Landing from "./pages/Landing";
+import GetStarted from "./pages/GetStarted";
 import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
 import VerifyOTP from "./pages/VerifyOTP";
@@ -49,7 +49,7 @@ const App = () => (
 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route element={<PublicLayout />}>
-                    <Route path="/landing" element={<Landing />} />
+                    <Route path="/get-started" element={<GetStarted />} />
                     <Route path="/talent-signup" element={<TalentSignup />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -57,6 +57,7 @@ const App = () => (
                   <Route path="/reset-password" element={<ResetPassword />} />
                   <Route path="/accept-invite" element={<AcceptInvite />} />
                       <Route path="/google-auth" element={<GoogleAuthHandler />} />
+                      <Route path="/google-auth/account" element={<GoogleAuthHandler />} />
                   </Route>
 
 <Route path="*" element={<HRApplication />} /></Routes>

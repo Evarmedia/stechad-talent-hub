@@ -18,7 +18,7 @@ async function copy(source, relative = '') {
     }
   }
 }
-for (const app of ['customer', 'platform-admin']) {
+for (const app of ['customer', 'platform-admin', 'marketing']) {
   const source = path.join(repository, 'apps', app, 'dist');
   const cssFiles = (await readdir(path.join(source, 'assets'))).filter(name => name.endsWith('.css'));
   const css = (await Promise.all(cssFiles.map(name => readFile(path.join(source, 'assets', name), 'utf8')))).join('');
@@ -27,4 +27,4 @@ for (const app of ['customer', 'platform-admin']) {
   }
   await copy(source);
 }
-console.log('Composed customer + platform-admin into dist; existing same-origin URLs preserved.');
+console.log('Composed customer + platform-admin + marketing into dist; existing same-origin URLs preserved.');

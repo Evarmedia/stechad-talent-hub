@@ -63,6 +63,10 @@ export interface DashboardApplicant {
   is_freelancer?: boolean;
   open_to_nearby_cities?: boolean;
   work_authorized?: boolean;
+  experience?: string;
+  remark?: string;
+  has_drivers_license?: boolean;
+  has_car?: boolean;
   user?: DashboardUser;
   talent?: {
     talent_id?: string;
