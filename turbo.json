@@ -11,7 +11,10 @@
   ],
   "globalEnv": [
     "VITE_BACKEND_URL",
-    "VITE_SOCKET_URL"
+    "VITE_SOCKET_URL",
+    "VITE_MARKETING_ORIGIN",
+    "VITE_APP_ORIGIN",
+    "VITE_ADMIN_HOST"
   ],
   "tasks": {
     "build": {

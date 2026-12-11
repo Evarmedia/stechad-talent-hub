@@ -11,7 +11,7 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
   const { pathname } = useLocation();
   const managementPath = isWorkspacePath(pathname);
   const globalAccountPath = pathname === "/settings";
-  const publicPath = /^\/(accept-invite|forgot-password|reset-password|verify-otp|google-auth|talent-signup|login|landing)(\/|$)/.test(pathname);
+  const publicPath = /^\/(accept-invite|forgot-password|reset-password|verify-otp|google-auth|talent-signup|login|get-started)(\/|$)/.test(pathname);
   const surface = managementPath ? "workspace" : publicPath ? "public" : "hr";
   const [checkedSurface, setCheckedSurface] = useState(surface);
   const refreshing = useRef(false);
@@ -42,7 +42,7 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
       <div><h1 className="text-xl font-semibold">Choose an organization</h1><p className="mt-2 text-sm text-text-muted">{activeOrganizationId ? "HR access is unavailable in this organization. Choose another organization or contact your organization administrator." : "Choose where you want to work. Your access is specific to each organization."}</p></div>
       {organizationError && <p role="alert" className="text-sm text-destructive">{organizationError}</p>}
       {organizations.length ? <div className="flex flex-col gap-3">{organizations.map((org) => <Button key={org.organization_id} variant="outline" className="h-auto min-h-11 cursor-pointer active:bg-accent justify-start whitespace-normal text-left" onClick={() => void selectOrganization(org.organization_id)}>{org.name}</Button>)}</div>
-        : <p className="text-sm text-text-muted">You do not have an active organization membership. Ask your organization administrator for an invitation.</p>}
+        : <div className="space-y-2 text-sm text-text-muted"><p>You do not belong to an organization yet. Create one for your company, or join yours with the code an administrator shares.</p><Link className="font-semibold text-primary underline" to="/get-started?product=hr">Create or join an organization</Link></div>}
       {activeOrganizationId && <Link className="block text-primary underline" to="/workspace">Return to workspace</Link>}
       {activeOrganizationId && <Link className="block text-primary underline" to="/organization/products">Organization products</Link>}
       {activeOrganizationId && <Link className="block text-primary underline" to="/organization/billing">Organization billing</Link>}

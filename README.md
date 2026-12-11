@@ -127,6 +127,11 @@ Vite exposes variables prefixed with `VITE_`.
 |---|---:|---|
 | `VITE_BACKEND_URL` | Yes | REST API base, normally `http://localhost:5000/api` |
 | `VITE_SOCKET_URL` | Optional | Socket.IO origin when it differs from the REST origin |
+| `VITE_MARKETING_ORIGIN` | Optional | Public site origin, such as `https://stechad.com`. Product subdomains (`hr.`) redirect to its product pages |
+| `VITE_APP_ORIGIN` | Optional | Signed-in app origin, such as `https://app.stechad.com`. App pages opened elsewhere move here |
+| `VITE_ADMIN_HOST` | Optional | Host that opens internal administration, such as `admin.stechad.com` |
+
+Leave the three hostname variables empty to serve the public site and the app from one origin by path (`/`, `/hr`, `/careers`, then `/login`, `/workspace` and the rest). With custom domains, point every hostname at the same Vercel project and set the backend `FRONTEND_URL` to the app origin.
 
 `VITE_BACKEND_URL` must include `/api` when the backend is mounted at that path.
 
