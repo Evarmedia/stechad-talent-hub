@@ -9,7 +9,7 @@ import OrganizationBoundary from "../components/OrganizationBoundary";
 import GetStarted from "./GetStarted";
 
 // A small in-memory backend for the business sign-up journey.
-let server: { verified: boolean; organizations: { organization_id: string; name: string }[]; calls: { method: string; url: string; body: unknown; organization?: string }[]; joinRequests: { request_id: string; status: string; organization: { name: string } }[] };
+let server: { verified: boolean; failActivate?: boolean; organizations: { organization_id: string; name: string; membership_role?: string }[]; calls: { method: string; url: string; body: unknown; organization?: string }[]; joinRequests: { request_id: string; status: string; organization: { name: string } }[] };
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear(); api.clearTokens(); api.setOrganization(null);
   server = { verified: false, organizations: [], calls: [], joinRequests: [] };
@@ -26,6 +26,7 @@ beforeEach(() => {
     if (url === "organizations/join-requests" && method === "GET") data = { requests: server.joinRequests };
     if (url === "organizations/join-requests" && method === "POST") { server.joinRequests = [{ request_id: "r1", status: "pending", organization: { name: "Kora Studio" } }]; data = { request: server.joinRequests[0] }; }
     if (url === "organizations" && method === "POST") { server.organizations = [{ organization_id: "org-1", name: body.name }]; data = { organization: { organization_id: "org-1", name: body.name }, membership: { membership_id: "m-1", membership_role: "owner" } }; }
+    if (url.endsWith("/products/hr/activate") && server.failActivate) return Promise.reject(Object.assign(new Error("HR could not be turned on"), { response: { status: 500, data: { success: false, message: "HR could not be turned on" } }, isAxiosError: true, config }));
     if (url.endsWith("/products/hr/activate")) data = { roles: [{ role_id: "role-staff", role_key: "staff" }, { role_id: "role-admin", role_key: "super_admin" }] };
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };
@@ -71,4 +72,60 @@ it("joins with a code as a pending request that grants nothing until approved", 
   expect(screen.getByText("Kora Studio")).toBeInTheDocument();
   expect(server.calls.find((call) => call.url === "organizations/join-requests" && call.method === "POST")?.body).toEqual({ code: "ABCDE-12345" });
   expect(server.calls.some((call) => call.url.includes("/products/"))).toBe(false);
+});
+
+// Records every page heading shown, so a heading that only flashes is still caught.
+const headingsSeen = () => {
+  const seen: string[] = [];
+  const observer = new MutationObserver(() => document.querySelectorAll("h1").forEach((h) => seen.push(h.textContent || "")));
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  return { seen, stop: () => observer.disconnect() };
+};
+const createOrganization = async (name: string) => {
+  await screen.findByRole("heading", { name: "Set up your organization" });
+  type("Organization name", name);
+  fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
+  await screen.findByRole("heading", { name: `Turn on HR for ${name}` });
+};
+const organizationsCreated = () => server.calls.filter((call) => call.url === "organizations" && call.method === "POST").length;
+
+it("does not show the organization form again after choosing Not now", async () => {
+  api.setToken("existing"); server.verified = true; show();
+  await createOrganization("Kora Studio");
+  const watch = headingsSeen();
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  await screen.findByRole("heading", { name: "Workspace" });
+  watch.stop();
+  expect(watch.seen).not.toContain("Set up your organization");
+  expect(sessionStorage.getItem("stechad_get_started")).toBeNull();
+});
+
+it("keeps the Turn on HR step and its error when activation fails", async () => {
+  api.setToken("existing"); server.verified = true; server.failActivate = true; show();
+  await createOrganization("Kora Studio");
+  const watch = headingsSeen();
+  fireEvent.click(screen.getByRole("button", { name: "Turn on HR" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("HR could not be turned on");
+  watch.stop();
+  expect(screen.getByRole("heading", { name: "Turn on HR for Kora Studio" })).toBeInTheDocument();
+  expect(watch.seen).not.toContain("Set up your organization");
+  expect(organizationsCreated()).toBe(1);
+});
+
+it("resumes at Turn on HR after the page reloads", async () => {
+  api.setToken("existing"); server.verified = true;
+  const first = show();
+  await createOrganization("Kora Studio");
+  first.unmount();
+  show();
+  expect(await screen.findByRole("heading", { name: "Turn on HR for Kora Studio" })).toBeInTheDocument();
+});
+
+it("asks before creating another organization for someone who already has one", async () => {
+  api.setToken("existing"); server.verified = true; server.organizations = [{ organization_id: "org-0", name: "Blaab", membership_role: "owner" }]; show();
+  await screen.findByRole("heading", { name: "Set up your organization" });
+  expect(screen.getByText(/You already belong to Blaab/)).toBeInTheDocument();
+  expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Add another organization" }));
+  expect(screen.getByLabelText("Organization name")).toBeInTheDocument();
 });
