@@ -120,9 +120,10 @@ it("requires an explicit confirmed member assignment and selected template adopt
             template_key: "staff",
             from_version: 1,
             to_version: 2,
-            current: { name: "Staff", permission_keys: [] },
+            current: { name: "Staff", description: "Local employment rules", permission_keys: [] },
             proposed: {
               name: "Team member",
+              description: "Published employment rules",
               permission_keys: ["submit_expenses"],
             },
           },
@@ -166,6 +167,8 @@ it("requires an explicit confirmed member assignment and selected template adopt
   fireEvent.click(
     screen.getByRole("button", { name: "Preview template changes" }),
   );
+  expect(await screen.findByText("Current description: Local employment rules")).toBeInTheDocument();
+  expect(screen.getByText("Proposed description: Published employment rules")).toBeInTheDocument();
   fireEvent.click(
     await screen.findByLabelText("Replace Staff with Team member"),
   );
@@ -477,4 +480,32 @@ it("returns a signed-out product deep link to products after sign-in", async () 
   expect(window.location.pathname + window.location.search).toBe(
     "/organization/products?source=direct",
   );
+});
+
+it.each([false, true])("keeps an existing HR activation usable when the catalog is unavailable (assigned member: %s)", async (assigned) => {
+  api.api.defaults.adapter = async (config) => {
+    let data: unknown;
+    if (config.url === "/auth/me") data = {
+      user: { user_id: "owner", role: assigned ? "staff" : null },
+      organizations: [{ organization_id: "a", name: "Alpha" }], active_organization_id: "a",
+    };
+    else if (config.url === "/organizations/a/products") data = {
+      can_manage: true,
+      products: [
+        { ...product, status: "unavailable", activation: { status: "active" }, can_access: assigned },
+        { product_key: "crm", name: "CRM", status: "coming_soon", self_service: true, activation: null, can_access: false },
+      ],
+    };
+    else if (config.url?.endsWith("/access")) data = { can_manage: true, roles: [], assignments: [], members: [], permissions: [] };
+    else throw new Error(`Unexpected ${config.url}`);
+    return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
+  };
+  render(<App />);
+  const manage = await screen.findByRole("button", { name: "Manage HR access" });
+  expect(screen.queryByRole("button", { name: "Activate HR" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Activate CRM" })).not.toBeInTheDocument();
+  if (assigned) expect(screen.getByRole("link", { name: "Open HR" })).toHaveAttribute("href", "/dashboard");
+  else expect(screen.queryByRole("link", { name: "Open HR" })).not.toBeInTheDocument();
+  fireEvent.click(manage);
+  expect(await screen.findByRole("heading", { name: "HR access management" })).toBeInTheDocument();
 });

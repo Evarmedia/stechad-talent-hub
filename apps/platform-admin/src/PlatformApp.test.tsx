@@ -275,3 +275,40 @@ it("publishes explicit template additions with known permissions and an audit re
   ).toBeInTheDocument();
   expect(published).toBe(true);
 });
+
+it.each(["catalog", "template"])("unmounts internal views when a denied %s mutation reveals grant loss", async (editor) => {
+  api.setToken("operator");
+  window.history.replaceState({}, "", "/platform-admin.html?view=products");
+  let revoked = false;
+  api.api.defaults.adapter = async (config) => {
+    expect(config.headers["X-Organization-Id"]).toBeUndefined();
+    if ((config.url === "/platform/me" && revoked) || config.method === "patch" || config.method === "post") {
+      revoked = true;
+      throw { config, response: { status: 403, data: { code: "PLATFORM_ACCESS_DENIED", message: "Platform access has been revoked." } } };
+    }
+    let data: unknown;
+    if (config.url === "/platform/me") data = {
+      user: { user_id: "operator", email: "operator@example.test" }, roles: [],
+      permissions: ["platform.products.read", "platform.products.manage"],
+      mfa: { enrolled: true, verified: true, assurance_expires_at: new Date(Date.now() + 900000).toISOString() },
+    };
+    else if (config.url === "/platform/products") data = { products: [{ product_key: "hr", name: "Private HR catalog", status: "available" }], permissions: [] };
+    else if (config.url === "/platform/products/hr/templates") data = { versions: [{ version: 1, roles: [{ template_key: "staff", role_key: "staff", name: "Private Staff template", permission_keys: ["hr.staff"] }] }] };
+    else throw new Error(`Unexpected ${config.url}`);
+    return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
+  };
+  render(<PlatformApp />);
+  if (editor === "catalog") fireEvent.click(await screen.findByRole("button", { name: "Edit Private HR catalog catalog" }));
+  else {
+    fireEvent.click(await screen.findByRole("button", { name: "View Private HR catalog templates" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Publish next template version" }));
+  }
+  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Reviewed catalog update" } });
+  fireEvent.click(screen.getByRole("button", { name: editor === "catalog" ? "Save catalog" : "Publish template" }));
+  expect(await screen.findByRole("heading", { name: "Platform sign-in" })).toBeInTheDocument();
+  expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(screen.queryByText("Private HR catalog")).not.toBeInTheDocument();
+  expect(screen.queryByText("Private Staff template")).not.toBeInTheDocument();
+  expect(api.getToken()).toBe("operator");
+});

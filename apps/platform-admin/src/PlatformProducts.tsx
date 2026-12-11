@@ -273,7 +273,7 @@ export default function PlatformProducts({
               setMessage("Catalog updated.");
               setReload((value) => value + 1);
             }}
-            onAuthorizationChanged={onAuthorizationChanged}
+            onFailure={fail}
           />
         )}
         {provision && (
@@ -322,7 +322,7 @@ export default function PlatformProducts({
               );
               void loadTemplates(templates.productKey);
             }}
-            onAuthorizationChanged={onAuthorizationChanged}
+            onFailure={fail}
           />
         )}
       </CardContent>
@@ -333,12 +333,12 @@ function CatalogEditor({
   product,
   onClose,
   onSaved,
-  onAuthorizationChanged,
+  onFailure,
 }: {
   product: Product;
   onClose: () => void;
   onSaved: () => void;
-  onAuthorizationChanged: () => void;
+  onFailure: (cause: unknown) => void;
 }) {
   const [name, setName] = useState(product.name);
   const [description, setDescription] = useState(product.description || "");
@@ -373,8 +373,7 @@ function CatalogEditor({
           });
           onSaved();
         } catch (cause) {
-          if ((cause as { code?: string }).code?.startsWith("MFA_"))
-            onAuthorizationChanged();
+          onFailure(cause);
           throw cause;
         }
       }}
@@ -438,14 +437,14 @@ function TemplateEditor({
   permissions,
   onClose,
   onSaved,
-  onAuthorizationChanged,
+  onFailure,
 }: {
   productKey: string;
   latest: Version;
   permissions: { permission_key: string; name: string }[];
   onClose: () => void;
   onSaved: () => void;
-  onAuthorizationChanged: () => void;
+  onFailure: (cause: unknown) => void;
 }) {
   const [roles, setRoles] = useState(
     latest.roles.map((role) => ({
@@ -491,8 +490,7 @@ function TemplateEditor({
           });
           onSaved();
         } catch (cause) {
-          if ((cause as { code?: string }).code?.startsWith("MFA_"))
-            onAuthorizationChanged();
+          onFailure(cause);
           throw cause;
         }
       }}
