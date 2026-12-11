@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@stechad/ui/button";
+import LoadingScreen from "@stechad/ui/LoadingScreen";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import apiService from "@stechad/platform-client/apiService";
@@ -200,7 +201,7 @@ export default function GetStarted() {
   const { user, loading } = useAuthContext();
   const [, setStepSaved] = useState(0);
   useEffect(() => { document.title = "Get started | STECHAD HR"; }, []);
-  if (loading) return <main role="status" className="p-6">Loading…</main>;
+  if (loading) return <LoadingScreen label="Loading your account" />;
   if (!user) return <AccountStep />;
   if (!user.is_verified) return <VerifyStep email={user.email} />;
   const created = readCreated(user.user_id);

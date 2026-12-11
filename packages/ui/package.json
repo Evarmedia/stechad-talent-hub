@@ -56,6 +56,7 @@
     "./hooks/use-toast": "./src/hooks/use-toast.ts",
     "./hooks/use-mobile": "./src/hooks/use-mobile.tsx",
     "./ReasonDialog": "./src/ReasonDialog.tsx",
+    "./LoadingScreen": "./src/LoadingScreen.tsx",
     "./SecretField": "./src/SecretField.tsx",
     "./assets/stechad.png": "./src/assets/stechad.png",
     "./separator": "./src/components/separator.tsx",
