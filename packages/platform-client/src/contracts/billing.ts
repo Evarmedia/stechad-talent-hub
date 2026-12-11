@@ -7,4 +7,10 @@ export type Payment = { payment_id: string; invoice_id: string; reference: strin
 export type BillingSummary = { subscriptions: Subscription[]; plans: Plan[]; providers: { provider_key: string; name: string; mode: string; automatic_renewal_available: boolean }[]; account: { email: string }; invoices: Invoice[]; history: { history_id: string; product_key: string; action: string; created_at: string }[]; payments: Payment[] };
 export type Quote = { plan: Plan; seats: number; amount_minor: number; currency: string; lines: Line[]; effective_at: string | null; trial_available: boolean };
 export const money = (minor: number, currency = 'NGN') => new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(minor / 100);
-export const date = (value: string) => new Date(value).toLocaleString();
+// Named month: numeric dates such as 12/11/2026 read differently across locales.
+export const date = (value: string) => new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+// Plan keys follow the backend rule /^[a-z][a-z0-9_]{0,63}$/; an empty result means the name has no usable letters.
+export const planKeyFor = (name: string) => {
+  const key = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  return (key && !/^[a-z]/.test(key) ? `plan_${key}` : key).slice(0, 64).replace(/_+$/, '');
+};
