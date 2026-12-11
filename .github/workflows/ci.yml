@@ -1,0 +1,19 @@
+name: CI
+on:
+  pull_request:
+    branches: [multi-tenancy, main]
+  push:
+    branches: [multi-tenancy]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # npm test runs the typecheck and lint gates before the boundary and unit tests.
+      - run: npm test
+      - run: npm run build

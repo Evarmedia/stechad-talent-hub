@@ -13,8 +13,8 @@
     "dev:platform": "npm run dev --workspace @stechad/platform-admin",
     "build": "turbo run build && node scripts/compose-build.mjs",
     "build:dev": "turbo run build:dev && node scripts/compose-build.mjs",
-    "test": "node --test tooling/boundaries.test.mjs && turbo run test",
-    "lint": "eslint .",
+    "test": "npm run typecheck && npm run lint && node --test tooling/boundaries.test.mjs && turbo run test",
+    "lint": "eslint . --max-warnings 14",
     "preview": "node scripts/preview.mjs",
     "check:boundaries": "node --test tooling/boundaries.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.app.json"

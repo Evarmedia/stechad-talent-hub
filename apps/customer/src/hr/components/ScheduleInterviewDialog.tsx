@@ -48,8 +48,8 @@ interface Applicant {
   first_name?: string;
   last_name?: string;
   email?: string;
-  talent?: Talent;
-  user: {
+  talent?: Partial<Talent>;
+  user?: {
     first_name?: string;
     last_name?: string;
     email?: string;
@@ -58,7 +58,7 @@ interface Applicant {
 
 interface ApplicantData {
   // When passed from Applicants page (full application)
-  applicant?: Applicant;
+  applicant?: Partial<Applicant>;
   applications_id?: string;
   talent_id?: string;
   job_id?: string;
@@ -69,7 +69,7 @@ interface ApplicantData {
   first_name?: string;
   last_name?: string;
   email?: string;
-  talent?: Talent;
+  talent?: Partial<Talent>;
 }
 
 interface ScheduleInterviewDialogProps {

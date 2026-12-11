@@ -354,7 +354,7 @@ const Applications = () => {
           }}
           applicant={selectedApplicant}
           //   jobId={selectedApplicant?.job?.jobs_id}
-          jobTitle={selectedApplicant?.job?.title}
+          jobTitle={selectedApplicant && 'job' in selectedApplicant ? selectedApplicant.job?.title : undefined}
         />
       )}
 
