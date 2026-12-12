@@ -35,14 +35,8 @@ it('lands on the HR product page without HR authority, private HR traffic or inv
   expect(within(sidebar).getAllByText('Soon')).toHaveLength(3);
   expect(within(sidebar).getByRole('link', { name: 'Billing' })).toHaveAttribute('href', '/organization/billing');
   expect(screen.getByRole('link', { name: 'Access' })).toHaveAttribute('href', '/organization/products/hr/access');
+  expect(screen.queryByRole('button', { name: 'Switch product' })).not.toBeInTheDocument();
   expect(consoleTraffic()).toBe(true);
-});
-it('shows current product switching choices with inaccessible and future products disabled', async () => {
-  render(<App />); await screen.findByText('3 of 5 seats assigned');
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Switch product' }), { key: 'Enter', code: 'Enter' });
-  expect(await screen.findByRole('menuitem', { name: 'HR Access unavailable' })).toHaveAttribute('aria-disabled', 'true');
-  expect(screen.getByRole('menuitem', { name: 'CRM Coming soon' })).toHaveAttribute('aria-disabled', 'true');
-  expect(screen.getByRole('menuitem', { name: 'Workspace' })).not.toHaveAttribute('aria-disabled');
 });
 it('routes an expired subscription to billing while preserving workspace access', async () => {
   handler = url => { if (!url.endsWith('/products')) return undefined; const rows = products(); rows[0].access_reason = 'SUBSCRIPTION_UNAVAILABLE'; rows[0].subscription = { ...rows[0].subscription!, status: 'trial_expired', can_access: false }; return { products: rows, can_manage: true }; };

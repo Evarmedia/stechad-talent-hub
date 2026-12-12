@@ -3,17 +3,10 @@
 .workspace-brand { display: flex; align-items: center; gap: 12px; color: #8b0000; flex-shrink: 0; font: 800 26px/1.2 Montserrat, sans-serif; text-decoration: none; }
 .workspace-brand img { width: 48px; height: 44px; object-fit: contain; }
 .workspace-selectors { display: flex; align-items: center; gap: 28px; border-left: 1px solid #e5e7eb; padding-left: 28px; }
-.workspace-selectors > label, .workspace-product-picker { display: flex; flex-direction: column; gap: 4px; color: #555; font-size: 13px; }
-.workspace-selectors > label select, .workspace-product-picker .workspace-product-trigger { min-width: 205px; max-width: 240px; width: 100%; height: 38px; font-size: 15px; padding: 5px 12px; }
-.workspace-product-picker .workspace-product-trigger { justify-content: space-between; color: #1a1a1a; font-weight: 400; }
+.workspace-selectors > label { display: flex; flex-direction: column; gap: 4px; color: #555; font-size: 13px; }
+.workspace-selectors > label select { min-width: 205px; max-width: 240px; width: 100%; height: 38px; font-size: 15px; padding: 5px 12px; }
 .workspace-account { margin-left: auto; display: flex; align-items: center; gap: 24px; }
 .workspace-account > button { min-height: 42px; }
-.workspace-nav { display: flex; align-items: stretch; gap: 24px; margin: 0 28px; min-height: 78px; border-bottom: 1px solid #e5e7eb; overflow-x: auto; }
-.workspace-nav a { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; padding: 0 22px; border-bottom: 3px solid transparent; color: #555; font-size: 17px; text-decoration: none; }
-.workspace-nav a:first-child { padding-left: 24px; }
-.workspace-nav a.active { border-color: #8b0000; color: #8b0000; font-weight: 700; }
-.workspace-nav a:hover { background: #f3f4f6; }
-.workspace-context { margin: auto 0 auto auto; white-space: nowrap; color: #555; font-size: 13px; }
 .workspace-skip { position: fixed; top: -80px; left: 16px; z-index: 100; padding: 12px; background: white; color: #8b0000; border: 2px solid #8b0000; }
 .workspace-skip:focus { top: 8px; }
 .workspace-page { max-width: 1200px; margin: auto; padding: 36px 28px 64px; }
@@ -32,16 +25,13 @@
 .workspace-members select { min-height: 38px; padding: 4px 8px; }
 .workspace-member-actions { display: flex; gap: 8px; }
 .workspace-chrome a:focus-visible, .workspace-page a:focus-visible { outline: 2px solid #8b0000; outline-offset: 4px; border-radius: 4px; }
-@media (min-width: 1600px) { .workspace-nav { padding-left: calc((100vw - 1544px)/2); } }
 @media (max-width: 1100px) {
   .workspace-header { gap: 18px; padding: 12px 20px; }
   .workspace-selectors { gap: 16px; padding-left: 18px; }
-  .workspace-selectors > label select, .workspace-product-picker .workspace-product-trigger { min-width: 160px; max-width: 190px; }
+  .workspace-selectors > label select { min-width: 160px; max-width: 190px; }
   .workspace-brand { font-size: 22px; gap: 8px; }
   .workspace-account { gap: 10px; }
   .workspace-account .workspace-signout { display: none; }
-  .workspace-nav { gap: 4px; margin: 0 20px; }
-  .workspace-nav a { padding: 0 18px; font-size: 15px; }
 }
 @media (max-width: 760px) {
   .workspace-header { flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
@@ -49,12 +39,8 @@
   .workspace-brand img { width: 36px; height: 32px; }
   .workspace-account { order: 0; }
   .workspace-account span { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
-  .workspace-selectors { order: 1; width: 100%; padding: 0; border: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-  .workspace-selectors > label select, .workspace-product-picker .workspace-product-trigger { min-width: 0; max-width: none; width: 100%; }
-  .workspace-nav { margin: 0 16px; min-height: 58px; gap: 0; }
-  .workspace-nav a, .workspace-nav a:first-child { font-size: 14px; padding: 0 14px; gap: 8px; }
-  .workspace-nav svg { width: 17px; height: 17px; }
-  .workspace-context { display: none; }
+  .workspace-selectors { order: 1; width: 100%; padding: 0; border: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .workspace-selectors > label select { min-width: 0; max-width: none; width: 100%; }
   .workspace-page { padding: 28px 16px; }
 }
 
@@ -62,6 +48,28 @@
 .hr-workspace .hr-product-sidebar { top: var(--workspace-header-height, 0px); height: calc(100svh - var(--workspace-header-height, 0px)); }
 .hr-workspace .hr-provider { min-height: calc(100svh - var(--workspace-header-height, 0px)); }
 .hr-workspace .group.peer > div:first-child { height: calc(100svh - var(--workspace-header-height, 0px)); }
+
+/* HR inside the console: a dark icon rail (products, then organization pages) left of HR's own sidebar.
+   Below 768px the rail is hidden and its links move into HR's slide-out menu. */
+.hr-workspace { --console-rail-width: 4rem; }
+.console-rail { display: none; }
+@media (min-width: 768px) {
+  .console-rail { position: sticky; top: var(--workspace-header-height, 0px); z-index: 11; display: flex; flex: none; flex-direction: column; align-items: center; gap: 8px; width: var(--console-rail-width); height: calc(100svh - var(--workspace-header-height, 0px)); padding: 16px 0; background: #111827; }
+  .hr-workspace .hr-product-sidebar { left: var(--console-rail-width); }
+}
+.console-rail-link { position: relative; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; color: rgb(255 255 255 / .7); transition: background-color .15s, color .15s; }
+.console-rail-link svg { width: 20px; height: 20px; }
+.console-rail-link:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.console-rail-link.muted { color: rgb(255 255 255 / .35); }
+.console-rail-link.active { background: #8b0000; color: #fff; }
+.console-rail-link.active::before { content: ""; position: absolute; left: -12px; width: 4px; height: 24px; border-radius: 0 4px 4px 0; background: #fff; }
+.console-rail-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.console-rail-count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #8b0000; color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #111827; }
+.console-rail-divider { width: 32px; height: 1px; margin: 8px 0; background: rgb(255 255 255 / .2); }
+.hr-sidebar-header { padding: 16px 16px 8px; border-bottom: 1px solid #e5e7eb; }
+.hr-sidebar-product { font: 750 20px/1.2 Montserrat, sans-serif; color: #111827; }
+.hr-sidebar-context { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 13px; color: #6b7280; }
+.hr-sidebar-role { border-radius: 999px; background: rgb(139 0 0 / .08); color: #8b0000; padding: 1px 8px; font-weight: 500; }
 
 /* Organization console: products and organization pages in one sidebar (replaces Workspace/Products tabs). */
 .console { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: calc(100vh - 81px); border-top: 1px solid #e5e7eb; }
