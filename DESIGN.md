@@ -250,7 +250,11 @@ Root workspace tests pass: 154 Vitest tests (customer 121, platform administrati
 
 ## Organization console
 
-`OrganizationConsole` replaces the Workspace and Products tabs, which listed the same products twice. One sidebar holds **Products** (every catalog product, "Soon" for coming-soon ones), then **Organization**: Members (owners/admins, with a count of pending join requests), Billing (owners/admins) and Settings. On phones (≤767 px) the sidebar becomes one horizontal scroll strip under the header, and the current page's link is scrolled into view. `console.ts` holds the shared catalog context and product icons.
+`OrganizationConsole` replaces the Workspace and Products tabs, which listed the same products twice. One sidebar holds **Products** (every catalog product, "Soon" for coming-soon ones), then **Organization**: Members (owners/admins, with a count of pending join requests), Billing (owners/admins) and Settings. The sidebar uses the same dark colours and icons as HR's `ConsoleRail`: `#111827` background, white text at 75%, and a `#8b0000` tile with a white edge marker for the current page.
+- **Open** (240 px, the default on first visit): uppercase headings, labels, "Soon" notes and the pending-joins count.
+- **Folded** (64 px): exactly the HR rail. Icon tiles carry tooltips and accessible names, the count becomes a corner badge, and a divider separates products from organization pages.
+
+One button at the top ("Collapse sidebar" / "Expand sidebar") switches between the two, and the choice is remembered in the browser (`stechad.console-sidebar-folded`). HR's own rail stays icons-only. On phones (≤767 px) the sidebar becomes a dark horizontal scroll strip with labels under the header, whatever the folded choice, and the current page's link is scrolled into view. `console.ts` holds the shared catalog context and product icons.
 
 - `/workspace` and `/organization/products` open the first available product; with no products, an empty state explains who to contact.
 - `/organization/products/:key` is the product page (`ProductPage`): icon, name, description, status chip and "You are {role}", with one primary action: **Open {product}** when the member has access, or **Set up {product}** for owners/admins when it is not activated (confirmed in a dialog; setting up assigns nobody). Below it, a guidance box names the next step for the current state (not set up, no role yet, subscription paused, suspended, unavailable).
@@ -258,7 +262,7 @@ Root workspace tests pass: 154 Vitest tests (customer 121, platform administrati
 - `/organization/members` holds the member directory, invitations and join code. `/organization/settings` keeps organization details, support access and leaving. Members see only a note on the members page.
 - Settings, members and billing use the product page's column (72 rem, centred beside the sidebar, 40 px padding; 16 px on phones) and the same Montserrat 32 px page title.
 
-Evidence, 2026-12-12 (mocked API, real components): [product desktop](docs/console/product-desktop.png), [access tab](docs/console/access-desktop.png), [members](docs/console/members-desktop.png), [product 390 px](docs/console/product-mobile.png), [members 390 px](docs/console/members-mobile.png).
+Evidence, 2026-12-12 (mocked API, real components): [product desktop](docs/console/product-desktop.png), [access tab](docs/console/access-desktop.png), [members](docs/console/members-desktop.png), [product 390 px](docs/console/product-mobile.png), [members 390 px](docs/console/members-mobile.png). Dark sidebar: [open](docs/console/console-dark-open.png), [folded](docs/console/console-dark-folded.png), [390 px strip](docs/console/console-dark-mobile.png).
 
 ### HR inside the console
 

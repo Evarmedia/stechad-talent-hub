@@ -1,6 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Navigate, NavLink, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Button } from '@stechad/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@stechad/ui/tooltip';
 import OrganizationBilling from '../billing/OrganizationBilling';
 import AccountSettings from '../pages/AccountSettings';
 import ProductPage from '../products/ProductPage';
@@ -13,30 +15,52 @@ import { ConsoleContext, consoleLinks, useCatalog, type ConsoleLink, type Consol
 // It replaces the old Workspace and Products tabs, which listed the same products twice.
 
 
-function SidebarLink({ link }: { link: ConsoleLink }) {
+// Folded, a link is an icon tile with a tooltip, like HR's rail; open, it shows its label, note and count.
+// Link with a manual active check: the tooltip's Slot would break NavLink's className function.
+function SidebarLink({ link, folded }: { link: ConsoleLink; folded: boolean }) {
   const Icon = link.icon;
-  return <NavLink to={link.to} className={({ isActive }) => `console-link${isActive ? ' active' : ''}`}><Icon aria-hidden="true" /><span>{link.label}</span>
+  const { pathname } = useLocation();
+  const here = pathname === link.to || pathname.startsWith(`${link.to}/`);
+  const name = `${link.fullLabel || link.label}${link.note ? ` (${link.note === 'Soon' ? 'coming soon' : 'unavailable'})` : ''}${link.count ? `, ${link.count} waiting to join` : ''}`;
+  const anchor = <Link to={link.to} aria-label={folded ? name : undefined} aria-current={here ? 'page' : undefined} className={`console-link${here ? ' active' : ''}${link.note ? ' muted' : ''}`}><Icon aria-hidden="true" /><span>{link.label}</span>
     {link.note && <small>{link.note}</small>}
     {link.count ? <small className="console-count" aria-label={`${link.count} waiting to join`}>{link.count}</small> : null}
-  </NavLink>;
+  </Link>;
+  return folded ? <Tooltip><TooltipTrigger asChild>{anchor}</TooltipTrigger><TooltipContent side="right">{name}</TooltipContent></Tooltip> : anchor;
 }
 
+// The choice to fold the sidebar is remembered in this browser; it starts open.
+const foldedKey = 'stechad.console-sidebar-folded';
+function useFolded() {
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem(foldedKey) === 'true'; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem(foldedKey, String(folded)); } catch { /* private mode: keep it for this visit */ } }, [folded]);
+  return [folded, setFolded] as const;
+}
+
+// Same dark colours and icons as HR's console rail. Open: headings and labels. Folded: exactly the rail.
+// On phones it becomes a horizontal strip with labels, whatever the folded choice.
 function Sidebar({ state }: { state: ConsoleState }) {
   const { organizations, activeOrganizationId } = useAuthContext();
   const role = organizations?.find(row => row.organization_id === activeOrganizationId)?.membership_role;
   const links = consoleLinks(state, ['owner', 'admin'].includes(role));
   const { pathname } = useLocation();
   const nav = useRef<HTMLElement>(null);
+  const [folded, setFolded] = useFolded();
+  const ToggleIcon = folded ? PanelLeftOpen : PanelLeftClose, toggleLabel = folded ? 'Expand sidebar' : 'Collapse sidebar';
   // On phones the sidebar is a horizontal strip; keep the current page's link visible.
   useEffect(() => { nav.current?.querySelector('.console-link.active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }, [pathname, state.catalog]);
-  return <nav ref={nav} className="console-sidebar" aria-label="Organization console">
+  return <nav ref={nav} className={`console-sidebar${folded ? ' folded' : ''}`} aria-label="Organization console">
+    <div className="console-sidebar-top"><Tooltip><TooltipTrigger asChild>
+      <button type="button" className="console-toggle" aria-expanded={!folded} aria-label={toggleLabel} onClick={() => setFolded(!folded)}><ToggleIcon aria-hidden="true" /></button>
+    </TooltipTrigger><TooltipContent side="right">{toggleLabel}</TooltipContent></Tooltip></div>
     <p className="console-heading">Products</p>
     <div className="console-group">
-      {links.products.map(link => <SidebarLink key={link.to} link={link} />)}
+      {links.products.map(link => <SidebarLink key={link.to} link={link} folded={folded} />)}
       {!state.catalog && state.loading && <p className="console-note" role="status">Loading products…</p>}
     </div>
+    <span className="console-divider" aria-hidden="true" />
     <p className="console-heading">Organization</p>
-    <div className="console-group">{links.organization.map(link => <SidebarLink key={link.to} link={link} />)}</div>
+    <div className="console-group">{links.organization.map(link => <SidebarLink key={link.to} link={link} folded={folded} />)}</div>
   </nav>;
 }
 

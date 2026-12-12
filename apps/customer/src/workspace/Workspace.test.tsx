@@ -9,7 +9,7 @@ let handler: ((url: string, body: Record<string, unknown>, method: string) => un
 let access: typeof handler;
 beforeEach(() => {
   manager = true; active = false; organizationName = 'Alpha'; calls = []; handler = undefined; access = undefined;
-  window.history.replaceState({}, '', '/workspace'); sessionStorage.clear(); api.setToken('workspace-owner'); api.setOrganization('a');
+  window.history.replaceState({}, '', '/workspace'); sessionStorage.clear(); localStorage.removeItem('stechad.console-sidebar-folded'); api.setToken('workspace-owner'); api.setOrganization('a');
   api.api.defaults.adapter = async config => {
     const url = '/' + (config.url || '').replace(/^\/+/, ''), method = config.method || 'get', body = config.data ? JSON.parse(config.data) : {};
     calls.push({ url, method, body });
@@ -37,6 +37,25 @@ it('lands on the HR product page without HR authority, private HR traffic or inv
   expect(screen.getByRole('link', { name: 'Access' })).toHaveAttribute('href', '/organization/products/hr/access');
   expect(screen.queryByRole('button', { name: 'Switch product' })).not.toBeInTheDocument();
   expect(consoleTraffic()).toBe(true);
+});
+it('folds the console sidebar into the icon rail, keeps link names and remembers the choice', async () => {
+  const { unmount } = render(<App />);
+  await screen.findByRole('heading', { level: 1, name: 'HR' });
+  const sidebar = screen.getByRole('navigation', { name: 'Organization console' });
+  const collapse = within(sidebar).getByRole('button', { name: 'Collapse sidebar' });
+  expect(collapse).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(collapse);
+  expect(sidebar).toHaveClass('folded');
+  expect(within(sidebar).getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
+  expect(within(sidebar).getByRole('link', { name: 'Billing' })).toHaveAttribute('href', '/organization/billing');
+  expect(within(sidebar).getByRole('link', { name: 'Organization settings' })).toBeInTheDocument();
+  expect(within(sidebar).getByRole('link', { name: 'CRM (coming soon)' })).toBeInTheDocument();
+  expect(within(sidebar).getByRole('link', { name: 'HR' })).toHaveAttribute('aria-current', 'page');
+  unmount(); render(<App />);
+  await screen.findByRole('heading', { level: 1, name: 'HR' });
+  expect(screen.getByRole('navigation', { name: 'Organization console' })).toHaveClass('folded');
+  fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+  expect(within(screen.getByRole('navigation', { name: 'Organization console' })).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
 });
 it('routes an expired subscription to billing while preserving workspace access', async () => {
   handler = url => { if (!url.endsWith('/products')) return undefined; const rows = products(); rows[0].access_reason = 'SUBSCRIPTION_UNAVAILABLE'; rows[0].subscription = { ...rows[0].subscription!, status: 'trial_expired', can_access: false }; return { products: rows, can_manage: true }; };
