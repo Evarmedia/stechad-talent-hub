@@ -74,7 +74,10 @@
 /* Organization console: products and organization pages in one dark sidebar that matches HR's console rail.
    Open, it shows headings and labels; folded, it is the 4rem rail. */
 .console { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: calc(100vh - 81px); border-top: 1px solid #e5e7eb; }
-.console-sidebar { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; gap: 4px; width: 15rem; height: calc(100vh - 81px); padding: 12px; overflow: hidden auto; background: #111827; transition: width 200ms ease-out; }
+.console-sidebar { width: 15rem; overflow: clip; background: #111827; transition: width 200ms ease-out; }
+/* The dark column stretches the whole page height; only its contents stick, so scrolling never shows a gap
+   (the header above scrolls away). overflow: clip, not hidden, so the sticky contents still stick. */
+.console-sidebar-inner { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; max-height: 100vh; padding: 12px; overflow: hidden auto; }
 .console-sidebar.folded { width: 4rem; }
 .console-sidebar-top { display: flex; justify-content: flex-end; min-height: 40px; margin-bottom: 8px; }
 .console-sidebar.folded .console-sidebar-top { justify-content: center; }
@@ -115,7 +118,8 @@
 @media (max-width: 767px) {
   /* Phones: a dark horizontal strip with labels, whatever the folded choice. */
   .console { grid-template-columns: minmax(0, 1fr); }
-  .console-sidebar, .console-sidebar.folded { position: static; flex-direction: row; align-items: center; width: auto; height: auto; padding: 8px 12px; overflow-x: auto; }
+  .console-sidebar, .console-sidebar.folded { width: auto; overflow: visible; }
+  .console-sidebar-inner { position: static; flex-direction: row; align-items: center; max-height: none; padding: 8px 12px; overflow-x: auto; }
   .console-sidebar-top, .console-heading, .console-note { display: none; }
   .console-group { flex-direction: row; }
   .console-divider, .console-sidebar.folded .console-divider { display: block; width: 1px; height: 24px; margin: 0 4px; }

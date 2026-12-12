@@ -49,7 +49,7 @@ function Sidebar({ state }: { state: ConsoleState }) {
   const ToggleIcon = folded ? PanelLeftOpen : PanelLeftClose, toggleLabel = folded ? 'Expand sidebar' : 'Collapse sidebar';
   // On phones the sidebar is a horizontal strip; keep the current page's link visible.
   useEffect(() => { nav.current?.querySelector('.console-link.active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }, [pathname, state.catalog]);
-  return <nav ref={nav} className={`console-sidebar${folded ? ' folded' : ''}`} aria-label="Organization console">
+  return <nav ref={nav} className={`console-sidebar${folded ? ' folded' : ''}`} aria-label="Organization console"><div className="console-sidebar-inner">
     <div className="console-sidebar-top"><Tooltip><TooltipTrigger asChild>
       <button type="button" className="console-toggle" aria-expanded={!folded} aria-label={toggleLabel} onClick={() => setFolded(!folded)}><ToggleIcon aria-hidden="true" /></button>
     </TooltipTrigger><TooltipContent side="right">{toggleLabel}</TooltipContent></Tooltip></div>
@@ -61,7 +61,7 @@ function Sidebar({ state }: { state: ConsoleState }) {
     <span className="console-divider" aria-hidden="true" />
     <p className="console-heading">Organization</p>
     <div className="console-group">{links.organization.map(link => <SidebarLink key={link.to} link={link} folded={folded} />)}</div>
-  </nav>;
+  </div></nav>;
 }
 
 // /workspace and /organization/products open the first live product, so people land somewhere useful.

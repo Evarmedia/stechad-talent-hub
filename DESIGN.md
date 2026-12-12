@@ -254,7 +254,7 @@ Root workspace tests pass: 154 Vitest tests (customer 121, platform administrati
 - **Open** (240 px, the default on first visit): uppercase headings, labels, "Soon" notes and the pending-joins count.
 - **Folded** (64 px): exactly the HR rail. Icon tiles carry tooltips and accessible names, the count becomes a corner badge, and a divider separates products from organization pages.
 
-One button at the top ("Collapse sidebar" / "Expand sidebar") switches between the two, and the choice is remembered in the browser (`stechad.console-sidebar-folded`). HR's own rail stays icons-only. On phones (≤767 px) the sidebar becomes a dark horizontal scroll strip with labels under the header, whatever the folded choice, and the current page's link is scrolled into view. `console.ts` holds the shared catalog context and product icons.
+The dark column runs the full height of the page and only its contents stick while scrolling, so no gap appears under it once the header scrolls away ([before](docs/console/console-scrolled-before.png), [after](docs/console/console-scrolled-after.png)). One button at the top ("Collapse sidebar" / "Expand sidebar") switches between the two, and the choice is remembered in the browser (`stechad.console-sidebar-folded`). HR's own rail stays icons-only. On phones (≤767 px) the sidebar becomes a dark horizontal scroll strip with labels under the header, whatever the folded choice, and the current page's link is scrolled into view. `console.ts` holds the shared catalog context and product icons.
 
 - `/workspace` and `/organization/products` open the first available product; with no products, an empty state explains who to contact.
 - `/organization/products/:key` is the product page (`ProductPage`): icon, name, description, status chip and "You are {role}", with one primary action: **Open {product}** when the member has access, or **Set up {product}** for owners/admins when it is not activated (confirmed in a dialog; setting up assigns nobody). Below it, a guidance box names the next step for the current state (not set up, no role yet, subscription paused, suspended, unavailable).
@@ -278,7 +278,7 @@ Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr
 
 - **HR subscription**: plan name, monthly price and a written-out status badge. Three tiles follow:
   - Seats: "1 of 5 used" with a bar and the seats left to assign.
-  - Current period: shown as dates only, with "Renews …" or "Ends …".
+  - Current period: shown as dates only, with "Renews …" on paid plans, "Next period starts …" on free plans (Preserved legacy HR included: nothing is charged), or "Ends …".
   - Renewal: Automatic or Manual.
 
   Below the tiles come notices (no access, trial, grace period, cancellation, scheduled change) and usage rows with meters. The actions are ordered by risk: renewal toggle, Refresh HR access, and **Cancel at period end** last, set apart on the right in red text.
