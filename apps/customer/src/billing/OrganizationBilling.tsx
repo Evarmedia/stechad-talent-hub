@@ -192,7 +192,9 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
                 {subscription.seat_quantity !== null && <Meter used={subscription.seats_used} total={subscription.seat_quantity} />}
               </Stat>
               <Stat label="Current period" value={`${day(subscription.period_start)} – ${day(subscription.period_end)}`} detail={ended ? 'Ended' : subscription.cancel_at_period_end ? `Ends ${day(subscription.period_end)}` : `${paidPlan(subscription.plan) ? 'Renews' : 'Next period starts'} ${day(subscription.period_end)}`} />
-              <Stat label="Renewal" value={subscription.auto_renew ? 'Automatic' : 'Manual'} detail={subscription.auto_renew ? 'Charged to your saved payment method' : 'Pay each renewal invoice on this page'} />
+              {paidPlan(subscription.plan)
+                ? <Stat label="Renewal" value={subscription.auto_renew ? 'Automatic' : 'Manual'} detail={subscription.auto_renew ? 'Charged to your saved payment method' : 'Pay each renewal invoice on this page'} />
+                : <Stat label="Renewal" value="No payment needed" detail="Free plans continue each period at no charge" />}
             </div>
             {!subscription.can_access && <Notice tone="danger">HR access is unavailable. Your records are retained; you can manage billing here.</Notice>}
             {subscription.trial_end && <Notice>Trial ends {day(subscription.trial_end)}. A trial never automatically becomes a paid subscription.</Notice>}
@@ -207,7 +209,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
               </li>; })}</ul>
             </div>}
             <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-              <Button variant="outline" size="sm" disabled={busy || (!subscription.has_payment_method && !subscription.auto_renew) || subscription.cancel_at_period_end} onClick={() => void action('products/hr/renewal-preference', { auto_renew: !subscription.auto_renew }, 'Renewal preference updated.')}>{subscription.auto_renew ? 'Turn off automatic renewal' : 'Turn on automatic renewal'}</Button>
+              {paidPlan(subscription.plan) && <Button variant="outline" size="sm" disabled={busy || (!subscription.has_payment_method && !subscription.auto_renew) || subscription.cancel_at_period_end} onClick={() => void action('products/hr/renewal-preference', { auto_renew: !subscription.auto_renew }, 'Renewal preference updated.')}>{subscription.auto_renew ? 'Turn off automatic renewal' : 'Turn on automatic renewal'}</Button>}
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => void selectOrganization(activeOrganizationId)}>Refresh HR access</Button>
               {subscription.cancel_at_period_end
                 ? <Button className="sm:ml-auto" variant="outline" size="sm" disabled={busy || ended} onClick={() => void action('products/hr/cancellation', { cancel: false }, 'Cancellation removed.')}>Keep subscription</Button>
