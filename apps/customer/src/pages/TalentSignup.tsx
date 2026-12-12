@@ -1,10 +1,12 @@
 import { PasswordFeedback } from "../components/PasswordFeedback";
+import PasswordInput from "@stechad/ui/PasswordInput";
 import { emailError, passwordError } from "../lib/authValidation";
+import { TERMS_REQUIRED, termsAcceptance } from "../lib/terms";
+import { GoogleTermsNote, TermsAgreement } from "../components/TermsAgreement";
 
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { toast } from "@stechad/ui/hooks/use-toast";
-import { Eye, EyeOff } from "lucide-react";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthContext } from "../hooks/useAuthContext";
@@ -17,8 +19,8 @@ const TalentSignup = () => {
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "", password: "", confirm_password: "", googleSignIn: false, referral_code: refQuery ?? "", });
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [termsError, setTermsError] = useState("");
   const { signup, authLoading, googleLogin } = useAuthContext();
   const navigate = useNavigate();
 
@@ -45,6 +47,11 @@ const TalentSignup = () => {
       setError(err);
       return;
     }
+    if (!accepted) {
+      setTermsError(TERMS_REQUIRED);
+      document.getElementById("accept-terms")?.focus();
+      return;
+    }
 
     try {
       const response = await signup({
@@ -54,7 +61,8 @@ const TalentSignup = () => {
         password: form.password,
         confirm_password: form.confirm_password,
         referral_code: form.referral_code,
-        role: "talent"
+        role: "talent",
+        ...termsAcceptance(),
       });
 
       toast({
@@ -109,52 +117,30 @@ const TalentSignup = () => {
             disabled={authLoading}
           />
           {(form.email || submitted) && emailError(form.email) && <p id="signup-email-error" className="text-xs text-destructive" aria-live="polite">{emailError(form.email)}</p>}
-          <div className="relative">
-            <Input
-              type={showPassword ? "text" : "password"}
-              name="password"
-              aria-label="Password"
-              aria-describedby="password-feedback"
-              aria-invalid={Boolean(form.password && passwordError(form.password))}
-              placeholder="Password"
-              value={form.password}
-              onChange={handleChange}
-              className="p-3 pr-10"
-              disabled={authLoading}
-              autoComplete="new-password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
-              disabled={authLoading}
-            >
-              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
-          </div>
-          <div className="relative">
-            <Input
-              type={showConfirmPassword ? "text" : "password"}
-              name="confirm_password"
-              aria-label="Confirm Password"
-              aria-describedby="password-feedback"
-              aria-invalid={Boolean(form.confirm_password && form.password !== form.confirm_password)}
-              placeholder="Confirm Password"
-              value={form.confirm_password}
-              onChange={handleChange}
-              className="p-3 pr-10"
-              disabled={authLoading}
-              autoComplete="new-password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
-              disabled={authLoading}
-            >
-              {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
-          </div>
+          <PasswordInput
+            name="password"
+            aria-label="Password"
+            aria-describedby="password-feedback"
+            aria-invalid={Boolean(form.password && passwordError(form.password))}
+            placeholder="Password"
+            value={form.password}
+            onChange={handleChange}
+            className="p-3"
+            disabled={authLoading}
+            autoComplete="new-password"
+          />
+          <PasswordInput
+            name="confirm_password"
+            aria-label="Confirm Password"
+            aria-describedby="password-feedback"
+            aria-invalid={Boolean(form.confirm_password && form.password !== form.confirm_password)}
+            placeholder="Confirm Password"
+            value={form.confirm_password}
+            onChange={handleChange}
+            className="p-3"
+            disabled={authLoading}
+            autoComplete="new-password" revealLabel="confirmation password"
+          />
           <PasswordFeedback password={form.password} confirmation={form.confirm_password} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Input
@@ -187,6 +173,8 @@ const TalentSignup = () => {
               LinkedIn
             </button>
           </div>
+          <GoogleTermsNote />
+          <TermsAgreement checked={accepted} error={termsError} disabled={authLoading} onChange={(checked) => { setAccepted(checked); setTermsError(""); }} />
           <Button
             type="submit"
             className={`w-full mt-2 bg-primary text-white font-bold rounded-md p-3 transition ${authLoading ? "opacity-60" : "hover:bg-primary-faint"}`}

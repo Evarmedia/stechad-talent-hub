@@ -1,9 +1,9 @@
 import { emailError } from "../lib/authValidation";
 
+import PasswordInput from "@stechad/ui/PasswordInput";
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { toast } from "@stechad/ui/hooks/use-toast";
-import { Eye, EyeOff } from "lucide-react";
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthContext } from "../hooks/useAuthContext";
@@ -11,7 +11,6 @@ import { useAuthContext } from "../hooks/useAuthContext";
 const Login = () => {
   const [form, setForm] = useState({ email: "", password: "", role: "" });
   const [error, setError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const { login, authLoading, user, googleLogin } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,26 +97,15 @@ const Login = () => {
             // autoComplete="username"
           />
           {form.email && emailError(form.email) && <p id="login-email-error" className="text-xs text-destructive" aria-live="polite">{emailError(form.email)}</p>}
-          <div className="relative">
-            <Input
-              type={showPassword ? "text" : "password"}
-              name="password"
-              placeholder="Password"
-              value={form.password}
-              onChange={handleChange}
-              className="p-3 pr-10"
-              disabled={authLoading}
-              // autoComplete="current-password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
-              disabled={authLoading}
-            >
-              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
-          </div>
+          <PasswordInput
+            name="password"
+            placeholder="Password"
+            value={form.password}
+            onChange={handleChange}
+            className="p-3"
+            disabled={authLoading}
+            // autoComplete="current-password"
+          />
           {/* Social signup */}
           <div className="flex gap-3 justify-center pt-1">
             <button

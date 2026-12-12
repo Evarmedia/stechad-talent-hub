@@ -4,6 +4,7 @@ import { products } from './content/site';
 import { hostConfig, type HostConfig } from './hosts';
 import { HRDemo, HRFeatures, HRHome, HRModulePage, HRPricing } from './pages/hr';
 import { AboutPage, CareersPage, ComingSoonPage, ContactPage, NotFoundPage, PricingPage, ProductsPage, SecurityPage, SuiteHome } from './pages/suite';
+import { PrivacyPage, TermsPage } from './pages/legal';
 import './marketing.css';
 
 export function MarketingRoutes({ config }: { config: HostConfig }) {
@@ -17,6 +18,8 @@ export function MarketingRoutes({ config }: { config: HostConfig }) {
       <Route path="contact" element={<ContactPage />} />
       <Route path="demo" element={<Navigate to="/hr/demo" replace />} />
       <Route path="careers" element={<CareersPage config={config} />} />
+      <Route path="terms" element={<TermsPage />} />
+      <Route path="privacy" element={<PrivacyPage />} />
       {products.filter((product) => !product.available).map((product) => <Route key={product.key} path={product.key} element={<ComingSoonPage product={product} />} />)}
       <Route path="*" element={<NotFoundPage />} />
     </Route>

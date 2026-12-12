@@ -4,11 +4,14 @@ import { Button } from "@stechad/ui/button";
 import LoadingScreen from "@stechad/ui/LoadingScreen";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
+import PasswordInput from "@stechad/ui/PasswordInput";
 import apiService from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { googleSignInUrl } from "@stechad/platform-client/identityAuth";
 import { useAuthContext } from "../hooks/useAuthContext";
 import { emailError, passwordError } from "../lib/authValidation";
+import { TERMS_REQUIRED, termsAcceptance } from "../lib/terms";
+import { GoogleTermsNote, TermsAgreement } from "../components/TermsAgreement";
 
 // Business sign-up for a product: account → email check → organization → turn on HR.
 // Joining with a code ends at a pending request; an owner or admin approves it.
@@ -74,19 +77,23 @@ function AccountStep({ plan }: { plan: ChosenPlan | null }) {
   const { signup, authLoading } = useAuthContext();
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "", password: "", confirm_password: "" });
   const [error, setError] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const [termsError, setTermsError] = useState("");
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => { setError(""); setForm((current) => ({ ...current, [key]: event.target.value })); };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const problem = !form.first_name.trim() ? "Enter your first name" : emailError(form.email) || passwordError(form.password) || (form.password !== form.confirm_password ? "Passwords do not match" : "");
     if (problem) { setError(problem); return; }
+    if (!accepted) { setTermsError(TERMS_REQUIRED); document.getElementById("accept-terms")?.focus(); return; }
     try {
-      await signup({ ...form, first_name: form.first_name.trim(), last_name: form.last_name.trim(), role: "account" });
+      await signup({ ...form, ...termsAcceptance(), first_name: form.first_name.trim(), last_name: form.last_name.trim(), role: "account" });
       await apiService.post("auth/send-otp", { email: form.email.trim().toLowerCase(), purpose: "email_verification" }).catch(() => undefined);
     } catch (cause) { setError(getErrorMessage(cause, "Could not create your account. Try again.")); }
   };
   const google = async () => { window.location.assign(await googleSignInUrl("/google-auth/account", destination)); };
   return <Panel title="Create your account" lead={plan ? undefined : "HR is free for teams of up to 5 people."} plan={plan}>
     <Button type="button" variant="outline" className="w-full" onClick={() => void google()}>Continue with Google</Button>
+    <GoogleTermsNote />
     <p className="text-center text-xs uppercase tracking-wide text-text-muted">or use your email</p>
     <form noValidate onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -94,8 +101,9 @@ function AccountStep({ plan }: { plan: ChosenPlan | null }) {
         <div className="space-y-1"><Label htmlFor="last-name">Last name</Label><Input id="last-name" autoComplete="family-name" value={form.last_name} onChange={set("last_name")} /></div>
       </div>
       <div className="space-y-1"><Label htmlFor="email">Work email</Label><Input id="email" type="email" autoComplete="email" value={form.email} onChange={set("email")} /></div>
-      <div className="space-y-1"><Label htmlFor="password">Password</Label><Input id="password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} /></div>
-      <div className="space-y-1"><Label htmlFor="confirm-password">Confirm password</Label><Input id="confirm-password" type="password" autoComplete="new-password" value={form.confirm_password} onChange={set("confirm_password")} /></div>
+      <div className="space-y-1"><Label htmlFor="password">Password</Label><PasswordInput id="password" autoComplete="new-password" value={form.password} onChange={set("password")} /></div>
+      <div className="space-y-1"><Label htmlFor="confirm-password">Confirm password</Label><PasswordInput id="confirm-password" revealLabel="confirmation password" autoComplete="new-password" value={form.confirm_password} onChange={set("confirm_password")} /></div>
+      <TermsAgreement checked={accepted} error={termsError} disabled={authLoading} onChange={(checked) => { setAccepted(checked); setTermsError(""); }} />
       <Alert message={error} />
       <Button type="submit" className="w-full" disabled={authLoading}>{authLoading ? "Creating account…" : "Create account"}</Button>
     </form>
