@@ -22,13 +22,15 @@ function transport(handler: (url: string, body: Record<string, unknown>, method:
   };
 }
 it('opens billing without HR authority or requests and shows immutable plan and usage information', async () => {
-  transport(url => { expect(url).toBe('/organizations/a/billing'); return summary(); });
+  // Free with nothing metered: the period rolls over without a charge.
+  transport(url => { expect(url).toBe('/organizations/a/billing'); const result = summary(); result.subscriptions[0].plan = { ...free, features: { ...features, 'hr.projects': { ...features['hr.projects'], unit_amount_minor: 0 } } }; return result; });
   render(<App />);
   expect(await screen.findByText('1 of 5 used')).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'Billing' })).toBeInTheDocument();
   expect(screen.getByText('HR projects created')).toBeInTheDocument();
   expect(screen.getByText('1 of 5 included')).toBeInTheDocument();
-  expect(screen.getByText(/^Renews /)).toBeInTheDocument();
+  expect(screen.getByText(/^Next period starts /)).toBeInTheDocument();
+  expect(screen.queryByText(/^Renews /)).not.toBeInTheDocument();
   expect(screen.getByRole('radio', { name: /HR Free/ })).toHaveAccessibleName(expect.stringContaining('Current plan'));
 });
 it('reviews server prices before starting an explicit trial and sends no client price or usage values', async () => {
@@ -149,6 +151,7 @@ it('shows no test label for a live-paid term', async () => {
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'HR subscription' })).toBeInTheDocument();
   expect(screen.queryByText('Test payment')).not.toBeInTheDocument();
+  expect(screen.getByText(/^Renews /)).toBeInTheDocument();
 });
 const openInvoice = (): Invoice => ({ invoice_id: 'i1', product_key: 'hr', purpose: 'renewal', status: 'open', amount_minor: 120000, currency: 'NGN', period_start: '2027-01-01T00:00:00Z', period_end: '2027-02-01T00:00:00Z', lines: [{ kind: 'plan', description: 'HR Professional', quantity: 1, unit_amount_minor: 120000, amount_minor: 120000 }], plan_snapshot: paid, paid_at: null });
 it('shows no seats or payment step before a plan is chosen, and no payment step for a scheduled change', async () => {

@@ -76,6 +76,8 @@ function Meter({ used, total }: { used: number; total: number }) {
   const share = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
   return <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div className={`h-full rounded-full ${share >= 100 ? 'bg-amber-500' : 'bg-primary'}`} style={{ width: `${share}%` }} /></div>;
 }
+// Mirrors the server's paidPlan: anything chargeable, including metered usage, makes a plan paid.
+const paidPlan = (plan: Plan) => plan.base_amount_minor > 0 || plan.seat_amount_minor > 0 || Object.values(plan.features).some(feature => feature.unit_amount_minor > 0);
 const monthly = (subscription: Subscription) => subscription.plan.base_amount_minor + Math.max(0, (subscription.seat_quantity ?? 0) - subscription.plan.included_seats) * subscription.plan.seat_amount_minor;
 const featureName = (key: string) => key === 'hr.core' ? 'Core HR' : key === 'hr.projects' ? 'HR projects' : key === 'hr.jobs' || key === 'hr.job_postings' ? 'Job postings' : sentence(key.replace(/^hr\./, ''));
 const usageName = (key: string) => key === 'hr.projects' ? 'HR projects created' : 'Job postings created';
@@ -189,7 +191,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
               <Stat label="Seats" value={subscription.seat_quantity === null ? `${subscription.seats_used} used · unlimited` : `${subscription.seats_used} of ${subscription.seat_quantity} used`} detail={subscription.seat_quantity === null ? 'Preserved legacy seats' : `${Math.max(0, subscription.seat_quantity - subscription.seats_used)} available to assign`}>
                 {subscription.seat_quantity !== null && <Meter used={subscription.seats_used} total={subscription.seat_quantity} />}
               </Stat>
-              <Stat label="Current period" value={`${day(subscription.period_start)} – ${day(subscription.period_end)}`} detail={ended ? 'Ended' : subscription.cancel_at_period_end ? `Ends ${day(subscription.period_end)}` : `Renews ${day(subscription.period_end)}`} />
+              <Stat label="Current period" value={`${day(subscription.period_start)} – ${day(subscription.period_end)}`} detail={ended ? 'Ended' : subscription.cancel_at_period_end ? `Ends ${day(subscription.period_end)}` : `${paidPlan(subscription.plan) ? 'Renews' : 'Next period starts'} ${day(subscription.period_end)}`} />
               <Stat label="Renewal" value={subscription.auto_renew ? 'Automatic' : 'Manual'} detail={subscription.auto_renew ? 'Charged to your saved payment method' : 'Pay each renewal invoice on this page'} />
             </div>
             {!subscription.can_access && <Notice tone="danger">HR access is unavailable. Your records are retained; you can manage billing here.</Notice>}
