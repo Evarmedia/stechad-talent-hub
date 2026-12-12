@@ -72,3 +72,10 @@ it("moves the console links into the HR menu on phones", async () => {
   expect(within(menu).getByRole("link", { name: "Billing" })).toHaveAttribute("href", "/organization/billing");
   expect(within(menu).getByRole("link", { name: "Organization settings" })).toHaveAttribute("href", "/organization/settings");
 });
+
+it("shows the person's own role, not one read from the URL", () => {
+  state.user = { role: "super_admin", effective_permissions: ["*"] };
+  render(<MemoryRouter initialEntries={["/admin/talents"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
+  expect(screen.getByText("Super Admin", { exact: true })).toBeInTheDocument();
+  expect(screen.queryByText("Talent", { exact: true })).not.toBeInTheDocument();
+});

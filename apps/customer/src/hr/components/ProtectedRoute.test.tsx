@@ -43,3 +43,10 @@ it("sends users to the selected organization's role dashboard instead of the log
   render(<MemoryRouter initialEntries={["/admin"]}><Routes><Route path="/admin" element={<ProtectedRoute requiredRole="admin"><h1>Admin</h1></ProtectedRoute>} /><Route path="/dashboard/staff" element={<h1>Staff home</h1>} /><Route path="/login" element={<h1>Login</h1>} /></Routes></MemoryRouter>);
   expect(screen.getByRole("heading", { name: "Staff home" })).toBeInTheDocument();
 });
+
+it("sends a managed role on another persona's page to its own home instead of denying", () => {
+  state.user = { role: "super_admin", role_details: { name: "Super Admin", permissions_managed: true }, effective_permissions: ["hr.super_admin", "hr.admin"], talent: undefined } as typeof state.user;
+  render(<MemoryRouter initialEntries={["/dashboard/talent/jobs"]}><Routes><Route path="/dashboard/talent/jobs" element={<ProtectedRoute requiredRole="talent"><h1>Talent jobs</h1></ProtectedRoute>} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter>);
+  expect(screen.getByText("/admin")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});

@@ -105,12 +105,8 @@ export function AppSidebar() {
     .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
     .sort((first, second) => second.to.length - first.to.length)[0]?.to;
   
-  const roleLabel = isCustomEmployee(user) ? roleName(user)
-    : pathname.includes("/talent") ? "Talent"
-    : pathname.includes("/staff") ? "Staff"
-    : pathname.includes("/pm") ? "Project Manager"
-    : pathname.includes("/admin") ? "Admin"
-    : "Dashboard";
+  // The person's role in this organization, never inferred from the URL they happen to be on.
+  const roleLabel = roleName(user);
 
   return (
     <Sidebar className="hr-product-sidebar">
