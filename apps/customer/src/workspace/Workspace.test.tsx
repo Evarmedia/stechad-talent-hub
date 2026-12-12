@@ -17,20 +17,25 @@ beforeEach(() => {
     if (url === '/auth/me') data = { user: { user_id: 'owner', first_name: 'Samira', email: 'owner@example.test', role: active ? 'staff' : null }, organizations: [{ organization_id: 'a', name: organizationName, membership_role: manager ? 'owner' : 'member' }, { organization_id: 'b', name: 'Beta', membership_role: 'member' }], active_organization_id: config.headers['X-Organization-Id'] || 'a' };
     // Join and support access sections load alongside organization settings for managers.
     else if (/\/(join-code|join-requests|support-access)/.test(url)) data = access ? await access(url, body, method) : url.endsWith('/join-code') ? { enabled: false, join_code: null, rotated_at: null } : url.includes('join-requests') ? { requests: [] } : { grants: [] };
-    else if (handler) data = await handler(url, body, method);
+    else if (handler && (data = await handler(url, body, method)) !== undefined) { /* handled */ }
     else if (/\/organizations\/[ab]\/products$/.test(url)) data = { products: products(), can_manage: manager };
     else throw new Error(`Unexpected request ${url}`);
     return { config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} };
   };
 });
-it('opens the unified workspace without HR authority, private HR traffic or invented product availability', async () => {
+// The console sidebar loads products and, for managers, pending join requests; nothing from HR.
+const consoleTraffic = () => calls.every(call => ['/auth/me', '/organizations/a/products', '/organizations/a/join-requests'].includes(call.url));
+it('lands on the HR product page without HR authority, private HR traffic or invented product availability', async () => {
   render(<App />);
-  expect(await screen.findByRole('heading', { name: 'HR Free' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'HR' })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/organization/products/hr');
   expect(screen.getByText('3 of 5 seats assigned')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Manage HR access' })).toHaveAttribute('href', '/organization/products');
-  expect(screen.getAllByText('Coming soon')).toHaveLength(3);
-  expect(screen.getByRole('link', { name: 'Subscriptions' })).toBeInTheDocument();
-  expect(calls.every(call => call.url === '/auth/me' || call.url === '/organizations/a/products')).toBe(true);
+  expect(screen.getByRole('link', { name: 'Assign yourself a role' })).toHaveAttribute('href', '/organization/products/hr/access');
+  const sidebar = screen.getByRole('navigation', { name: 'Organization console' });
+  expect(within(sidebar).getAllByText('Soon')).toHaveLength(3);
+  expect(within(sidebar).getByRole('link', { name: 'Billing' })).toHaveAttribute('href', '/organization/billing');
+  expect(screen.getByRole('link', { name: 'Access' })).toHaveAttribute('href', '/organization/products/hr/access');
+  expect(consoleTraffic()).toBe(true);
 });
 it('shows current product switching choices with inaccessible and future products disabled', async () => {
   render(<App />); await screen.findByText('3 of 5 seats assigned');
@@ -40,57 +45,75 @@ it('shows current product switching choices with inaccessible and future product
   expect(screen.getByRole('menuitem', { name: 'Workspace' })).not.toHaveAttribute('aria-disabled');
 });
 it('routes an expired subscription to billing while preserving workspace access', async () => {
-  handler = () => { const rows = products(); rows[0].access_reason = 'SUBSCRIPTION_UNAVAILABLE'; rows[0].subscription = { ...rows[0].subscription!, status: 'trial_expired', can_access: false }; return { products: rows, can_manage: true }; };
+  handler = url => { if (!url.endsWith('/products')) return undefined; const rows = products(); rows[0].access_reason = 'SUBSCRIPTION_UNAVAILABLE'; rows[0].subscription = { ...rows[0].subscription!, status: 'trial_expired', can_access: false }; return { products: rows, can_manage: true }; };
   render(<App />);
-  const links = await screen.findAllByRole('link', { name: 'Manage subscription' });
-  expect(links.every(link => link.getAttribute('href') === '/organization/billing')).toBe(true);
+  expect(await screen.findByRole('link', { name: 'Manage subscription' })).toHaveAttribute('href', '/organization/billing');
   expect(screen.getByText('Subscription unavailable')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Open HR' })).not.toBeInTheDocument();
 });
 it('keeps member navigation separate from organization management authority', async () => {
   manager = false; render(<App />);
-  expect(await screen.findByRole('heading', { name: 'Your HR access' })).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Subscriptions' })).not.toBeInTheDocument();
-  expect(screen.getByText('Ask your organization administrator to manage HR access.')).toBeInTheDocument();
+  expect(await screen.findByText('Ask your organization administrator to manage HR access.')).toBeInTheDocument();
+  const sidebar = screen.getByRole('navigation', { name: 'Organization console' });
+  expect(within(sidebar).queryByRole('link', { name: 'Billing' })).not.toBeInTheDocument();
+  expect(within(sidebar).queryByRole('link', { name: 'Members' })).not.toBeInTheDocument();
+  expect(within(sidebar).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Access' })).not.toBeInTheDocument();
+  expect(calls.some(call => call.url.endsWith('/join-requests'))).toBe(false);
+});
+it('opens the overview for members who follow an access tab link', async () => {
+  manager = false; window.history.replaceState({}, '', '/organization/products/hr/access');
+  render(<App />);
+  expect(await screen.findByText('Ask your organization administrator to manage HR access.')).toBeInTheDocument();
+  expect(calls.some(call => call.url.includes('/products/hr/access'))).toBe(false);
 });
 it('discards the previous company workspace while switching organizations', async () => {
   let release: ((value: unknown) => void) | undefined;
-  handler = url => url === '/organizations/a/products' ? new Promise(resolve => { release = resolve; }) : { products: [{ ...products()[0], name: 'HR', subscription: { ...products()[0].subscription!, plan_name: 'Beta plan' } }], can_manage: false };
+  handler = url => url === '/organizations/a/products' ? new Promise(resolve => { release = resolve; }) : url === '/organizations/b/products' ? { products: [{ ...products()[0], subscription: { ...products()[0].subscription!, plan_name: 'Beta plan' } }], can_manage: false } : undefined;
+  window.history.replaceState({}, '', '/organization/products/hr');
   render(<App />); await waitFor(() => expect(release).toBeTypeOf('function'));
   fireEvent.change(screen.getByLabelText('Organization'), { target: { value: 'b' } });
-  await screen.findByRole('heading', { name: 'Your HR access' });
+  await screen.findByText('Ask your organization administrator to manage HR access.');
   release?.({ products: products(), can_manage: true }); await new Promise(resolve => setTimeout(resolve, 10));
-  expect(screen.queryByRole('heading', { name: 'HR Free' })).not.toBeInTheDocument();
-  expect(screen.getByText('Your tools for Beta.')).toBeInTheDocument();
+  expect(screen.queryByText('HR Free')).not.toBeInTheDocument();
+  expect(screen.queryByText('Beta plan')).not.toBeInTheDocument();
 });
-it('edits organization name and invites membership without granting HR authority', async () => {
+const organizationHandler = (canManage = true) => (url: string, body: Record<string, unknown>, method: string) => {
+  if (url === '/organizations/a' && method === 'patch') { organizationName = String(body.name); return { organization: { organization_id: 'a', name: organizationName, slug: 'alpha' } }; }
+  if (url === '/organizations/a') return { organization: { organization_id: 'a', name: organizationName, slug: 'alpha' }, can_manage: canManage };
+  if (url.endsWith('/members')) return { members: [] };
+  if (url.endsWith('/invitations')) return { invitation: {} };
+  return undefined;
+};
+it('edits the organization name on settings without loading the member directory', async () => {
   window.history.replaceState({}, '', '/organization/settings');
-  handler = (url, body, method) => {
-    if (url === '/organizations/a' && method === 'patch') { organizationName = String(body.name); return { organization: { organization_id: 'a', name: organizationName, slug: 'alpha' } }; }
-    if (url === '/organizations/a') return { organization: { organization_id: 'a', name: organizationName, slug: 'alpha' }, can_manage: true };
-    if (url.endsWith('/members')) return { members: [] };
-    if (url.endsWith('/invitations')) return { invitation: {} };
-    throw new Error(`Unexpected ${url}`);
-  };
+  handler = organizationHandler();
   render(<App />); await screen.findByLabelText('Organization name');
+  expect(screen.queryByRole('button', { name: 'Send invitation' })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Organization name'), { target: { value: 'Renamed Alpha' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save organization' }));
   await waitFor(() => expect(screen.getByLabelText('Organization')).toHaveDisplayValue('Renamed Alpha'));
-  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: ' INVITED@example.test ' } });
+  expect(calls.some(call => call.url.endsWith('/members'))).toBe(false);
+});
+it('invites members from the members page without granting HR authority', async () => {
+  window.history.replaceState({}, '', '/organization/members');
+  handler = organizationHandler();
+  render(<App />); await screen.findByRole('heading', { level: 1, name: 'Members' });
+  fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: ' INVITED@example.test ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
   expect(await screen.findByText(/Invitation sent to/)).toBeInTheDocument();
   expect(calls.find(call => call.url.endsWith('/invitations'))?.body).toEqual({ email: 'invited@example.test', first_name: '', membership_role: 'member', hr_access_requested: false });
 });
 it('renders read-only organization details for members and does not request the member directory', async () => {
   manager = false; window.history.replaceState({}, '', '/organization/settings');
-  handler = url => { expect(url).toBe('/organizations/a'); return { organization: { organization_id: 'a', name: 'Alpha', slug: 'alpha' }, can_manage: false }; };
+  handler = organizationHandler(false);
   render(<App />); await screen.findByText(/Only an organization owner/);
   expect(screen.queryByRole('button', { name: 'Save organization' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Send invitation' })).not.toBeInTheDocument();
+  expect(calls.some(call => call.url.endsWith('/members'))).toBe(false);
 });
 it('validates invitation email with focus before sending a request', async () => {
-  window.history.replaceState({}, '', '/organization/settings');
-  handler = url => url.endsWith('/members') ? { members: [] } : { organization: { organization_id: 'a', name: 'Alpha', slug: 'alpha' }, can_manage: true };
+  window.history.replaceState({}, '', '/organization/members');
+  handler = organizationHandler();
   render(<App />); await screen.findByRole('button', { name: 'Send invitation' });
   fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.');
@@ -109,12 +132,12 @@ it('revalidates history navigation into HR before mounting private providers', a
   });
   expect(await screen.findByText(/HR access is unavailable in this organization/)).toBeInTheDocument();
   expect(calls.filter(call => call.url === '/auth/me')).toHaveLength(initialSessionCalls + 1);
-  expect(calls.every(call => call.url === '/auth/me' || call.url === '/organizations/a/products')).toBe(true);
+  expect(consoleTraffic()).toBe(true);
 });
 
-it('lets managers share a join code, approve join requests and approve time-boxed support access', async () => {
-  window.history.replaceState({}, '', '/organization/settings');
-  handler = url => url.endsWith('/members') ? { members: [] } : { organization: { organization_id: 'a', name: 'Alpha', slug: 'alpha' }, can_manage: true };
+it('lets managers share a join code and approve join requests on Members, then approve support access on Settings', async () => {
+  window.history.replaceState({}, '', '/organization/members');
+  handler = organizationHandler();
   let enabled = false, requests = [{ request_id: 'r1', created_at: '2026-12-01T00:00:00Z', user: { email: 'joiner@example.test', first_name: 'Jo' } }];
   let grant = { grant_id: 'g1', reason: 'Leave balance looks wrong', duration_minutes: 45, status: 'pending', requested_at: '2026-12-01T00:00:00Z', expires_at: null as string | null, requested_by: { email: 'support@stechad.com' } };
   access = (url, body, method) => {
@@ -133,8 +156,10 @@ it('lets managers share a join code, approve join requests and approve time-boxe
   expect(await screen.findByText('No one is waiting.')).toBeInTheDocument();
   expect(calls.some(call => call.url === '/organizations/a/join-requests/r1/approve' && call.method === 'post')).toBe(true);
   expect(calls.some(call => call.url.includes('/products/'))).toBe(false);
+  expect(screen.queryByRole('region', { name: 'Support access' })).not.toBeInTheDocument();
 
-  const support = screen.getByRole('region', { name: 'Support access' });
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Organization console' })).getByRole('link', { name: 'Settings' }));
+  const support = await screen.findByRole('region', { name: 'Support access' });
   expect(support).toHaveTextContent('Waiting for your decision');
   fireEvent.click(within(support).getByRole('button', { name: 'Approve' }));
   const dialog = await screen.findByRole('alertdialog');

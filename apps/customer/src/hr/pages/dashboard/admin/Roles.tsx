@@ -133,7 +133,7 @@ const AdminRoles = () => {
         <p className="mt-1 text-sm text-muted-foreground">Create and manage custom roles. Manage default role copies and template updates in Organization products. Legacy system roles remain protected here.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[0.75fr_1.25fr]"><a href="/organization/products" className="text-sm text-primary underline xl:col-span-2">Manage organization product roles and templates</a>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[0.75fr_1.25fr]"><a href="/organization/products/hr/access" className="text-sm text-primary underline xl:col-span-2">Manage organization product roles and templates</a>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

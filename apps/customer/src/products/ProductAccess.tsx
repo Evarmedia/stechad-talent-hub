@@ -26,9 +26,12 @@ type Preview = {
 export default function ProductAccess({
   base,
   onClose,
+  embedded = false,
 }: {
   base: string;
   onClose: () => void;
+  // Embedded in a product page's Access tab: the tab names it and navigation closes it.
+  embedded?: boolean;
 }) {
   const [access, setAccess] = useState<Access | null>(null);
   const [error, setError] = useState("");
@@ -139,7 +142,7 @@ export default function ProductAccess({
   };
   return (
     <Card id="product-access-panel">
-      <CardHeader className="flex flex-wrap gap-3">
+      <CardHeader className={embedded ? "sr-only" : "flex flex-wrap gap-3"}>
         <h2
           id="product-access-title"
           tabIndex={-1}
@@ -147,11 +150,11 @@ export default function ProductAccess({
         >
           HR access management
         </h2>
-        <Button variant="ghost" onClick={onClose}>
+        {!embedded && <Button variant="ghost" onClick={onClose}>
           Close access management
-        </Button>
+        </Button>}
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className={embedded ? "space-y-6 pt-6" : "space-y-6"}>
         {message && <p role="status">{message}</p>}
         {loading && <p role="status">Loading access…</p>}
         {error && (

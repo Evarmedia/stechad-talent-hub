@@ -12,6 +12,9 @@ function transport(handler: (url: string, body: Record<string, unknown>, method:
   api.api.defaults.adapter = async config => {
     let data: unknown;
     if (config.url === '/auth/me') data = { user: { user_id: 'owner', email: 'owner@example.test', role: null }, organizations: [{ organization_id: 'a', name: 'Alpha' }, { organization_id: 'b', name: 'Beta' }], active_organization_id: config.headers['X-Organization-Id'] || 'a' };
+    // The organization console sidebar loads the product list (and pending joins for managers) on every page.
+    else if (/^\/organizations\/[ab]\/products$/.test(config.url || '')) data = { products: [{ product_key: 'hr', name: 'HR', status: 'available', activation: { status: 'active' } }], can_manage: true };
+    else if (/^\/organizations\/[ab]\/join-requests$/.test(config.url || '')) data = { requests: [] };
     else data = await handler(config.url || '', config.data ? JSON.parse(config.data) : {}, config.method || 'get');
     return { config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} };
   };

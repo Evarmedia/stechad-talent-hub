@@ -63,12 +63,13 @@ export default function WorkspaceHeader({ hr = false }: { hr?: boolean }) {
       <div className="workspace-selectors"><OrganizationSwitcher /><ProductSwitcher /></div>
       <div className="workspace-account"><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" aria-label="Account menu"><UserRound aria-hidden="true" /><span>{user?.first_name || 'Account'}</span><ChevronDown aria-hidden="true" size={14} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem asChild><Link to="/settings">My settings</Link></DropdownMenuItem><DropdownMenuItem onSelect={() => void logout()}>Sign out</DropdownMenuItem></DropdownMenuContent></DropdownMenu><Button variant="outline" className="workspace-signout" onClick={() => void logout()}>Sign out</Button></div>
     </header>
-    <nav className="workspace-nav" aria-label="Organization navigation">
+    {/* Inside HR only: workspace pages use the organization console sidebar instead. */}
+    {hr && <nav className="workspace-nav" aria-label="Organization navigation">
       <NavLink to="/workspace" end><Grid2X2 aria-hidden="true" />Workspace</NavLink>
       <NavLink to="/organization/products"><Layers aria-hidden="true" />Products</NavLink>
       <NavLink to="/organization/settings"><Settings aria-hidden="true" />Organization settings</NavLink>
       {canManage && <NavLink to="/organization/billing"><CreditCard aria-hidden="true" />Subscriptions</NavLink>}
-      {hr && <span className="workspace-context">HR workspace</span>}
-    </nav>
+      <span className="workspace-context">HR workspace</span>
+    </nav>}
   </div>;
 }

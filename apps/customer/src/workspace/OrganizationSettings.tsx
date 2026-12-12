@@ -11,7 +11,8 @@ import { getErrorMessage } from '@stechad/platform-client/errors';
 type Organization = { organization_id: string; name: string; slug: string };
 type Member = { membership_id: string; user_id: string; status: string; membership_role: string; user: { email: string; first_name?: string; last_name?: string } };
 type Change = { member: Member; updates: { status?: string; membership_role?: string }; label: string };
-export default function OrganizationSettings() {
+// One component, two console pages: Members (people, invitations, join code) and Settings (details, support access, leaving).
+export default function OrganizationSettings({ section = 'settings' }: { section?: 'settings' | 'members' }) {
   const { activeOrganizationId, organizations, user, selectOrganization } = useAuthContext();
   const base = `organizations/${encodeURIComponent(activeOrganizationId)}`;
   const ownRole = organizations?.find(row => row.organization_id === activeOrganizationId)?.membership_role;
@@ -27,20 +28,20 @@ export default function OrganizationSettings() {
       const response = await api.get(base);
       if (request !== sequence.current) return;
       setOrganization(response.data.organization); setName(response.data.organization.name); setCanManage(response.data.can_manage);
-      if (response.data.can_manage) {
+      if (response.data.can_manage && section === 'members') {
         const listed = await api.get(`${base}/members`);
         if (request === sequence.current) setMembers(listed.data.members);
       }
     } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setLoading(false); }
-  }, [base]);
+  }, [base, section]);
   // An approved join request adds a member; refresh only the list, keeping the page in place.
   const reloadMembers = async () => {
     const request = sequence.current;
     try { const listed = await api.get(`${base}/members`); if (request === sequence.current) setMembers(listed.data.members); }
     catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
   };
-  useEffect(() => { document.title = 'Organization settings | STECHAD'; void load(); const request = sequence.current; return () => { sequence.current = request + 1; }; }, [load]);
+  useEffect(() => { document.title = section === 'members' ? 'Members | STECHAD' : 'Organization settings | STECHAD'; void load(); const request = sequence.current; return () => { sequence.current = request + 1; }; }, [load, section]);
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy) return;
     if (!name.trim() || name.trim().length > 200) { setError('Enter an organization name of up to 200 characters.'); document.getElementById('organization-name')?.focus(); return; }
@@ -65,20 +66,23 @@ export default function OrganizationSettings() {
   };
   const filtered = members.filter(member => `${member.user.email} ${member.user.first_name || ''} ${member.user.last_name || ''}`.toLowerCase().includes(search.toLowerCase()));
   return <main id="workspace-main" className="workspace-page" tabIndex={-1}>
-    <h1>Organization settings</h1><p>Manage your organization and its members. Product roles and subscriptions are managed separately.</p>
-    {loading && <p role="status" className="mt-6">Loading organization settings…</p>}
+    {section === 'members' ? <><h1>Members</h1><p>People in your organization. Membership does not grant product access; assign roles on each product's Access tab.</p></> : <><h1>Organization settings</h1><p>Your organization's details, support access and membership.</p></>}
+    {loading && <p role="status" className="mt-6">{section === 'members' ? 'Loading members…' : 'Loading organization settings…'}</p>}
     {error && <div role="alert" className="mt-6 text-destructive"><p>{error}</p><Button variant="outline" onClick={() => void load()}>Retry settings</Button></div>}
     {message && <p role="status" className="mt-6">{message}</p>}
-    {organization && <>
-      <section className="workspace-section"><h2>Organization details</h2><p className="mb-4 text-sm text-text-muted">Organization code: {organization.slug}</p>
+    {organization && section === 'members' && !canManage && <p className="mt-6">Only an organization owner or administrator can manage members.</p>}
+    {organization && section === 'settings' && <section className="workspace-section"><h2>Organization details</h2><p className="mb-4 text-sm text-text-muted">Organization code: {organization.slug}</p>
         {canManage ? <form className="workspace-form" noValidate onSubmit={event => void save(event)}><label htmlFor="organization-name">Organization name<Input id="organization-name" value={name} maxLength={200} disabled={busy} onChange={event => setName(event.target.value)} /></label><Button disabled={busy || name.trim() === organization.name}>Save organization</Button></form> : <p>{organization.name}. Only an organization owner or administrator can change these settings.</p>}
-      </section>
-      {canManage && <section className="workspace-section"><h2>Members</h2><p className="text-sm text-text-muted">Membership does not grant HR access. Paused or removed memberships retain their records.</p><label className="mt-4 block max-w-sm text-sm" htmlFor="member-search">Find a member<Input id="member-search" value={search} onChange={event => setSearch(event.target.value)} type="search" className="mt-2" /></label>
+      </section>}
+    {organization && section === 'members' && <>
+      {canManage && <section className="workspace-section"><h2>Directory</h2><p className="text-sm text-text-muted">Paused or removed memberships keep their records.</p><label className="mt-4 block max-w-sm text-sm" htmlFor="member-search">Find a member<Input id="member-search" value={search} onChange={event => setSearch(event.target.value)} type="search" className="mt-2" /></label>
         <div className="workspace-members"><table><caption className="sr-only">Organization members</caption><thead><tr><th>Member</th><th>Organization role</th><th>Status</th><th>Actions</th></tr></thead><tbody>{filtered.map(member => <tr key={member.membership_id}><td>{[member.user.first_name, member.user.last_name].filter(Boolean).join(' ') || member.user.email}<small>{member.user.email}</small></td><td><select aria-label={`Role for ${member.user.email}`} value={member.membership_role} disabled={busy || ownRole !== 'owner'} onChange={event => setChange({ member, updates: { membership_role: event.target.value }, label: 'Change organization role' })}><option value="member">Member</option><option value="admin">Administrator</option><option value="owner">Owner</option></select></td><td>{member.status}</td><td><div className="workspace-member-actions"><Button size="sm" variant="outline" disabled={busy || (member.membership_role === 'owner' && ownRole !== 'owner')} onClick={() => setChange({ member, updates: { status: member.status === 'active' ? 'suspended' : 'active' }, label: member.status === 'active' ? 'Pause membership' : 'Restore membership' })}>{member.status === 'active' ? 'Pause' : 'Restore'}<span className="sr-only"> {member.user.email}</span></Button>{member.status !== 'removed' && <Button size="sm" variant="ghost" disabled={busy || (member.membership_role === 'owner' && ownRole !== 'owner')} onClick={() => setChange({ member, updates: { status: 'removed' }, label: 'Remove membership' })}>Remove<span className="sr-only"> {member.user.email}</span></Button>}</div></td></tr>)}</tbody></table></div>
         {!filtered.length && <p className="mt-4">{members.length ? 'No members match this search.' : 'No members to display.'}</p>}
       </section>}
-      {canManage && <section className="workspace-section"><h2>Invite a member</h2><p className="mb-4 text-sm text-text-muted">The invitation grants organization membership. Assign HR access from Products after they join.</p><form className="workspace-form" noValidate onSubmit={event => void inviteMember(event)}><label htmlFor="member-email">Email address<Input id="member-email" type="email" value={invite.email} disabled={busy} onChange={event => setInvite({ ...invite, email: event.target.value })} /></label><label htmlFor="member-name">First name (optional)<Input id="member-name" value={invite.first_name} disabled={busy} onChange={event => setInvite({ ...invite, first_name: event.target.value })} maxLength={100} /></label><label htmlFor="member-role">Organization role<select id="member-role" className="h-10 px-3" value={invite.membership_role} disabled={busy} onChange={event => setInvite({ ...invite, membership_role: event.target.value })}><option value="member">Member</option>{ownRole === 'owner' && <><option value="admin">Administrator</option><option value="owner">Owner</option></>}</select></label><Button disabled={busy}>Send invitation</Button></form></section>}
+      {canManage && <section className="workspace-section"><h2>Invite a member</h2><p className="mb-4 text-sm text-text-muted">The invitation grants organization membership. Assign product access from each product's Access tab after they join.</p><form className="workspace-form" noValidate onSubmit={event => void inviteMember(event)}><label htmlFor="member-email">Email address<Input id="member-email" type="email" value={invite.email} disabled={busy} onChange={event => setInvite({ ...invite, email: event.target.value })} /></label><label htmlFor="member-name">First name (optional)<Input id="member-name" value={invite.first_name} disabled={busy} onChange={event => setInvite({ ...invite, first_name: event.target.value })} maxLength={100} /></label><label htmlFor="member-role">Organization role<select id="member-role" className="h-10 px-3" value={invite.membership_role} disabled={busy} onChange={event => setInvite({ ...invite, membership_role: event.target.value })}><option value="member">Member</option>{ownRole === 'owner' && <><option value="admin">Administrator</option><option value="owner">Owner</option></>}</select></label><Button disabled={busy}>Send invitation</Button></form></section>}
       {canManage && <JoinAccess base={base} onMembersChanged={() => void reloadMembers()} />}
+    </>}
+    {organization && section === 'settings' && <>
       {canManage && <SupportAccess base={base} />}
       <section className="workspace-section"><h2>Leave organization</h2><p className="mb-4 max-w-prose text-sm text-text-muted">Leaving removes your access to this organization. Your global account and other memberships remain available. An organization must retain an active owner.</p><Button variant="outline" disabled={busy} onClick={() => setLeaving(true)}>Leave {organization.name}</Button></section>
     </>}

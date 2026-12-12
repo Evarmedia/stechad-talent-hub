@@ -90,7 +90,7 @@ Organization products uses the same quiet operational shell and bounded white ca
 
 ## Unified customer workspace (Phase 5)
 
-The selected horizontal design is `docs/phase5/selected-layout.png`; `future-products.png` is an illustrative future suite only. `WorkspaceHeader` owns common customer navigation and the existing native organization selector. Its adjacent product menu loads current access on opening and provides a workspace return. `WorkspaceHome` owns the restrained burgundy HR entry panel, manager-only subscription summary and joined coming-soon directory. No fictional counts, cross-product charts or active future products appear in the application.
+The selected horizontal design is `docs/phase5/selected-layout.png`; `future-products.png` is an illustrative future suite only. `WorkspaceHeader` owns common customer navigation and the existing native organization selector. Its adjacent product menu loads current access on opening and provides a workspace return. The Workspace home and Products tabs were later replaced by the organization console (see "Organization console" below). No fictional counts, cross-product charts or active future products appear in the application.
 
 `apps/customer/src/workspace/workspace.css` maps the existing palette and spacing to the approved composition. Desktop uses a full-width white surface, a compact selector/account row and horizontal navigation. Narrow screens wrap selectors into two columns, keep navigation in its own horizontal scroll area and stack the product/subscription areas. Page overflow must never hide organization or account controls. HR's fixed sidebar uses the measured shared-header height so it cannot cover global navigation. Existing feature panels retain their scroll owners.
 
@@ -158,9 +158,9 @@ Business sources: Phase 3 product-access API contract and backend product access
 
 | Capability | Canonical owner | Source of truth | Allowed variants | Verification |
 |---|---|---|---|---|
-| Form | ProductAccess RoleEditor, PlatformProducts editors, ReasonDialog | product role/catalog/template API | noValidate forms; first invalid focus; known permission checkboxes; preserved draft after failure | OrganizationProducts.test.tsx and PlatformApp.test.tsx |
+| Form | ProductAccess RoleEditor, PlatformProducts editors, ReasonDialog | product role/catalog/template API | noValidate forms; first invalid focus; known permission checkboxes; preserved draft after failure | ProductPage.test.tsx and PlatformApp.test.tsx |
 | Select/Listbox | OrganizationSwitcher, ProductAccess member role and PlatformProducts status | DESIGN.md and API metadata | native operating-system popup accepted | phase3-browser-check.mjs |
-| CRUD | OrganizationProducts, ProductAccess and PlatformProducts | activation/assignment/template API | pessimistic confirmed permission changes; inline status/error and explicit Retry/Refresh | rendered/transport and Chrome journeys |
+| CRUD | ProductPage, ProductAccess and PlatformProducts | activation/assignment/template API | pessimistic confirmed permission changes; inline status/error and explicit Retry/Refresh | rendered/transport and Chrome journeys |
 | Scrollbar | packages/ui/src/styles.css | existing runtime tokens | owned member-table horizontal overflow; natural page/form scrolling | Chrome 390px screenshot |
 | Confirmation | ReasonDialog with shared Radix alert-dialog and Button | API mutation semantics | platform mutations require audit reason; organization activation/assignment/role/adoption use explicit confirmation without a reason field | rendered/transport and Chrome |
 
@@ -175,7 +175,7 @@ Internal Products navigation requires `platform.products.read`; provisioning and
 
 ## Phase 5 unified customer workspace
 
-`/workspace`, `/organization/products`, `/organization/settings`, `/organization/billing` and `/settings` share customer navigation outside HR providers. Workspace is the authenticated default; `/dashboard` remains a compatibility HR entry. Explicit sign-in destinations are preserved, including one-use same-origin Google destination state. Internal administration remains a separate entry without customer navigation or tenant headers.
+`/workspace`, `/organization/products[/:key[/access|/subscription]]`, `/organization/members`, `/organization/settings`, `/organization/billing` and `/settings` share customer navigation outside HR providers. Workspace is the authenticated default; `/dashboard` remains a compatibility HR entry. Explicit sign-in destinations are preserved, including one-use same-origin Google destination state. Internal administration remains a separate entry without customer navigation or tenant headers.
 
 The product menu fetches the selected organization's catalog when opened. It can open only available, assigned, implemented products; other choices explain unavailable/coming-soon state. Opening HR, including browser-history transitions, refreshes the session projection before private providers mount. Organization switches unmount old workspace/HR state and clear caches/sockets before the new context renders. Manager-only subscription metadata appears only when supplied by the authenticated API; workspace never fetches private HR records or full billing histories. Ordinary members see their own product access instead.
 
@@ -248,6 +248,18 @@ Visual inspection of the combined full/focused captures and mobile/account views
 
 Root workspace tests pass: 154 Vitest tests (customer 121, platform administration 20, platform client 13) plus three Node ownership checks. Both independent app builds and composition/utility-CSS validation pass after a clean lockfile installation. Independent Spec and Standards reviews found no substantive findings. At Phase 6 close, TypeScript and ESLint were at the inherited baseline (20 TypeScript errors, 41 ESLint errors, 14 warnings). The Phase 1–6 remediation below cleared them. Existing bundle-size, React Router future-flag and Browserslist advisories remain.
 
+## Organization console
+
+`OrganizationConsole` replaces the Workspace and Products tabs, which listed the same products twice. One sidebar holds **Products** (every catalog product, "Soon" for coming-soon ones), then **Organization**: Members (owners/admins, with a count of pending join requests), Billing (owners/admins) and Settings. On phones (≤767 px) the sidebar becomes one horizontal scroll strip under the header, and the current page's link is scrolled into view. `console.ts` holds the shared catalog context and product icons.
+
+- `/workspace` and `/organization/products` open the first available product; with no products, an empty state explains who to contact.
+- `/organization/products/:key` is the product page (`ProductPage`): icon, name, description, status chip and "You are {role}", with one primary action: **Open {product}** when the member has access, or **Set up {product}** for owners/admins when it is not activated (confirmed in a dialog; setting up assigns nobody). Below it, a guidance box names the next step for the current state (not set up, no role yet, subscription paused, suspended, unavailable).
+- Owners/admins of an activated product get tabs: **Overview** (your access, plan, seats), **Access** (`ProductAccess` embedded, at `/access`) and **Subscription** (plan, seats, status, link to Billing, at `/subscription`). Members see the Overview only; a tab URL falls back to it and never requests access data.
+- `/organization/members` holds the member directory, invitations and join code. `/organization/settings` keeps organization details, support access and leaving. Members see only a note on the members page.
+- Settings, members and billing use the product page's column (72 rem, 40 px padding; 16 px on phones) and the same Montserrat 32 px page title.
+
+Evidence, 2026-12-12 (mocked API, real components): [product desktop](docs/console/product-desktop.png), [access tab](docs/console/access-desktop.png), [members](docs/console/members-desktop.png), [product 390 px](docs/console/product-mobile.png), [members 390 px](docs/console/members-mobile.png). The HR shell still uses its own navigation until the console wraps HR too.
+
 ## Phase 1–6 remediation
 
 - **Marketing site** (`apps/marketing`, entry `marketing.html`): suite home `/`, HR product page `/hr`, `/careers` for talent, and coming-soon pages `/crm`, `/finance` and `/projects`. `/landing` redirects permanently to `/hr`. All copy lives in `src/content.ts` (brands "STECHAD" and "STECHAD HR"). It uses the same tokens as the apps and imports no `platform-client`. Hosts come from `VITE_MARKETING_ORIGIN`, `VITE_APP_ORIGIN` and `VITE_ADMIN_HOST`. When unset, everything works by path on one origin. Product subdomains redirect to their path, and `admin.` redirects to the app origin's `/platform-admin.html`, so sessions keep one origin.
@@ -262,4 +274,4 @@ Interaction contracts: the platform support request is a `noValidate` form with 
 
 Verification, 2026-12-11 (Phase 1–6 remediation): marketing pages were captured from the composed production build at 1440 px wide and 390 px mobile. See [suite](docs/remediation/marketing-suite-desktop.png), [HR](docs/remediation/marketing-hr-desktop.png), [HR mobile](docs/remediation/marketing-hr-mobile.png) and [careers](docs/remediation/marketing-careers-desktop.png). The careers capture shows the jobs failure state, because no API ran during capture. Visual review found no P0–P2 issues. The authenticated screens (`/get-started`, join codes, support access, provider switches) are verified by component tests against the real API contracts, not by browser captures. Browser capture against a live API remains a follow-up.
 
-Gates: `npm test` runs typecheck, lint (0 errors, ceiling of 14 warnings; the remaining effect-dependency warnings were left alone because changing them risks behavior changes), the ownership checks and all workspace tests (marketing 6, platform client 21, platform administration 18, customer 129). CI runs the same gate plus the build.
+Gates: `npm test` runs typecheck, lint (0 errors, ceiling of 14 warnings; the remaining effect-dependency warnings were left alone because changing them risks behavior changes), the ownership checks and all workspace tests (marketing 6, platform client 21, platform administration 18, customer 129). After the organization console: customer 137. CI runs the same gate plus the build.
