@@ -118,3 +118,23 @@ it('passes the Flutterwave transaction id back to the server when returning from
   expect(await screen.findByText(/awaiting confirmation/)).toBeInTheDocument();
   expect(verifyBody).toEqual({ transaction_id: '288200108' });
 });
+it('labels a term, invoice and payment settled with test keys', async () => {
+  transport(url => {
+    expect(url).toBe('/organizations/a/billing');
+    const result = summary();
+    result.subscriptions[0] = { ...result.subscriptions[0], plan: paid, payment_mode: 'test' };
+    result.invoices = [{ invoice_id: 'i1', product_key: 'hr', purpose: 'initial', status: 'paid', amount_minor: 120000, currency: 'NGN', period_start: '2026-12-01T00:00:00Z', period_end: '2027-01-01T00:00:00Z', lines: [], plan_snapshot: paid, paid_at: '2026-12-01T00:00:00Z', mode: 'test' }];
+    result.payments = [{ payment_id: 'p1', invoice_id: 'i1', reference: 'stechad_test', status: 'succeeded', provider_key: 'paystack', mode: 'test', automatic: false }];
+    return result;
+  });
+  render(<App />);
+  expect(await screen.findByText(/paid with test payment keys, so no real money moved/)).toBeInTheDocument();
+  expect(screen.getAllByText('Test payment')).toHaveLength(2);
+  expect(screen.getByText('Paystack · Succeeded · test mode, no money moved')).toBeInTheDocument();
+});
+it('shows no test label for a live-paid term', async () => {
+  transport(() => { const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: paid, payment_mode: 'live' }; return result; });
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'HR subscription' })).toBeInTheDocument();
+  expect(screen.queryByText('Test payment')).not.toBeInTheDocument();
+});

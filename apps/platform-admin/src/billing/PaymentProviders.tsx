@@ -5,8 +5,8 @@ import ReasonDialog from '@stechad/ui/ReasonDialog';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 
-export type PaymentProvider = { provider_key: string; name: string; enabled: boolean; configuration: 'configured' | 'missing' | 'invalid'; mode: string | null; automatic_renewal_supported: boolean; updated_at: string | null };
-const configurationText = { configured: 'Keys configured', missing: 'Keys not set in the server environment', invalid: 'Keys set but invalid' } as const;
+export type PaymentProvider = { provider_key: string; name: string; enabled: boolean; configuration: 'configured' | 'missing' | 'invalid' | 'test_mode_blocked'; mode: string | null; automatic_renewal_supported: boolean; updated_at: string | null };
+const configurationText = { configured: 'Keys configured', missing: 'Keys not set in the server environment', invalid: 'Keys set but invalid', test_mode_blocked: 'Test keys are not allowed in production. Set live keys to take payments.' } as const;
 
 export default function PaymentProviders({ canManage, onAuthorizationChanged }: { canManage: boolean; onAuthorizationChanged: () => void }) {
   const [providers, setProviders] = useState<PaymentProvider[]>([]), [loading, setLoading] = useState(true);
@@ -24,7 +24,7 @@ export default function PaymentProviders({ canManage, onAuthorizationChanged }: 
     {loading && <p role="status">Loading payment providers…</p>}{error && <p role="alert" className="text-destructive">{error}</p>}{message && <p role="status">{message}</p>}
     <div className="grid gap-4 md:grid-cols-3">{providers.map(provider => <section key={provider.provider_key} className="space-y-2 rounded-md border p-4">
       <h3 className="font-semibold">{provider.name}</h3>
-      <p className="text-sm">{provider.enabled ? 'Enabled' : 'Disabled'} · {configurationText[provider.configuration]}{provider.mode ? ` · ${provider.mode} mode` : ''}</p>
+      <p className="text-sm">{provider.enabled ? 'Enabled' : 'Disabled'} · {configurationText[provider.configuration]}{provider.mode && provider.configuration !== 'test_mode_blocked' ? ` · ${provider.mode} mode` : ''}</p>
       <p className="text-sm">{provider.automatic_renewal_supported ? 'Supports automatic renewal' : 'Manual renewal only'}</p>
       {canManage && <Button variant="outline" onClick={() => { setMessage(''); setTarget(provider); }}>{provider.enabled ? 'Disable' : 'Enable'} {provider.name}</Button>}
     </section>)}</div>

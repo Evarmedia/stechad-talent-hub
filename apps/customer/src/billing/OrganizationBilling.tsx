@@ -20,11 +20,16 @@ const tones: Record<string, string> = {
   info: 'bg-sky-50 text-sky-700 ring-sky-600/20',
   warn: 'bg-amber-50 text-amber-800 ring-amber-600/20',
   muted: 'bg-gray-100 text-gray-700 ring-gray-500/20',
+  test: 'bg-violet-50 text-violet-700 ring-violet-600/20',
 };
-const toneFor = (status: string) => ['active', 'succeeded', 'paid'].includes(status) ? 'good' : status === 'trialing' ? 'info' : ['past_due', 'grace', 'open', 'pending', 'processing'].includes(status) ? 'warn' : 'muted';
+const toneFor = (status: string) => status === 'test' ? 'test' : ['active', 'succeeded', 'paid'].includes(status) ? 'good' : status === 'trialing' ? 'info' : ['past_due', 'grace', 'open', 'pending', 'processing'].includes(status) ? 'warn' : 'muted';
 // Status is always written out, so colour is never the only signal.
 function Badge({ status, children }: { status: string; children?: ReactNode }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tones[toneFor(status)]}`}>{children || sentence(status)}</span>;
+}
+// Sandbox payments grant the plan in development; the label keeps them from passing as real revenue.
+function TestBadge() {
+  return <span title="Paid with test payment keys. No real money moved."><Badge status="test">Test payment</Badge></span>;
 }
 function Section({ title, description, icon: Icon, action, children }: { title: string; description?: ReactNode; icon: typeof Receipt; action?: ReactNode; children: ReactNode }) {
   return <section className="rounded-xl border bg-background shadow-sm">
@@ -138,10 +143,11 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
       {loading && !data && <div className="space-y-4" role="status" aria-label="Loading billing…"><div className="h-56 animate-pulse rounded-xl bg-muted" /><div className="h-72 animate-pulse rounded-xl bg-muted" /></div>}
       {!loading && !data && !error && <Notice>Billing is available to organization owners and administrators. Your global account and other organizations remain available.</Notice>}
       {data && <>
-        <Section title="HR subscription" icon={UsersRound} action={subscription && <Badge status={subscription.status} />}>
+        <Section title="HR subscription" icon={UsersRound} action={subscription && <span className="flex flex-wrap gap-2">{subscription.payment_mode === 'test' && <TestBadge />}<Badge status={subscription.status} /></span>}>
           {subscription ? <>
             <div className="flex flex-wrap items-baseline justify-between gap-2"><strong className="text-xl font-semibold">{subscription.plan.name}</strong>
               <p className="text-sm text-muted-foreground"><span className="text-lg font-semibold text-foreground tabular-nums">{money(monthly(subscription), subscription.plan.currency)}</span> / month</p></div>
+            {subscription.payment_mode === 'test' && <p className="text-sm text-violet-700">This term was paid with test payment keys, so no real money moved. Production accepts live payments only.</p>}
             <div className="grid gap-3 sm:grid-cols-3">
               <Stat label="Seats" value={subscription.seat_quantity === null ? `${subscription.seats_used} used · unlimited` : `${subscription.seats_used} of ${subscription.seat_quantity} used`} detail={subscription.seat_quantity === null ? 'Preserved legacy seats' : `${Math.max(0, subscription.seat_quantity - subscription.seats_used)} available to assign`}>
                 {subscription.seat_quantity !== null && <Meter used={subscription.seats_used} total={subscription.seat_quantity} />}
@@ -198,7 +204,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
           {!data.invoices.length ? <p className="text-sm text-muted-foreground">No subscription invoices yet. Paid plans and renewals will appear here.</p>
             : <ul className="divide-y rounded-lg border">{data.invoices.map(invoice => <li key={invoice.invoice_id}><details className="group">
               <summary className="grid cursor-pointer list-none grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[1fr_auto_auto_auto] [&::-webkit-details-marker]:hidden">
-                <span className="min-w-0"><span className="block truncate font-medium">{invoice.plan_snapshot.name}</span><span className="block text-xs text-muted-foreground">{day(invoice.period_start)} – {day(invoice.period_end)}</span></span>
+                <span className="min-w-0"><span className="flex min-w-0 items-center gap-2 font-medium"><span className="truncate">{invoice.plan_snapshot.name}</span>{invoice.mode === 'test' && <TestBadge />}</span><span className="block text-xs text-muted-foreground">{day(invoice.period_start)} – {day(invoice.period_end)}</span></span>
                 <span className="text-right font-medium tabular-nums">{money(invoice.amount_minor, invoice.currency)}</span>
                 <Badge status={invoice.status} />
                 <ChevronDown className="hidden h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 sm:block" aria-hidden="true" />
@@ -206,7 +212,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
               <div className="space-y-3 border-t bg-muted/20 px-4 py-3 text-sm">
                 <p className="break-all text-xs text-muted-foreground">Invoice {invoice.invoice_id}</p>
                 <ul className="space-y-1">{invoice.lines.map((line, index) => <li className="flex justify-between gap-3" key={index}><span>{line.description} · {line.quantity} × {money(line.unit_amount_minor, invoice.currency)}</span><span className="tabular-nums">{money(line.amount_minor, invoice.currency)}</span></li>)}</ul>
-                {data.payments.filter(payment => payment.invoice_id === invoice.invoice_id).map(payment => <div className="flex flex-wrap items-center gap-3" key={payment.payment_id}><p>{sentence(payment.provider_key)} · {sentence(payment.status)}{payment.automatic ? ' · automatic' : ''}</p>{payment.status !== 'succeeded' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${payment.reference}/verify`, {}, 'Payment checked.')}>Check payment status</Button>}</div>)}
+                {data.payments.filter(payment => payment.invoice_id === invoice.invoice_id).map(payment => <div className="flex flex-wrap items-center gap-3" key={payment.payment_id}><p>{sentence(payment.provider_key)} · {sentence(payment.status)}{payment.automatic ? ' · automatic' : ''}{payment.mode === 'test' ? ' · test mode, no money moved' : ''}</p>{payment.status !== 'succeeded' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${payment.reference}/verify`, {}, 'Payment checked.')}>Check payment status</Button>}</div>)}
                 {invoice.status === 'open' && <Button size="sm" disabled={busy || !provider} onClick={() => void action(`invoices/${invoice.invoice_id}/payments`, { provider_key: provider, auto_renew: autoRenew }, 'Checkout opened.')}>Pay {money(invoice.amount_minor, invoice.currency)}</Button>}
               </div>
             </details></li>)}</ul>}

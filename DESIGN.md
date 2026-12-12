@@ -283,6 +283,13 @@ Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr
 - **Invoices and payments**: one row per invoice with plan, dates, amount and status badge. Expanding a row shows its lines, payments and a Pay button.
 - **Subscription history**: a short timeline showing five entries, with "Show all".
 
+**Test payments.** Test (sandbox) provider keys work only outside production, and a payment they settle still grants the plan. To keep test payments from looking like revenue, the page labels them with a violet **Test payment** badge, which never carries a status meaning:
+- next to the status badge on HR subscription, with one line under the price saying no real money moved, when `payment_mode` is `test`;
+- next to the plan name on each test-paid invoice row;
+- as "· test mode, no money moved" on the payment line inside the invoice.
+
+In platform admin, Payment providers shows "Test keys are not allowed in production" when the server refuses a provider's test keys.
+
 Status colours: green for active or paid, blue for trial, amber for open, pending or past due, and grey for ended or void. The text always names the status.
 
 Evidence, 2026-12-12 (mocked API, real components): [billing desktop](docs/console/billing-desktop.png), [billing 390 px](docs/console/billing-mobile.png).
