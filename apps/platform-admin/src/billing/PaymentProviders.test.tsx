@@ -31,3 +31,11 @@ it('enables a provider only after an audit reason', async () => {
   await waitFor(() => expect(sent).toEqual([{ enabled: true, reason: 'Sandbox keys installed' }]));
   expect(await screen.findByRole('button', { name: 'Disable Flutterwave' })).toBeInTheDocument();
 });
+
+it('explains that production refuses test keys', async () => {
+  api.setToken('billing-viewer');
+  api.api.defaults.adapter = async config => ok(config, { providers: [{ ...provider('paystack', 'Paystack', true), configuration: 'test_mode_blocked' }] }) as never;
+  render(<PaymentProviders canManage={false} onAuthorizationChanged={() => {}} />);
+  expect(await screen.findByText(/Test keys are not allowed in production/)).toBeInTheDocument();
+  expect(screen.queryByText(/test mode/)).not.toBeInTheDocument();
+});
