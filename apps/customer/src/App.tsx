@@ -1,14 +1,10 @@
 import WorkspaceHeader from "./workspace/WorkspaceHeader";
-import WorkspaceHome from "./workspace/WorkspaceHome";
-import OrganizationSettings from "./workspace/OrganizationSettings";
+import OrganizationConsole from "./workspace/OrganizationConsole";
 import { isWorkspacePath } from "./workspace/navigation";
-import OrganizationProducts from "./products/OrganizationProducts";
-import OrganizationBilling from "./billing/OrganizationBilling";
 import { useLocation, Navigate } from "react-router-dom";
 import { useAuthContext } from "./hooks/useAuthContext";
 import type { ReactNode } from "react";
 import OrganizationBoundary from "./components/OrganizationBoundary";
-import AccountSettings from "./pages/AccountSettings";
 import { Toaster as Sonner } from "@stechad/ui/sonner";
 import LoadingScreen from "@stechad/ui/LoadingScreen";
 import { Toaster } from "@stechad/ui/toaster";
@@ -35,10 +31,7 @@ function ProductSurface({ children }: { children: ReactNode }) {
   const { user } = useAuthContext();
   if (isWorkspacePath(pathname)) {
     if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
-    const path = pathname.replace(/\/$/, '');
-    return <TooltipProvider><Toaster /><Sonner /><WorkspaceHeader />{
-      path === '/workspace' ? <WorkspaceHome /> : path === '/organization/products' ? <OrganizationProducts embedded /> : path === '/organization/billing' ? <OrganizationBilling embedded /> : path === '/organization/settings' ? <OrganizationSettings /> : <main id="workspace-main" tabIndex={-1}><AccountSettings /></main>
-    }</TooltipProvider>;
+    return <TooltipProvider><Toaster /><Sonner /><WorkspaceHeader /><OrganizationConsole /></TooltipProvider>;
   }
   return <>{children}</>;
 }

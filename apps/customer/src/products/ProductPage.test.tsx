@@ -12,13 +12,14 @@ const product = {
   assignment: null,
   can_access: false,
 };
+const joinRequests = (url?: string) => url === "/organizations/a/join-requests";
 beforeEach(() => {
   window.history.replaceState({}, "", "/organization/products");
   sessionStorage.clear();
   api.setToken("member");
   api.setOrganization("a");
 });
-it("opens product settings for a member without HR and activates without requesting HR records", async () => {
+it("lands on the first product and sets it up without requesting HR records", async () => {
   let active = false;
   api.api.defaults.adapter = async (config) => {
     expect(config.headers["X-Organization-Id"]).toBe("a");
@@ -40,6 +41,7 @@ it("opens product settings for a member without HR and activates without request
           { product_key: "crm", name: "CRM", status: "coming_soon" },
         ],
       };
+    else if (joinRequests(config.url)) data = { requests: [] };
     else throw new Error(`HR data must not be requested: ${config.url}`);
     return {
       config,
@@ -50,16 +52,17 @@ it("opens product settings for a member without HR and activates without request
     };
   };
   render(<App />);
-  expect(
-    await screen.findByRole("heading", { name: "Organization products" }),
-  ).toBeInTheDocument();
-  expect(await screen.findByText("Coming soon")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Activate HR" }));
+  expect(await screen.findByRole("heading", { name: "HR" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/organization/products/hr");
+  expect(screen.getByRole("link", { name: /CRM\s*Soon/ })).toBeInTheDocument();
+  expect(screen.getByText(/nobody, including you, gets access/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Set up HR" }));
   fireEvent.click(
     await screen.findByRole("button", { name: "Confirm activation" }),
   );
-  expect(await screen.findByText("Active")).toBeInTheDocument();
-  expect(screen.getByText(/Activation does not assign/)).toBeInTheDocument();
+  expect(await screen.findByText("No access yet")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Assign yourself a role" })).toHaveAttribute("href", "/organization/products/hr/access");
+  expect(screen.queryByRole("button", { name: "Set up HR" })).not.toBeInTheDocument();
   expect(api.getToken()).toBe("member");
 });
 it("requires an explicit confirmed member assignment and selected template adoption", async () => {
@@ -139,7 +142,8 @@ it("requires an explicit confirmed member assignment and selected template adopt
       });
       adopted = true;
       data = { roles: [] };
-    } else throw new Error(`Unexpected transport ${config.url}`);
+    } else if (joinRequests(config.url)) data = { requests: [] };
+    else throw new Error(`Unexpected transport ${config.url}`);
     return {
       config,
       data: { success: true, data },
@@ -149,9 +153,8 @@ it("requires an explicit confirmed member assignment and selected template adopt
     };
   };
   render(<App />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Manage HR access" }),
-  );
+  fireEvent.click(await screen.findByRole("link", { name: "Access" }));
+  expect(window.location.pathname).toBe("/organization/products/hr/access");
   fireEvent.change(
     await screen.findByLabelText("Role for member@example.test"),
     { target: { value: "staff" } },
@@ -233,12 +236,12 @@ it("keeps ordinary members read-only and recovers catalog failures without losin
   fireEvent.click(screen.getByRole("button", { name: "Retry products" }));
   expect(
     await screen.findByText(
-      "Ask an organization owner or administrator to manage access.",
+      "HR is not set up for this organization yet. Ask an owner or administrator.",
     ),
   ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "Activate HR" }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Set up HR" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Access" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /Members/ })).not.toBeInTheDocument();
   expect(paths.some((path) => path.endsWith("/access"))).toBe(false);
   expect(api.getToken()).toBe("member");
 });
@@ -283,7 +286,8 @@ it("preserves a failed role draft and focuses its first invalid field before sav
           },
         };
       data = { role: { role_id: "custom" } };
-    } else throw new Error(`Unexpected ${config.url}`);
+    } else if (joinRequests(config.url)) data = { requests: [] };
+    else throw new Error(`Unexpected ${config.url}`);
     return {
       config,
       data: { success: true, data },
@@ -293,9 +297,7 @@ it("preserves a failed role draft and focuses its first invalid field before sav
     };
   };
   render(<App />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Manage HR access" }),
-  );
+  fireEvent.click(await screen.findByRole("link", { name: "Access" }));
   fireEvent.click(await screen.findByRole("button", { name: "Create role" }));
   fireEvent.click(screen.getByRole("button", { name: "Save role" }));
   expect(screen.getByLabelText("Role name")).toHaveFocus();
@@ -348,14 +350,14 @@ it("discards a delayed product response after changing the selected organization
     };
   };
   render(<App />);
-  await screen.findByRole("heading", { name: "Organization products" });
+  await screen.findByRole("status");
   expect(started).toBe(true);
   fireEvent.change(screen.getByLabelText("Organization"), {
     target: { value: "b" },
   });
   expect(
     await screen.findByText(
-      "No products are available. Contact your organization administrator.",
+      "No products are available yet. Contact your organization administrator.",
     ),
   ).toBeInTheDocument();
   release();
@@ -408,6 +410,7 @@ it("explains the last-HR-administrator constraint while preserving a rejected re
           },
         },
       };
+    else if (joinRequests(config.url)) data = { requests: [] };
     else throw new Error(`Unexpected ${config.url}`);
     return {
       config,
@@ -418,9 +421,7 @@ it("explains the last-HR-administrator constraint while preserving a rejected re
     };
   };
   render(<App />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Manage HR access" }),
-  );
+  fireEvent.click(await screen.findByRole("link", { name: "Access" }));
   fireEvent.click(
     await screen.findByRole("button", {
       name: "Revoke last-admin@example.test",
@@ -436,9 +437,9 @@ it("explains the last-HR-administrator constraint while preserving a rejected re
   );
   expect(api.getToken()).toBe("member");
 });
-it("returns a signed-out product deep link to products after sign-in", async () => {
+it("returns a signed-out product deep link to that product after sign-in", async () => {
   api.clearTokens();
-  window.history.replaceState({}, "", "/organization/products?source=direct");
+  window.history.replaceState({}, "", "/organization/products/hr/access?source=direct");
   api.api.defaults.adapter = async (config) => {
     let data: unknown;
     if (config.url === "/auth/login")
@@ -455,7 +456,7 @@ it("returns a signed-out product deep link to products after sign-in", async () 
         refreshToken: "refresh",
       };
     else if (config.url === "/organizations/a/products")
-      data = { can_manage: false, products: [] };
+      data = { can_manage: false, products: [product] };
     else throw new Error(`Unexpected ${config.url}`);
     return {
       config,
@@ -474,12 +475,11 @@ it("returns a signed-out product deep link to products after sign-in", async () 
     target: { value: "valid-password" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Login" }));
-  expect(
-    await screen.findByRole("heading", { name: "Organization products" }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "HR" })).toBeInTheDocument();
   expect(window.location.pathname + window.location.search).toBe(
-    "/organization/products?source=direct",
+    "/organization/products/hr/access?source=direct",
   );
+  expect(screen.queryByRole("heading", { name: "HR access management" })).not.toBeInTheDocument();
 });
 
 it.each([false, true])("keeps an existing HR activation usable when the catalog is unavailable (assigned member: %s)", async (assigned) => {
@@ -497,15 +497,15 @@ it.each([false, true])("keeps an existing HR activation usable when the catalog 
       ],
     };
     else if (config.url?.endsWith("/access")) data = { can_manage: true, roles: [], assignments: [], members: [], permissions: [] };
+    else if (joinRequests(config.url)) data = { requests: [] };
     else throw new Error(`Unexpected ${config.url}`);
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };
   render(<App />);
-  const manage = await screen.findByRole("button", { name: "Manage HR access" });
-  expect(screen.queryByRole("button", { name: "Activate HR" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Activate CRM" })).not.toBeInTheDocument();
-  if (assigned) expect(screen.getByRole("link", { name: "Open HR" })).toHaveAttribute("href", "/dashboard");
-  else expect(screen.queryByRole("link", { name: "Open HR" })).not.toBeInTheDocument();
+  const manage = await screen.findByRole("link", { name: "Access" });
+  expect(screen.queryByRole("button", { name: "Set up HR" })).not.toBeInTheDocument();
+  if (assigned) expect(screen.getByRole("button", { name: "Open HR" })).toBeInTheDocument();
+  else expect(screen.queryByRole("button", { name: "Open HR" })).not.toBeInTheDocument();
   fireEvent.click(manage);
   expect(await screen.findByRole("heading", { name: "HR access management" })).toBeInTheDocument();
 });

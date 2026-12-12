@@ -116,7 +116,7 @@ export default function HRRolePermissionMatrix({
         </p>
         {managed && (
           <Link
-            to="/organization/products"
+            to="/organization/products/hr/access"
             className="mb-4 inline-block text-sm text-primary underline"
           >
             Manage organization product roles and templates
