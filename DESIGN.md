@@ -287,6 +287,10 @@ Status colours: green for active or paid, blue for trial, amber for open, pendin
 
 Evidence, 2026-12-12 (mocked API, real components): [billing desktop](docs/console/billing-desktop.png), [billing 390 px](docs/console/billing-mobile.png).
 
+### Granting a platform role
+
+The grant dialog's **Person** field is a search box (`role="combobox"`). From two characters it searches accounts by email or name (`GET /platform/users?search=`, 8 results, 250 ms debounce). Matching people appear as a list. Suspended or unverified accounts are greyed out with the reason and can't be picked. Picking a person replaces the field with their name and email and a **Change person** button. A pasted user ID (UUID) is used as is. Help text under the field explains both. Enter picks the only usable match rather than submitting the dialog. The codes `INVALID_IDENTIFIER`, `GRANT_TARGET_UNAVAILABLE`, `PLATFORM_GRANT_EXISTS` and `INVALID_PLATFORM_ROLE` show as plain sentences, never as raw codes. Evidence: [grant dialog](docs/console/grant-dialog.png).
+
 ## Phase 1–6 remediation
 
 - **Marketing site** (`apps/marketing`, entry `marketing.html`): suite home `/`, HR product page `/hr`, `/careers` for talent, and coming-soon pages `/crm`, `/finance` and `/projects`. `/landing` redirects permanently to `/hr`. All copy lives in `src/content.ts` (brands "STECHAD" and "STECHAD HR"). It uses the same tokens as the apps and imports no `platform-client`. Hosts come from `VITE_MARKETING_ORIGIN`, `VITE_APP_ORIGIN` and `VITE_ADMIN_HOST`. When unset, everything works by path on one origin. Product subdomains redirect to their path, and `admin.` redirects to the app origin's `/platform-admin.html`, so sessions keep one origin.

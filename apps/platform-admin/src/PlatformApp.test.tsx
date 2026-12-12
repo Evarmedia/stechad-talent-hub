@@ -99,7 +99,7 @@ it('super admins grant a catalog role explicitly and can revoke it', async () =>
     let data: unknown;
     if (config.url === '/platform/me') data = { user: {user_id:'super',email:'super@example.test'},roles:[],permissions:['platform.grants.read','platform.grants.manage'],mfa:{enrolled:true,verified:true,assurance_expires_at:new Date(Date.now()+900000).toISOString()},requires_mfa_enrollment:false };
     else if (config.url === '/platform/roles') data = { roles:[{role_id:'viewer',role_key:'platform_viewer',name:'Platform viewer',permission_keys:['platform.users.read']}],permissions:['platform.users.read'] };
-    else if (config.method === 'post') { expect(JSON.parse(config.data)).toEqual({user_id:'target-user',role_id:'viewer',reason:'Read-only audit access'});granted=true;data={grant:{grant_id:'g1'}}; }
+    else if (config.method === 'post') { expect(JSON.parse(config.data)).toEqual({user_id:'3f2a9c1e-7b4d-4e2a-9c1f-0a1b2c3d4e5f',role_id:'viewer',reason:'Read-only audit access'});granted=true;data={grant:{grant_id:'g1'}}; }
     else if (config.method === 'delete') { expect(config.url).toBe('/platform/grants/g1');revoked=true;data={grant:{grant_id:'g1'}}; }
     else data={grants:granted?[{grant_id:'g1',user_id:'target-user',email:'target@example.test',role_key:'platform_viewer',status:revoked?'revoked':'active'}]:[],pagination:{total:granted?1:0,total_pages:1}};
     return {config,status:200,statusText:'OK',headers:{},data:{success:true,data}};
@@ -107,7 +107,7 @@ it('super admins grant a catalog role explicitly and can revoke it', async () =>
   render(<PlatformApp />);
   fireEvent.click(await screen.findByRole('button',{name:'Grant platform role'}));
   const dialog=screen.getByRole('alertdialog');
-  fireEvent.change(await within(dialog).findByLabelText('Identity ID'),{target:{value:'target-user'}});
+  fireEvent.change(await within(dialog).findByLabelText('Person'),{target:{value:'3f2a9c1e-7b4d-4e2a-9c1f-0a1b2c3d4e5f'}});
   fireEvent.change(within(dialog).getByLabelText('Platform role'),{target:{value:'viewer'}});
   fireEvent.change(within(dialog).getByLabelText('Reason'),{target:{value:'Read-only audit access'}});
   fireEvent.click(within(dialog).getByRole('button',{name:'Grant platform role'}));

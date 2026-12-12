@@ -58,6 +58,12 @@ const productErrors: Record<string, string> = {
     "Check the name and description lengths, then try again.",
   PRODUCT_ADOPTION_INVALID:
     "Preview the latest template and select the role copies you want to replace.",
+  // Platform administration codes that would otherwise reach people as raw identifiers.
+  INVALID_IDENTIFIER: "That ID isn't valid. IDs look like 3f2a9c1e-7b4d-4e2a-9c1f-0a1b2c3d4e5f.",
+  GRANT_TARGET_UNAVAILABLE:
+    "That account is suspended or hasn't verified its email, so it can't receive a platform role.",
+  PLATFORM_GRANT_EXISTS: "This person already has that platform role.",
+  INVALID_PLATFORM_ROLE: "Choose a platform role from the list.",
 };
 export const getErrorMessage = (
   error: unknown,
