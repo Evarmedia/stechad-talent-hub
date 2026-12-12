@@ -1,10 +1,10 @@
 import { PasswordFeedback } from "../components/PasswordFeedback";
+import PasswordInput from "@stechad/ui/PasswordInput";
 import { passwordError } from "../lib/authValidation";
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@stechad/ui/input-otp";
 import { toast } from "@stechad/ui/hooks/use-toast";
-import { Eye, EyeOff } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthContext } from "../hooks/useAuthContext";
@@ -18,8 +18,6 @@ const ResetPassword = () => {
     new_password: "",
     confirm_password: ""
   });
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
@@ -137,55 +135,33 @@ const ResetPassword = () => {
               </div>
 
               <label htmlFor="new-password" className="text-sm font-medium">New Password</label>
-              <div className="relative">
-                <Input
-                  type={showPassword ? "text" : "password"}
-                  id="new-password"
-                  name="new_password"
-                  autoComplete="new-password"
-                  aria-describedby="password-feedback"
-                  aria-invalid={Boolean(formData.new_password && passwordError(formData.new_password))}
-                  placeholder="Enter new password"
-                  value={formData.new_password}
-                  onChange={handleInputChange}  // Call the input change handler
-                  disabled={loading}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+              <PasswordInput
+                id="new-password"
+                name="new_password"
+                autoComplete="new-password"
+                aria-describedby="password-feedback"
+                aria-invalid={Boolean(formData.new_password && passwordError(formData.new_password))}
+                placeholder="Enter new password"
+                value={formData.new_password}
+                onChange={handleInputChange}  // Call the input change handler
+                disabled={loading}
+              />
 
             </div>
 
             <div className="space-y-2">
               <label htmlFor="confirm-password" className="text-sm font-medium">Confirm Password</label>
-              <div className="relative">
-                <Input
-                  type={showConfirmPassword ? "text" : "password"}
-                  id="confirm-password"
-                  name="confirm_password"
-                  autoComplete="new-password"
-                  aria-describedby="password-feedback"
-                  aria-invalid={Boolean(formData.confirm_password && formData.new_password !== formData.confirm_password)}
-                  placeholder="Confirm new password"
-                  value={formData.confirm_password}
-                  onChange={handleInputChange}  // Call the input change handler
-                  disabled={loading}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+              <PasswordInput
+                id="confirm-password"
+                name="confirm_password"
+                autoComplete="new-password"
+                aria-describedby="password-feedback"
+                aria-invalid={Boolean(formData.confirm_password && formData.new_password !== formData.confirm_password)}
+                placeholder="Confirm new password"
+                value={formData.confirm_password}
+                onChange={handleInputChange}  // Call the input change handler
+                disabled={loading} revealLabel="confirmation password"
+              />
             </div>
 
             <PasswordFeedback password={formData.new_password} confirmation={formData.confirm_password} reset />

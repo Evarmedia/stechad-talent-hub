@@ -44,9 +44,19 @@ it("creates a business account, verifies email, creates an organization and turn
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Enter your first name");
   type("First name", "Ada"); type("Work email", "Ada@Example.test"); type("Password", "secret-pass"); type("Confirm password", "secret-pass");
+  fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
+  for (const link of screen.getAllByRole("link", { name: "Terms and Conditions" })) expect(link).toHaveAttribute("href", "/terms");
+  for (const link of screen.getAllByRole("link", { name: "Privacy Policy" })) { expect(link).toHaveAttribute("href", "/privacy"); expect(link).toHaveAttribute("target", "_blank"); }
+  const agreement = screen.getByRole("checkbox", { name: /I agree to the Terms and Conditions and Privacy Policy/ });
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByText("Tick the box to agree to the Terms and Conditions and Privacy Policy.")).toBeInTheDocument();
+  expect(agreement).toHaveFocus();
+  expect(server.calls.some((call) => call.url === "auth/signup")).toBe(false);
+  fireEvent.click(agreement);
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   await screen.findByRole("heading", { name: "Check your email" });
-  expect(server.calls.find((call) => call.url === "auth/signup")?.body).toMatchObject({ role: "account", email: "ada@example.test", first_name: "Ada" });
+  expect(server.calls.find((call) => call.url === "auth/signup")?.body).toMatchObject({ role: "account", email: "ada@example.test", first_name: "Ada", accept_terms: true, terms_version: 1 });
   expect(server.calls.find((call) => call.url === "auth/send-otp")?.body).toEqual({ email: "ada@example.test", purpose: "email_verification" });
   type("Verification code", "123456"); fireEvent.click(screen.getByRole("button", { name: "Verify email" }));
   await screen.findByRole("heading", { name: "Set up your organization" });
@@ -137,6 +147,7 @@ it("carries a plan chosen on the pricing page through sign-up and ends on its ch
   await screen.findByRole("heading", { name: "Create your account" });
   expect(screen.getByText(/8 people\./)).toBeInTheDocument();
   type("First name", "Ada"); type("Work email", "ada@example.test"); type("Password", "secret-pass"); type("Confirm password", "secret-pass");
+  fireEvent.click(screen.getByRole("checkbox", { name: /I agree to the Terms/ }));
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   await screen.findByRole("heading", { name: "Check your email" });
   type("Verification code", "123456"); fireEvent.click(screen.getByRole("button", { name: "Verify email" }));
