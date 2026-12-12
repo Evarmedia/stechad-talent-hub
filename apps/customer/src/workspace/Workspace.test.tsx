@@ -129,7 +129,7 @@ it('validates invitation email with focus before sending a request', async () =>
   handler = organizationHandler();
   render(<App />); await screen.findByRole('button', { name: 'Send invitation' });
   fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.');
+  expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument();
   expect(screen.getByLabelText('Email address')).toHaveFocus();
   expect(calls.some(call => call.url.endsWith('/invitations'))).toBe(false);
 });

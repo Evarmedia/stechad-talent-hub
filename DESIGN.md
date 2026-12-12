@@ -105,7 +105,7 @@ These contracts govern the current suite. Phase labels identify their provenance
 |---|---|---|---|---|
 | Select/Listbox | OrganizationSwitcher | DESIGN.md and session response | native organization selector; operating-system popup accepted | OrganizationBoundary.test.tsx and browser evidence |
 | Scrollbar | packages/ui/src/styles.css | Runtime scrollbar variables | global document and owned overflow surfaces | browser computed style |
-| Toast | packages/ui/src/components/toaster.tsx and sonner.tsx | Existing application feedback | existing feature variants; selection errors inline | existing ChatAlerts tests |
+| Toast | packages/ui/src/components/toaster.tsx and sonner.tsx | Existing application feedback; `notify.success/info/error` for console and platform results | Done / Error / Note, bottom-right, close button; dialog and state errors inline | ChatAlerts, billing, sessions and platform billing tests |
 | Form | Platform login, MfaPanel, GrantDialog and ReasonDialog | Phase 2 API contract | app-owned validation and masked secrets | PlatformApp.test.tsx |
 | CRUD | PlatformWorkspace and ReasonDialog | Phase 2 permission and status contract | paginated metadata and reason-required security actions | PlatformApp.test.tsx and browser check |
 
@@ -288,9 +288,12 @@ Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr
   - the renewal-consent checkbox;
   - one line saying payment finishes on the provider's page.
 
+  When the organization is on Preserved legacy HR, the dialog shows an amber note above the buttons: "You're on Preserved legacy HR with unlimited seats. Choosing this plan replaces it, and you can't switch back yourself. Only STECHAD support can restore it."
+
   The primary button names the amount and the provider ("Pay ₦5,000.00 with Paystack"), and the button row stays pinned to the bottom so Pay is reachable on phones. Paying sends the browser straight to the provider's hosted checkout. An open invoice's **Pay** button opens the same dialog, with "Total due".
 - **Unfinished payment** (only when one exists): an amber notice under the page title, "Payment not finished: ₦X for {plan} with {provider}", with **Continue payment**, which reopens the same hosted checkout, and **Check payment status**. Status checks never redirect.
 - **Unfinished checkout** (a first-term checkout whose payment failed, expired or never started): an amber notice, "Checkout not finished: ₦X for {plan}", saying what happened to the last payment, with **Continue payment** and **Discard checkout**. It holds no seats. A checkout with a payment in progress shows the notice above instead, and can't be discarded until its status is checked. Expired payments read "Expired · no money received".
+- **Plan seats**: picking a plan pre-fills the seat count with the number of people using HR, kept within the plan's allowed range. A plan whose maximum is below that number is disabled and reads "Too small: N people use HR". If STECHAD support has scheduled the end of Preserved legacy HR, the scheduled-change notice says so and offers no Remove button.
 - **Invoices and payments**: one row per invoice with plan, dates, amount and status badge. Expanding a row shows its lines, payments and a Pay button.
 - **Subscription history**: a short timeline showing five entries, with "Show all".
 
@@ -306,6 +309,17 @@ In platform admin, Payment providers shows "Test keys are not allowed in product
 Status colours: green for active or paid, blue for trial, amber for open, pending or past due, and grey for ended or void. The text always names the status.
 
 Evidence, 2026-12-12 (mocked API, real components): [billing desktop](docs/console/billing-desktop.png), [billing 390 px](docs/console/billing-mobile.png).
+
+**Preserved legacy HR in platform admin.** In Organization billing, an HR subscription shows **Put on Preserved legacy HR**, or **End Preserved legacy HR** when it is already on legacy. Each opens a reason dialog that spells out the effect. Putting an organization on legacy is immediate. Ending it schedules the free plan for the end of the period, and the card then reads "Preserved legacy HR ends {date}".
+
+### Toasts
+
+One-off results go in a Sonner toast (`notify` from `@stechad/ui/sonner`) at the bottom right, so they stay in view wherever the page is scrolled. Each starts with a word: **Done** (green), **Error** (red), **Note** (neutral). Done and Note close after 4 seconds and Error after 5. Every toast has a close button. Both apps mount one `Toaster`.
+
+Three kinds of message stay inline:
+- errors inside an open dialog;
+- notices that describe the current state (no access, grace period, trial, scheduled change, unfinished checkout or payment);
+- a page that failed to load, with its Retry button.
 
 ### Granting a platform role
 

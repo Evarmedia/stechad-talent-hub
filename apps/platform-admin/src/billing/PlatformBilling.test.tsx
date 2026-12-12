@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import api from '@stechad/platform-client/apiService';
+import { Toaster } from '@stechad/ui/sonner';
 import PlatformBilling from './PlatformBilling';
 import type { PlatformIdentity } from '../PlatformApp';
 const identity = (permissions: string[]): PlatformIdentity => ({ user: { user_id: 'operator', email: 'operator@example.test' }, roles: [], permissions, mfa: { enrolled: true, verified: true, assurance_expires_at: null }, requires_mfa_enrollment: false });
@@ -60,4 +61,26 @@ it('keeps the existing key when publishing a new version, even if the name chang
   fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' }));
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0]).toMatchObject({ plan_key: 'free', name: 'HR Starter', version: 2 });
+});
+it('puts an organization on Preserved legacy HR with a reason and toasts the result', async () => {
+  const organizationId = '11111111-2222-4333-8444-555555555555', puts: { url?: string; data: unknown }[] = [];
+  const legacy = { ...plan, plan_id: 'p-legacy', plan_key: 'legacy', name: 'Preserved legacy HR', visibility: 'internal', max_seats: null };
+  let onLegacy = false;
+  api.setToken('billing-operator');
+  api.api.defaults.adapter = async config => {
+    const reply = (data: unknown) => ({ config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} });
+    if (config.method === 'put') { puts.push({ url: config.url, data: JSON.parse(config.data) }); onLegacy = true; return reply({ legacy: true }); }
+    if (config.url === `/platform/organizations/${organizationId}/billing`) return reply({ subscriptions: [{ subscription_id: 's1', product_key: 'hr', plan: onLegacy ? legacy : plan, status: 'active', stored_status: 'active', seats_used: 3, seat_quantity: onLegacy ? null : 5, period_end: '2027-01-01T00:00:00Z', auto_renew: false, pending_plan: null, pending_seat_quantity: null }], invoices: [], payments: [], history: [] });
+    return reply({ plans: [], providers: [] });
+  };
+  render(<><PlatformBilling identity={identity(['platform.billing.read', 'platform.billing.provision'])} onAuthorizationChanged={() => {}} /><Toaster /></>);
+  fireEvent.change(screen.getByLabelText('Organization ID'), { target: { value: organizationId } });
+  fireEvent.click(screen.getByRole('button', { name: 'Load billing' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Put on Preserved legacy HR' }));
+  expect(screen.getByText(/Paid time left on the current plan is dropped/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Founding customer' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm legacy plan' }));
+  expect(await screen.findByText('Organization moved to Preserved legacy HR.')).toBeInTheDocument();
+  expect(puts).toEqual([{ url: `platform/organizations/${organizationId}/billing/products/hr/legacy`, data: { enabled: true, reason: 'Founding customer' } }]);
+  expect(await screen.findByRole('button', { name: 'End Preserved legacy HR' })).toBeInTheDocument();
 });
