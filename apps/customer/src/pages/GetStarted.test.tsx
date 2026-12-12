@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { InternalAxiosRequestConfig } from "axios";
 import api from "@stechad/platform-client/apiService";
@@ -31,9 +31,11 @@ beforeEach(() => {
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };
 });
-const show = () => render(<MemoryRouter initialEntries={["/get-started?product=hr"]}><QueryClientProvider client={new QueryClient()}><AuthProvider><OrganizationBoundary><Routes>
-  <Route path="/get-started" element={<GetStarted />} /><Route path="/workspace" element={<h1>Workspace</h1>} /><Route path="/login" element={<h1>Sign in</h1>} />
+const show = (entry = "/get-started?product=hr") => render(<MemoryRouter initialEntries={[entry]}><QueryClientProvider client={new QueryClient()}><AuthProvider><OrganizationBoundary><Routes>
+  <Route path="/get-started" element={<GetStarted />} /><Route path="/workspace" element={<h1>Workspace</h1>} /><Route path="/organization/billing" element={<BillingProbe />} /><Route path="/login" element={<h1>Sign in</h1>} />
 </Routes></OrganizationBoundary></AuthProvider></QueryClientProvider></MemoryRouter>);
+function BillingProbe() { const location = useLocation(); return <h1>Billing {location.search}</h1>; }
+const planId = "0b9c1f4e-6a51-4d55-9b5b-0f3d6a2c7e11";
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 it("creates a business account, verifies email, creates an organization and turns on HR with the founder as administrator", async () => {
@@ -128,4 +130,31 @@ it("asks before creating another organization for someone who already has one", 
   expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Add another organization" }));
   expect(screen.getByLabelText("Organization name")).toBeInTheDocument();
+});
+
+it("carries a plan chosen on the pricing page through sign-up and ends on its checkout", async () => {
+  show(`/get-started?product=hr&plan=${planId}&seats=8`);
+  await screen.findByRole("heading", { name: "Create your account" });
+  expect(screen.getByText(/8 people\./)).toBeInTheDocument();
+  type("First name", "Ada"); type("Work email", "ada@example.test"); type("Password", "secret-pass"); type("Confirm password", "secret-pass");
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await screen.findByRole("heading", { name: "Check your email" });
+  type("Verification code", "123456"); fireEvent.click(screen.getByRole("button", { name: "Verify email" }));
+  await screen.findByRole("heading", { name: "Set up your organization" });
+  type("Organization name", "Kora Studio"); fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Turn on HR and continue to checkout" }));
+  expect(await screen.findByRole("heading", { name: `Billing ?organization=org-1&plan=${planId}&seats=8` })).toBeInTheDocument();
+  expect(sessionStorage.getItem("stechad_get_started_plan")).toBeNull();
+});
+
+it("lets someone who already has organizations pick which one to buy the plan for", async () => {
+  api.setToken("existing"); server.verified = true;
+  server.organizations = [{ organization_id: "org-a", name: "Alpha" }, { organization_id: "org-b", name: "Beta" }];
+  show(`/get-started?product=hr&plan=${planId}&seats=6`);
+  // With several organizations and none active, the app asks for one first.
+  if (await screen.findByRole("heading", { name: /Choose an organization|Set up your organization/ }).then((h) => h.textContent === "Choose an organization")) fireEvent.click(screen.getByRole("button", { name: /Alpha/ }));
+  await screen.findByText("Buy this plan for");
+  fireEvent.click(screen.getByRole("button", { name: /Beta/ }));
+  expect(await screen.findByRole("heading", { name: `Billing ?organization=org-b&plan=${planId}&seats=6` })).toBeInTheDocument();
+  expect(server.calls.some((call) => call.url.includes("/products/"))).toBe(false);
 });

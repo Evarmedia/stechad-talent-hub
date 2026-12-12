@@ -1,4 +1,4 @@
-import { products } from './content';
+import { products } from './content/site';
 
 // Build-time hostnames. Empty values keep everything on one origin with paths
 // (for example stechad-hub.vercel.app/hr), which is how the site works until a
@@ -29,7 +29,8 @@ export function hostRedirect(location: Pick<Location, 'host' | 'origin' | 'pathn
   }
   if (config.marketingOrigin && location.origin !== config.marketingOrigin) {
     const label = host.split('.')[0];
-    // Product subdomains (hr.example.com) are aliases for their product page.
+    // Product subdomains are aliases for their product site: hr.example.com/pricing → /hr/pricing.
+    if (label === 'hr') return `${config.marketingOrigin}/hr${location.pathname === '/' ? '' : location.pathname}${location.search}`;
     if (productKeys.has(label as never)) return `${config.marketingOrigin}/${label}`;
   }
   return null;

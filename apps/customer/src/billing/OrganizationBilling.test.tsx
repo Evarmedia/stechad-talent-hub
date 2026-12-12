@@ -301,3 +301,24 @@ it('opens Keep once from a trial email link and tidies the address', async () =>
   expect(await screen.findByRole('heading', { name: 'Keep HR Professional after your trial' })).toBeInTheDocument();
   expect(window.location.search).toBe('');
 });
+
+it('opens the checkout for a plan chosen on the pricing page, at the chosen team size', async () => {
+  window.history.replaceState({}, '', '/organization/billing?organization=a&plan=paid&seats=8');
+  const quotes: unknown[] = [];
+  transport((url, body) => {
+    if (url === '/organizations/a/billing') return summary();
+    if (url.endsWith('/products/hr/quote')) { quotes.push(body); return { plan: paid, seats: 8, currency: 'NGN', amount_minor: 150000, lines: [], effective_at: null, trial_available: true }; }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Confirm HR Professional' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start 14-day trial' })).toBeInTheDocument();
+  expect(quotes).toEqual([{ plan_id: 'paid', seats: 8 }]);
+  expect(window.location.search).toBe('');
+});
+it('explains when a plan from the pricing page is no longer offered', async () => {
+  window.history.replaceState({}, '', '/organization/billing?organization=a&plan=retired&seats=4');
+  transport(url => url === '/organizations/a/billing' ? summary() : (() => { throw new Error(`Unexpected request ${url}`); })());
+  render(<App />);
+  expect(await screen.findByText('That plan is no longer offered. Choose a plan below.')).toBeInTheDocument();
+});

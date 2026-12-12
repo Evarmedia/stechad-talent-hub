@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@stechad/ui/button";
 import LoadingScreen from "@stechad/ui/LoadingScreen";
 import { Input } from "@stechad/ui/input";
@@ -25,20 +25,52 @@ const readCreated = (userId: string): Created | null => {
 };
 const saveCreated = (userId: string, created: Created) => sessionStorage.setItem(stepKey, JSON.stringify({ user_id: userId, created }));
 const clearCreated = () => sessionStorage.removeItem(stepKey);
+// A paid plan chosen on the pricing page (?plan=…&seats=…) rides along through sign-up in this tab,
+// so a Google sign-in or a page reload keeps it. Setup ends on Billing with that checkout open.
+type ChosenPlan = { plan_id: string; seats: number; name?: string };
+const planKey = "stechad_get_started_plan";
+function capturePlan(search: string): ChosenPlan | null {
+  const query = new URLSearchParams(search), id = query.get("plan"), seats = Number(query.get("seats"));
+  if (id && /^[0-9a-f-]{36}$/i.test(id) && Number.isInteger(seats) && seats >= 1 && seats <= 100000) {
+    sessionStorage.setItem(planKey, JSON.stringify({ plan_id: id, seats }));
+    return { plan_id: id, seats };
+  }
+  try { const saved = JSON.parse(sessionStorage.getItem(planKey) || "null"); return saved?.plan_id ? saved : null; } catch { return null; }
+}
+const clearPlan = () => sessionStorage.removeItem(planKey);
+const checkoutPath = (organizationId: string, plan: ChosenPlan) => `/organization/billing?organization=${encodeURIComponent(organizationId)}&plan=${encodeURIComponent(plan.plan_id)}&seats=${plan.seats}`;
+function useChosenPlan() {
+  const { search } = useLocation();
+  const [plan, setPlan] = useState<ChosenPlan | null>(() => capturePlan(search));
+  useEffect(() => {
+    if (!plan || plan.name) return;
+    // Public plan list, only for the name in the summary; checkout re-prices everything on the server.
+    apiService.get("public/billing/plans").then((response) => {
+      const found = (response?.data?.plans || []).find((row: { plan_id: string }) => row.plan_id === plan.plan_id);
+      if (found) setPlan((current) => current && { ...current, name: found.name });
+    }).catch(() => undefined);
+  }, [plan]);
+  return plan;
+}
+function PlanSummary({ plan }: { plan: ChosenPlan | null }) {
+  if (!plan) return null;
+  return <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span className="font-semibold">{plan.name || "Your chosen plan"} · {plan.seats} {plan.seats === 1 ? "person" : "people"}.</span> After setup, you confirm the price and pay. Plans with a free trial let you start it there instead.</p>;
+}
 
-function Panel({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
+function Panel({ title, lead, plan, children }: { title: string; lead?: string; plan?: ChosenPlan | null; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [title]);
   return <main className="flex min-h-screen items-start justify-center bg-muted px-4 py-12">
     <section className="w-full max-w-md space-y-5 rounded-lg border border-border bg-background p-6 shadow-smooth" aria-labelledby="get-started-title">
       <div><p className="text-sm font-semibold text-primary">STECHAD HR</p><h1 id="get-started-title" ref={heading} tabIndex={-1} className="mt-1 text-xl font-semibold focus:outline-none">{title}</h1>{lead && <p className="mt-2 text-sm text-text-muted">{lead}</p>}</div>
+      <PlanSummary plan={plan ?? null} />
       {children}
     </section>
   </main>;
 }
 const Alert = ({ message }: { message: string }) => message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null;
 
-function AccountStep() {
+function AccountStep({ plan }: { plan: ChosenPlan | null }) {
   const { signup, authLoading } = useAuthContext();
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "", password: "", confirm_password: "" });
   const [error, setError] = useState("");
@@ -53,7 +85,7 @@ function AccountStep() {
     } catch (cause) { setError(getErrorMessage(cause, "Could not create your account. Try again.")); }
   };
   const google = async () => { window.location.assign(await googleSignInUrl("/google-auth/account", destination)); };
-  return <Panel title="Create your account" lead="HR is free for teams of up to 5 people.">
+  return <Panel title="Create your account" lead={plan ? undefined : "HR is free for teams of up to 5 people."} plan={plan}>
     <Button type="button" variant="outline" className="w-full" onClick={() => void google()}>Continue with Google</Button>
     <p className="text-center text-xs uppercase tracking-wide text-text-muted">or use your email</p>
     <form noValidate onSubmit={submit} className="space-y-4">
@@ -71,7 +103,7 @@ function AccountStep() {
   </Panel>;
 }
 
-function VerifyStep({ email }: { email: string }) {
+function VerifyStep({ email, plan }: { email: string; plan: ChosenPlan | null }) {
   const { selectOrganization, logout } = useAuthContext();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -90,7 +122,7 @@ function VerifyStep({ email }: { email: string }) {
     try { await apiService.post("auth/send-otp", { email, purpose: "email_verification" }); setNotice("We sent a new code."); }
     catch (cause) { setError(getErrorMessage(cause, "Could not send a code. Try again shortly.")); }
   };
-  return <Panel title="Check your email" lead={`Enter the 6-digit code we sent to ${email}.`}>
+  return <Panel title="Check your email" lead={`Enter the 6-digit code we sent to ${email}.`} plan={plan}>
     <form noValidate onSubmit={submit} className="space-y-4">
       <div className="space-y-1"><Label htmlFor="verification-code">Verification code</Label><Input id="verification-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => { setError(""); setCode(event.target.value); }} /></div>
       <Alert message={error} />{notice && <p role="status" className="text-sm text-text-muted">{notice}</p>}
@@ -100,8 +132,9 @@ function VerifyStep({ email }: { email: string }) {
   </Panel>;
 }
 
-function OrganizationStep({ onCreated }: { onCreated: (created: Created) => void }) {
-  const { organizations } = useAuthContext();
+function OrganizationStep({ onCreated, plan }: { onCreated: (created: Created) => void; plan: ChosenPlan | null }) {
+  const { organizations, selectOrganization } = useAuthContext();
+  const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [mode, setMode] = useState<"create" | "join">("create");
   const [name, setName] = useState("");
@@ -138,8 +171,12 @@ function OrganizationStep({ onCreated }: { onCreated: (created: Created) => void
     try { await apiService.delete("organizations/join-requests", requestId); await loadRequests(); }
     catch (cause) { setError(getErrorMessage(cause)); }
   };
-  return <Panel title="Set up your organization" lead="Create one for your company, or join one that already uses STECHAD.">
-    {organizations?.length ? <p className="rounded-md border border-border p-3 text-sm">You already belong to {organizations.length === 1 ? organizations[0].name : `${organizations.length} organizations`}. <Link className="font-semibold text-primary underline" to="/workspace">Go to your workspace</Link></p> : null}
+  // Selecting remounts this page, so it happens last, right before leaving for that organization's checkout.
+  const buyFor = async (organizationId: string) => { if (!plan) return; setBusy(true); await selectOrganization(organizationId); clearPlan(); navigate(checkoutPath(organizationId, plan)); };
+  return <Panel title="Set up your organization" lead="Create one for your company, or join one that already uses STECHAD." plan={plan}>
+    {plan && organizations?.length && !adding ? <div className="space-y-2"><h2 className="text-sm font-semibold">Buy this plan for</h2>
+      <ul className="space-y-2">{organizations.map((row) => <li key={row.organization_id}><Button type="button" variant="outline" className="w-full justify-between" disabled={busy} onClick={() => void buyFor(row.organization_id)}><span className="truncate">{row.name}</span><span aria-hidden>→</span></Button></li>)}</ul>
+    </div> : organizations?.length ? <p className="rounded-md border border-border p-3 text-sm">You already belong to {organizations.length === 1 ? organizations[0].name : `${organizations.length} organizations`}. <Link className="font-semibold text-primary underline" to="/workspace">Go to your workspace</Link></p> : null}
     {organizations?.length && !adding ? <Button type="button" variant="outline" className="w-full" onClick={() => setAdding(true)}>Add another organization</Button> : <>
     <div role="radiogroup" aria-label="How to set up" className="grid grid-cols-2 gap-2">
       {(["create", "join"] as const).map((value) => <Button key={value} type="button" role="radio" aria-checked={mode === value} variant={mode === value ? "default" : "outline"} onClick={() => { setMode(value); setError(""); }}>{value === "create" ? "Create new" : "Join with a code"}</Button>)}
@@ -160,16 +197,16 @@ function OrganizationStep({ onCreated }: { onCreated: (created: Created) => void
   </Panel>;
 }
 
-function ProductStep({ created }: { created: Created }) {
+function ProductStep({ created, plan }: { created: Created; plan: ChosenPlan | null }) {
   const { selectOrganization } = useAuthContext();
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // Selecting the organization remounts this page, so it happens last, right before leaving.
-  const openWorkspace = async () => {
+  const openWorkspace = async (checkout = false) => {
     await selectOrganization(created.organization_id);
-    clearCreated();
-    navigate("/workspace", { replace: true });
+    clearCreated(); clearPlan();
+    navigate(checkout && plan ? checkoutPath(created.organization_id, plan) : "/workspace", { replace: true });
   };
   const enable = async () => {
     setBusy(true); setError("");
@@ -188,11 +225,11 @@ function ProductStep({ created }: { created: Created }) {
       setBusy(false);
       return;
     }
-    await openWorkspace();
+    await openWorkspace(true);
   };
-  return <Panel title={`Turn on HR for ${created.name}`} lead="You start on the free plan, and you become the HR administrator. You decide who else gets access.">
+  return <Panel title={`Turn on HR for ${created.name}`} lead={plan ? "You become the HR administrator, then confirm your plan and pay." : "You start on the free plan, and you become the HR administrator. You decide who else gets access."} plan={plan}>
     <Alert message={error} />
-    <Button type="button" className="w-full" disabled={busy} onClick={() => void enable()}>{busy ? "Turning on HR…" : "Turn on HR"}</Button>
+    <Button type="button" className="w-full" disabled={busy} onClick={() => void enable()}>{busy ? "Turning on HR…" : plan ? "Turn on HR and continue to checkout" : "Turn on HR"}</Button>
     <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={() => { setBusy(true); void openWorkspace(); }}>Not now</Button>
   </Panel>;
 }
@@ -200,11 +237,12 @@ function ProductStep({ created }: { created: Created }) {
 export default function GetStarted() {
   const { user, loading } = useAuthContext();
   const [, setStepSaved] = useState(0);
+  const plan = useChosenPlan();
   useEffect(() => { document.title = "Get started | STECHAD HR"; }, []);
   if (loading) return <LoadingScreen label="Loading your account" />;
-  if (!user) return <AccountStep />;
-  if (!user.is_verified) return <VerifyStep email={user.email} />;
+  if (!user) return <AccountStep plan={plan} />;
+  if (!user.is_verified) return <VerifyStep email={user.email} plan={plan} />;
   const created = readCreated(user.user_id);
-  if (created) return <ProductStep created={created} />;
-  return <OrganizationStep onCreated={(next) => { saveCreated(user.user_id, next); setStepSaved((count) => count + 1); }} />;
+  if (created) return <ProductStep created={created} plan={plan} />;
+  return <OrganizationStep plan={plan} onCreated={(next) => { saveCreated(user.user_id, next); setStepSaved((count) => count + 1); }} />;
 }

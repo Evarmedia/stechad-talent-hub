@@ -1,0 +1,21 @@
+/* Marketing motion: one entrance on load, then only pointer feedback. Nothing moves on scroll. */
+@keyframes m-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.m-enter > * { animation: m-enter 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.m-enter > *:nth-child(2) { animation-delay: 80ms; }
+.m-enter > *:nth-child(3) { animation-delay: 160ms; }
+.m-enter > *:nth-child(4) { animation-delay: 240ms; }
+.m-enter > *:nth-child(5) { animation-delay: 320ms; }
+.m-lift { transition: transform 180ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out; }
+.m-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgb(139 0 0 / 0.25); }
+.m-press { transition: transform 120ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; }
+.m-press:hover { transform: translateY(-1px); }
+.m-press:active { transform: translateY(0) scale(0.98); }
+.m-zoom { overflow: hidden; }
+.m-zoom img { transition: transform 400ms ease-out; }
+.m-zoom:hover img { transform: scale(1.02); }
+.m-underline { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 200ms ease-out; }
+.m-underline:hover { background-size: 100% 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .m-enter > *, .m-lift, .m-press, .m-zoom img, .m-underline { animation: none !important; transition: none !important; }
+  .m-lift:hover, .m-press:hover, .m-press:active, .m-zoom:hover img { transform: none; }
+}

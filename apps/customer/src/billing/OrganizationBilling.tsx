@@ -175,21 +175,36 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
   };
   // Keep the trialed plan: same plan and seats; the dialog shows the trial days carrying over.
   const keepTrialPlan = (row: Subscription) => { setAutoRenew(false); void quoteFor(row.plan.plan_id, row.seat_quantity ?? row.plan.included_seats); };
-  // Trial emails link to ?organization=…&keep=1: switch to that organization, then open Keep once.
+  // Trial emails link to ?organization=…&keep=1, and sign-up from the pricing page ends at ?organization=…&plan=…&seats=…:
+  // switch to that organization, then open Keep or that plan's checkout once.
   const keepRequested = useRef(new URLSearchParams(window.location.search).get('keep') === '1');
+  const planRequested = useRef((() => { const query = new URLSearchParams(window.location.search); return query.get('plan') ? { plan_id: query.get('plan')!, seats: Number(query.get('seats')) } : null; })());
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('organization');
     if (wanted && wanted !== activeOrganizationId && organizations?.some(row => row.organization_id === wanted)) void selectOrganization(wanted);
   }, [activeOrganizationId, organizations, selectOrganization]);
   useEffect(() => {
-    if (!keepRequested.current || !data) return;
+    if ((!keepRequested.current && !planRequested.current) || !data) return;
     const wanted = new URLSearchParams(window.location.search).get('organization');
     if (wanted && wanted !== activeOrganizationId) return;
-    keepRequested.current = false;
-    const url = new URL(window.location.href); url.searchParams.delete('keep'); url.searchParams.delete('organization'); window.history.replaceState({}, '', url.pathname + url.search);
+    const keep = keepRequested.current, requested = planRequested.current;
+    keepRequested.current = false; planRequested.current = null;
+    const url = new URL(window.location.href); for (const key of ['keep', 'organization', 'plan', 'seats']) url.searchParams.delete(key); window.history.replaceState({}, '', url.pathname + url.search);
     const row = data.subscriptions.find(entry => entry.product_key === 'hr');
-    if (row?.status === 'trialing') keepTrialPlan(row);
-    else notify.info('This trial has already ended or been kept. Choose a plan below.');
+    if (keep) {
+      if (row?.status === 'trialing') keepTrialPlan(row);
+      else notify.info('This trial has already ended or been kept. Choose a plan below.');
+      return;
+    }
+    const plan = data.plans.find(entry => entry.plan_id === requested!.plan_id && entry.product_key === 'hr');
+    if (!plan) { notify.info('That plan is no longer offered. Choose a plan below.'); return; }
+    if (!row) { notify.info(`Turn on HR for this organization first, then choose ${plan.name}.`); return; }
+    const used = row.seats_used || 0;
+    if (plan.max_seats !== null && used > plan.max_seats) { notify.error(`${used} people use HR here, more than ${plan.name} allows. Choose a larger plan below.`); return; }
+    const asked = Number.isInteger(requested!.seats) && requested!.seats > 0 ? requested!.seats : plan.included_seats;
+    const count = Math.min(plan.max_seats ?? Infinity, Math.max(plan.included_seats, used, asked));
+    setPlanId(plan.plan_id); setSeats(String(count)); setAutoRenew(false);
+    void quoteFor(plan.plan_id, count);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, activeOrganizationId]);
   const hrPlans = data?.plans.filter(row => row.product_key === 'hr') || [];
