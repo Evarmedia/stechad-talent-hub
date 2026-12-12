@@ -5,6 +5,7 @@ import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
+import { notify } from "@stechad/ui/sonner";
 import ReasonDialog from "@stechad/ui/ReasonDialog";
 import type { PlatformIdentity } from "./PlatformApp";
 import { selectClass, type Product } from "@stechad/platform-client/contracts/products";
@@ -29,7 +30,6 @@ export default function PlatformProducts({
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
   const sequence = useRef(0);
   const [edit, setEdit] = useState<Product | null>(null);
@@ -44,22 +44,22 @@ export default function PlatformProducts({
   } | null>(null);
   const [templateBusy, setTemplateBusy] = useState(false);
   const [publish, setPublish] = useState(false);
+  // This page also treats a lost permission or grant as an authority change.
+  const authorityChanged = (cause: unknown) =>
+    [
+      "MFA_SETUP_REQUIRED",
+      "SESSION_UPGRADE_REQUIRED",
+      "EMAIL_VERIFICATION_REQUIRED",
+      "MFA_REQUIRED",
+      "MFA_EXPIRED",
+      "PLATFORM_ACCESS_DENIED",
+      "PLATFORM_PERMISSION_DENIED",
+      "PLATFORM_GRANT_REQUIRED",
+      "PLATFORM_PERMISSION_REQUIRED",
+    ].includes((cause as { code?: string }).code || "");
   const fail = useCallback(
     (cause: unknown) => {
-      if (
-        [
-          "MFA_SETUP_REQUIRED",
-          "SESSION_UPGRADE_REQUIRED",
-          "EMAIL_VERIFICATION_REQUIRED",
-          "MFA_REQUIRED",
-          "MFA_EXPIRED",
-          "PLATFORM_ACCESS_DENIED",
-          "PLATFORM_PERMISSION_DENIED",
-          "PLATFORM_GRANT_REQUIRED",
-          "PLATFORM_PERMISSION_REQUIRED",
-        ].includes((cause as { code?: string }).code || "")
-      )
-        onAuthorizationChanged();
+      if (authorityChanged(cause)) onAuthorizationChanged();
       else setError(getErrorMessage(cause));
     },
     [onAuthorizationChanged],
@@ -134,7 +134,7 @@ export default function PlatformProducts({
         <h1 className="text-2xl font-semibold">Product administration</h1>
       </CardHeader>
       <CardContent className="space-y-6">
-        {message && <p role="status">{message}</p>}
+        
         {loading && <p role="status">Loading product catalog…</p>}
         {templateBusy && <p role="status">Loading HR templates…</p>}
         {error && (
@@ -270,7 +270,7 @@ export default function PlatformProducts({
             product={edit}
             onClose={() => setEdit(null)}
             onSaved={() => {
-              setMessage("Catalog updated.");
+              notify.success("Catalog updated.");
               setReload((value) => value + 1);
             }}
             onFailure={fail}
@@ -289,9 +289,9 @@ export default function PlatformProducts({
                   { method: "PUT", data: { status: activationStatus, reason } },
                 );
                 setOrgProducts(null);
-                setMessage("Organization activation updated.");
+                notify.success("Organization activation updated.");
               } catch (cause) {
-                fail(cause);
+                if (authorityChanged(cause)) onAuthorizationChanged();
                 throw cause;
               }
             }}
@@ -317,7 +317,7 @@ export default function PlatformProducts({
             }
             onClose={() => setPublish(false)}
             onSaved={() => {
-              setMessage(
+              notify.success(
                 "Template version published. Organizations retain their current roles.",
               );
               void loadTemplates(templates.productKey);

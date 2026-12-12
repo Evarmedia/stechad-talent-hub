@@ -4,6 +4,7 @@ import { Button } from '@stechad/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@stechad/ui/card';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@stechad/ui/alert-dialog';
 import api from '@stechad/platform-client/apiService';
+import { notify } from '@stechad/ui/sonner';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 type Session = { session_id: string; current: boolean; user_agent?: string; auth_method: string; created_at?: string; last_seen_at?: string; expires_at?: string; revoked_at?: string };
 
@@ -40,7 +41,6 @@ export default function SessionControls() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [selected, setSelected] = useState<Session | 'all' | null>(null);
   const [showAllOthers, setShowAllOthers] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
@@ -55,14 +55,14 @@ export default function SessionControls() {
   useEffect(() => { void load(); }, [load]);
   const revoke = async () => {
     if (!selected || busy) return;
-    setBusy(true); setError('');
+    setBusy(true);
     try {
       const response = selected === 'all' ? await api.post('auth/logout-all', {}) : await api.delete('auth/sessions', selected.session_id);
       if (selected === 'all' || response.data.current_session) {
-        api.clearTokens(); setSessions([]); setMessage('Signed out. Sign in again to continue.');
-      } else { await load(); setMessage('Session revoked.'); }
+        api.clearTokens(); setSessions([]); notify.info('Signed out. Sign in again to continue.');
+      } else { await load(); notify.success('Session revoked.'); }
       setSelected(null);
-    } catch (cause) { setError(getErrorMessage(cause)); }
+    } catch (cause) { notify.error(getErrorMessage(cause)); }
     finally { setBusy(false); }
   };
 
@@ -102,7 +102,6 @@ export default function SessionControls() {
     </div>
   </CardHeader><CardContent className="space-y-4">
     {legacy && <p className="rounded-md bg-muted p-3 text-sm">This older sign-in has no device session. Sign out and sign in again to upgrade it.</p>}
-    {message && <p role="status" className="text-sm">{message}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {loading && !sessions.length && <div aria-hidden="true" className="space-y-3">{[0, 1, 2].map(index => <div key={index} className="flex items-center gap-4"><div className="h-10 w-10 animate-pulse rounded-md bg-muted motion-reduce:animate-none" /><div className="flex-1 space-y-2"><div className="h-3 w-1/3 animate-pulse rounded bg-muted motion-reduce:animate-none" /><div className="h-3 w-1/2 animate-pulse rounded bg-muted motion-reduce:animate-none" /></div></div>)}</div>}
     {!loading && !error && sessions.length === 0 && <p className="text-sm text-muted-foreground">No device sessions to display.</p>}

@@ -5,7 +5,7 @@ import { Input } from '@stechad/ui/input';
 import ReasonDialog from '@stechad/ui/ReasonDialog';
 import JoinAccess from './JoinAccess';
 import SupportAccess from './SupportAccess';
-import { toast } from '@stechad/ui/hooks/use-toast';
+import { notify } from '@stechad/ui/sonner';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 type Organization = { organization_id: string; name: string; slug: string };
@@ -18,7 +18,7 @@ export default function OrganizationSettings({ section = 'settings' }: { section
   const ownRole = organizations?.find(row => row.organization_id === activeOrganizationId)?.membership_role;
   const [organization, setOrganization] = useState<Organization | null>(null), [members, setMembers] = useState<Member[]>([]);
   const [canManage, setCanManage] = useState(false), [name, setName] = useState(''), [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [invite, setInvite] = useState({ email: '', first_name: '', membership_role: 'member' });
   const [change, setChange] = useState<Change | null>(null), [leaving, setLeaving] = useState(false);
   const sequence = useRef(0);
@@ -39,29 +39,29 @@ export default function OrganizationSettings({ section = 'settings' }: { section
   const reloadMembers = async () => {
     const request = sequence.current;
     try { const listed = await api.get(`${base}/members`); if (request === sequence.current) setMembers(listed.data.members); }
-    catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
+    catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
   };
   useEffect(() => { document.title = section === 'members' ? 'Members | STECHAD' : 'Organization settings | STECHAD'; void load(); const request = sequence.current; return () => { sequence.current = request + 1; }; }, [load, section]);
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy) return;
-    if (!name.trim() || name.trim().length > 200) { setError('Enter an organization name of up to 200 characters.'); document.getElementById('organization-name')?.focus(); return; }
-    const request = sequence.current; setBusy(true); setError('');
+    if (!name.trim() || name.trim().length > 200) { notify.error('Enter an organization name of up to 200 characters.'); document.getElementById('organization-name')?.focus(); return; }
+    const request = sequence.current; setBusy(true);
     try {
       await api.request(base, { method: 'PATCH', data: { name: name.trim() } });
       if (request !== sequence.current) return;
-      await selectOrganization(activeOrganizationId); toast({ title: 'Organization updated' });
-    } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
+      await selectOrganization(activeOrganizationId); notify.success('Organization updated.');
+    } catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setBusy(false); }
   };
   const inviteMember = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invite.email.trim())) { setError('Enter a valid email address.'); document.getElementById('member-email')?.focus(); return; }
-    const request = sequence.current; setBusy(true); setError(''); setMessage('');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invite.email.trim())) { notify.error('Enter a valid email address.'); document.getElementById('member-email')?.focus(); return; }
+    const request = sequence.current; setBusy(true);
     try {
       await api.post(`${base}/invitations`, { ...invite, email: invite.email.trim().toLowerCase(), hr_access_requested: false });
       if (request !== sequence.current) return;
-      setMessage(`Invitation sent to ${invite.email.trim()}. Product access is assigned separately.`); setInvite({ email: '', first_name: '', membership_role: 'member' });
-    } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
+      notify.success(`Invitation sent to ${invite.email.trim()}. Product access is assigned separately.`); setInvite({ email: '', first_name: '', membership_role: 'member' });
+    } catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setBusy(false); }
   };
   const filtered = members.filter(member => `${member.user.email} ${member.user.first_name || ''} ${member.user.last_name || ''}`.toLowerCase().includes(search.toLowerCase()));
@@ -69,7 +69,6 @@ export default function OrganizationSettings({ section = 'settings' }: { section
     {section === 'members' ? <><h1>Members</h1><p>People in your organization. Membership does not grant product access; assign roles on each product's Access tab.</p></> : <><h1>Organization settings</h1><p>Your organization's details, support access and membership.</p></>}
     {loading && <p role="status" className="mt-6">{section === 'members' ? 'Loading members…' : 'Loading organization settings…'}</p>}
     {error && <div role="alert" className="mt-6 text-destructive"><p>{error}</p><Button variant="outline" onClick={() => void load()}>Retry settings</Button></div>}
-    {message && <p role="status" className="mt-6">{message}</p>}
     {organization && section === 'members' && !canManage && <p className="mt-6">Only an organization owner or administrator can manage members.</p>}
     {organization && section === 'settings' && <section className="workspace-section"><h2>Organization details</h2><p className="mb-4 text-sm text-text-muted">Organization code: {organization.slug}</p>
         {canManage ? <form className="workspace-form" noValidate onSubmit={event => void save(event)}><label htmlFor="organization-name">Organization name<Input id="organization-name" value={name} maxLength={200} disabled={busy} onChange={event => setName(event.target.value)} /></label><Button disabled={busy || name.trim() === organization.name}>Save organization</Button></form> : <p>{organization.name}. Only an organization owner or administrator can change these settings.</p>}
@@ -91,7 +90,7 @@ export default function OrganizationSettings({ section = 'settings' }: { section
       await api.request(`${base}/members/${change.member.membership_id}`, { method: 'PATCH', data: change.updates });
       if (request !== sequence.current) return;
       if (change.member.user_id === user?.user_id) await selectOrganization(activeOrganizationId);
-      else { setMessage('Membership updated.'); await load(); }
+      else { notify.success('Membership updated.'); await load(); }
     }} />}
     {leaving && <ReasonDialog requireReason={false} title="Leave organization" description={`You will lose access to ${organization?.name}. Your global account and retained organization records are preserved.`} action="Confirm leaving" onClose={() => setLeaving(false)} onConfirm={async () => { await api.post(`${base}/leave`, {}); await selectOrganization(null); }} />}
   </main>;

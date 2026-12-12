@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import { type BillingSummary, type Invoice, type Line, type Plan, type Quote, type Payment, type Subscription, money } from '@stechad/platform-client/contracts/billing';
+import { notify } from '@stechad/ui/sonner';
 import { redirect } from './redirect';
 const selectClass = 'min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm';
 
@@ -41,7 +42,7 @@ function TestBadge() {
 // Review and pay in one place: price lines, then (only when money is due now) the
 // provider and renewal consent, then a Pay button that names both amount and provider.
 type CheckoutPayment = { providers: BillingSummary['providers']; provider: string; autoRenew: boolean; busy: boolean; onProvider: (key: string) => void; onAutoRenew: (value: boolean) => void };
-function CheckoutDialog({ title, description, lines, total, currency, totalLabel, note, needsPayment, onClose, onPay, children, providers, provider, autoRenew, busy, onProvider, onAutoRenew }: CheckoutPayment & { title: string; description: string; lines: Line[]; total: number; currency: string; totalLabel: string; note?: string; needsPayment: boolean; onClose: () => void; onPay: () => void; children?: ReactNode }) {
+function CheckoutDialog({ title, description, lines, total, currency, totalLabel, note, warning, needsPayment, onClose, onPay, children, providers, provider, autoRenew, busy, onProvider, onAutoRenew }: CheckoutPayment & { title: string; description: string; lines: Line[]; total: number; currency: string; totalLabel: string; note?: string; warning?: string; needsPayment: boolean; onClose: () => void; onPay: () => void; children?: ReactNode }) {
   const chosen = providers.find(row => row.provider_key === provider);
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent className="max-h-[90dvh] overflow-y-auto">
     <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
@@ -53,6 +54,7 @@ function CheckoutDialog({ title, description, lines, total, currency, totalLabel
       <p className="text-xs text-muted-foreground">{chosen && !chosen.automatic_renewal_available ? `Automatic renewal is not available with ${chosen.name}. Pay each renewal invoice from this page before the grace period ends.` : 'You can turn off automatic renewal at any time. Without it, each renewal needs another checkout payment.'} You finish paying on {chosen?.name || 'the provider'}'s secure page, then come back here.</p>
     </fieldset> : <Notice>Online payment is not configured. Free plan management remains available.</Notice>)}
     {note && <p className="text-xs text-muted-foreground">{note}</p>}
+    {warning && <Notice tone="warn" role="note">{warning}</Notice>}
     {/* Pinned so Pay stays reachable when the dialog scrolls on small screens. */}
     <div className="sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap justify-end gap-2 border-t bg-background px-6 py-4"><Button variant="ghost" disabled={busy} onClick={onClose}>Back</Button>{children}{needsPayment && providers.length > 0 && <Button disabled={busy || !chosen} onClick={onPay}>Pay {money(total, currency)}{chosen ? ` with ${chosen.name}` : ''}</Button>}</div>
   </DialogContent></Dialog>;
@@ -67,7 +69,7 @@ function Section({ title, description, icon: Icon, action, children }: { title: 
     <div className="space-y-5 px-5 py-5 sm:px-6">{children}</div>
   </section>;
 }
-function Notice({ tone = 'info', role, children }: { tone?: 'info' | 'warn' | 'danger'; role?: 'alert' | 'status'; children: ReactNode }) {
+function Notice({ tone = 'info', role, children }: { tone?: 'info' | 'warn' | 'danger'; role?: 'alert' | 'status' | 'note'; children: ReactNode }) {
   const style = tone === 'danger' ? 'border-destructive/30 bg-destructive/5 text-destructive' : tone === 'warn' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-primary/20 bg-primary/5 text-foreground';
   return <div role={role} className={`rounded-lg border px-4 py-3 text-sm ${style}`}>{children}</div>;
 }
@@ -83,7 +85,8 @@ const paidPlan = (plan: Plan) => plan.base_amount_minor > 0 || plan.seat_amount_
 const monthly = (subscription: Subscription) => subscription.plan.base_amount_minor + Math.max(0, (subscription.seat_quantity ?? 0) - subscription.plan.included_seats) * subscription.plan.seat_amount_minor;
 const featureName = (key: string) => key === 'hr.core' ? 'Core HR' : key === 'hr.projects' ? 'HR projects' : key === 'hr.jobs' || key === 'hr.job_postings' ? 'Job postings' : sentence(key.replace(/^hr\./, ''));
 const usageName = (key: string) => key === 'hr.projects' ? 'HR projects created' : 'Job postings created';
-function PlanCard({ plan, checked, current, trialUsed, disabled, onChoose }: { plan: Plan; checked: boolean; current: boolean; trialUsed: boolean; disabled: boolean; onChoose: () => void }) {
+// tooSmall: more people use HR than the plan's maximum seats, so it can't be chosen.
+function PlanCard({ plan, checked, current, trialUsed, disabled, tooSmall, onChoose }: { plan: Plan; checked: boolean; current: boolean; trialUsed: boolean; disabled: boolean; tooSmall?: number; onChoose: () => void }) {
   return <label className={`relative flex cursor-pointer flex-col gap-3 rounded-lg border bg-background p-4 transition-colors focus-within:ring-2 focus-within:ring-primary/40 hover:border-primary/50 ${checked ? 'border-primary ring-1 ring-primary' : ''} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
     <input type="radio" name="billing-plan" value={plan.plan_id} className="sr-only" checked={checked} disabled={disabled} onChange={onChoose} />
     <span className="flex items-start justify-between gap-2"><span className="font-semibold">{plan.name}</span>
@@ -94,6 +97,7 @@ function PlanCard({ plan, checked, current, trialUsed, disabled, onChoose }: { p
       <span className="block">{plan.seat_amount_minor > 0 ? `${money(plan.seat_amount_minor, plan.currency)} per extra seat` : 'No extra seats'}{plan.max_seats !== null ? ` · up to ${plan.max_seats}` : ''}</span>
       {plan.trial_days > 0 && !trialUsed && <span className="block text-primary">{plan.trial_days}-day free trial</span>}
       {current && checked && <span className="block">Current plan</span>}
+      {tooSmall !== undefined && <span className="block font-medium text-amber-800">Too small: {tooSmall} people use HR</span>}
     </span>
   </label>;
 }
@@ -103,7 +107,8 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
   const base = `organizations/${encodeURIComponent(activeOrganizationId)}/billing`;
   const [data, setData] = useState<BillingSummary | null>(null);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
-  const [error, setError] = useState(''), [message, setMessage] = useState('');
+  // Only a failed page load stays on the page; action outcomes are toasts.
+  const [error, setError] = useState('');
   const [planId, setPlanId] = useState(''), [seats, setSeats] = useState('5');
   const [provider, setProvider] = useState(''), [autoRenew, setAutoRenew] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null), [paying, setPaying] = useState<Invoice | null>(null);
@@ -114,7 +119,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
   useEffect(() => {
     document.title = 'Organization billing | STECHAD';
     const request = ++sequence.current;
-    setData(null); setLoading(true); setBusy(false); setError(''); setMessage(''); setQuote(null); setPaying(null); setAutoRenew(false); setPlanId('');
+    setData(null); setLoading(true); setBusy(false); setError(''); setQuote(null); setPaying(null); setAutoRenew(false); setPlanId('');
     void api.get(base).then(async response => {
       if (request !== sequence.current) return;
       const next = response.data as BillingSummary; setData(next); setProvider(next.providers[0]?.provider_key || '');
@@ -129,8 +134,8 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
           if (checked.data.status === 'succeeded') {
             const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data);
           }
-          setMessage(checked.data.status === 'succeeded' ? 'Payment confirmed.' : 'Payment is awaiting confirmation. Check its status again in a moment.');
-        } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
+          if (checked.data.status === 'succeeded') notify.success('Payment confirmed.'); else notify.info('Payment is awaiting confirmation. Check its status again in a moment.');
+        } catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
       }
     }).catch(cause => { if (request === sequence.current) setError(getErrorMessage(cause)); }).finally(() => { if (request === sequence.current) setLoading(false); });
     return () => { sequence.current = request + 1; };
@@ -139,27 +144,27 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
   // Status checks never redirect, even though their response repeats that URL.
   const action = async (path: string, body: object, success: string, { openCheckout = false } = {}) => {
     if (busy) return;
-    const request = sequence.current; setBusy(true); setError(''); setMessage('');
+    const request = sequence.current; setBusy(true);
     try {
       const response = await api.post(`${base}/${path}`, body);
       if (request !== sequence.current) return;
       if (response.data?.reference) {
         const payment = response.data as Payment;
-        if (openCheckout && payment.checkout_url && payment.status !== 'succeeded') { setQuote(null); setPaying(null); setMessage('Opening secure checkout…'); redirect.to(payment.checkout_url); return; }
-        setMessage(payment.status === 'succeeded' ? 'Payment confirmed.' : 'Payment is not confirmed yet. If you finished paying, check again in a minute.');
+        if (openCheckout && payment.checkout_url && payment.status !== 'succeeded') { setQuote(null); setPaying(null); notify.info('Opening secure checkout…'); redirect.to(payment.checkout_url); return; }
+        if (payment.status === 'succeeded') notify.success('Payment confirmed.'); else notify.info('Payment is not confirmed yet. If you finished paying, check again in a minute.');
         const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data);
       }
       // Refresh in place: a full reload would clear the confirmation before anyone sees it.
-      else { const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data); setPlanId(''); setMessage(success); }
+      else { const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data); setPlanId(''); if (success) notify.success(success); }
       setQuote(null); setPaying(null);
-    } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
+    } catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setBusy(false); }
   };
   const review = async () => {
-    if (!planId || !Number.isInteger(Number(seats)) || Number(seats) < 1) { setError('Choose a plan and enter a positive whole number of seats.'); (!planId ? document.querySelector<HTMLInputElement>('input[name="billing-plan"]') : document.getElementById('billing-seats'))?.focus(); return; }
-    const request = sequence.current; setBusy(true); setError('');
+    if (!planId || !Number.isInteger(Number(seats)) || Number(seats) < 1) { notify.error('Choose a plan and enter a positive whole number of seats.'); (!planId ? document.querySelector<HTMLInputElement>('input[name="billing-plan"]') : document.getElementById('billing-seats'))?.focus(); return; }
+    const request = sequence.current; setBusy(true);
     try { const response = await api.post(`${base}/products/hr/quote`, { plan_id: planId, seats: Number(seats) }); if (request === sequence.current) setQuote(response.data); }
-    catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
+    catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setBusy(false); }
   };
   const hrPlans = data?.plans.filter(row => row.product_key === 'hr') || [];
@@ -181,7 +186,6 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
         <Button variant="outline" size="sm" disabled={loading || busy} onClick={() => setReload(value => value + 1)}><RefreshCw className={`mr-1.5 h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />Refresh billing</Button>
       </div>
       {error && <Notice tone="danger" role="alert">{error}</Notice>}
-      {message && <Notice role="status">{message}</Notice>}
       {data && unfinished.map(row => { const invoice = data.invoices.find(entry => entry.invoice_id === row.invoice_id); return <Notice tone="warn" key={row.payment_id}><div className="flex flex-wrap items-center justify-between gap-3">
         <p><span className="font-medium">Payment not finished</span>{invoice ? `: ${money(invoice.amount_minor, invoice.currency)} for ${invoice.plan_snapshot.name}` : ''} with {providerName(row.provider_key)}.</p>
         <div className="flex flex-wrap gap-2">{invoice?.status === 'open' && <Button size="sm" disabled={busy} onClick={() => void action(`invoices/${invoice.invoice_id}/payments`, { provider_key: row.provider_key, auto_renew: false }, '', { openCheckout: true })}>Continue payment</Button>}<Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${encodeURIComponent(row.reference)}/verify`, {}, '')}>Check payment status</Button></div>
@@ -211,7 +215,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
             {subscription.trial_end && <Notice>Trial ends {day(subscription.trial_end)}. A trial never automatically becomes a paid subscription.</Notice>}
             {subscription.grace_end && <Notice tone="warn">Payment grace period ends {day(subscription.grace_end)}.</Notice>}
             {ended ? <Notice tone="warn">Cancellation has taken effect. Choose a free plan or start a new paid term below.</Notice> : subscription.cancel_at_period_end && <Notice tone="warn">Cancellation is scheduled for the end of this period.</Notice>}
-            {subscription.pending_plan && <Notice><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">Scheduled: {subscription.pending_plan.name}, {subscription.pending_seat_quantity} seats, from {day(subscription.period_end)}.</p><p className="mt-0.5 text-muted-foreground">New and restored assignments must fit this pending capacity.</p></div><Button variant="outline" size="sm" disabled={busy} onClick={() => void action('products/hr/changes', { clear: true }, 'Scheduled change removed.')}>Remove scheduled change</Button></div></Notice>}
+            {subscription.pending_plan && <Notice><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">Scheduled: {subscription.pending_plan.name}, {subscription.pending_seat_quantity} seats, from {day(subscription.period_end)}.</p><p className="mt-0.5 text-muted-foreground">{subscription.plan.plan_key === 'legacy' ? 'STECHAD support scheduled the end of Preserved legacy HR. Contact them to change it, or choose a paid plan before then.' : 'New and restored assignments must fit this pending capacity.'}</p></div>{subscription.plan.plan_key !== 'legacy' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void action('products/hr/changes', { clear: true }, 'Scheduled change removed.')}>Remove scheduled change</Button>}</div></Notice>}
             {Object.keys(subscription.usage.quantities).length > 0 && <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-semibold">Usage this period</h3><p className="text-xs text-muted-foreground">Only successfully created records count.</p></div>
               <ul className="mt-2 divide-y rounded-lg border">{Object.entries(subscription.usage.quantities).map(([feature, quantity]) => { const included = subscription.plan.features[feature]?.included_units ?? null; return <li className="px-4 py-3 text-sm" key={feature}>
@@ -231,8 +235,10 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
 
         <Section title={subscription && !ended ? 'Change plan' : 'Choose a plan'} icon={Layers} description="Prices are monthly in NGN. Paid plan changes take effect at renewal without proration. Your existing access remains until you confirm a change.">
           {hrPlans.length ? <div role="radiogroup" aria-label="HR plan" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {hrPlans.map(plan => <PlanCard key={plan.plan_id} plan={plan} checked={planId === plan.plan_id} current={subscription?.plan.plan_id === plan.plan_id && !ended} trialUsed={Boolean(subscription?.trial_used)} disabled={busy}
-              onChoose={() => { setPlanId(plan.plan_id); setQuote(null); setSeats(String(Math.max(plan.included_seats, subscription?.seats_used || 1))); }} />)}
+            {hrPlans.map(plan => <PlanCard key={plan.plan_id} plan={plan} checked={planId === plan.plan_id} current={subscription?.plan.plan_id === plan.plan_id && !ended} trialUsed={Boolean(subscription?.trial_used)}
+              tooSmall={plan.max_seats !== null && (subscription?.seats_used || 0) > plan.max_seats ? subscription?.seats_used : undefined}
+              disabled={busy || (plan.max_seats !== null && (subscription?.seats_used || 0) > plan.max_seats && subscription?.plan.plan_id !== plan.plan_id)}
+              onChoose={() => { setPlanId(plan.plan_id); setQuote(null); setSeats(String(Math.min(plan.max_seats ?? Infinity, Math.max(plan.included_seats, subscription?.seats_used || 1)))); }} />)}
           </div> : <p className="text-sm text-muted-foreground">No plans are available right now.</p>}
           {selected && <><div className="grid items-end gap-4 sm:grid-cols-[12rem_1fr]">
             <div className="space-y-2"><Label htmlFor="billing-seats">Product seats</Label><Input id="billing-seats" type="number" inputMode="numeric" min={Math.max(1, selected?.included_seats || 1)} max={selected?.max_seats || undefined} value={seats} disabled={busy} onChange={event => { setSeats(event.target.value); setQuote(null); }} /></div>
@@ -270,6 +276,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
       {quote && <CheckoutDialog {...payment} title={`Confirm ${quote.plan.name}`} lines={quote.lines} total={quote.amount_minor} currency={quote.currency} totalLabel="Total per month"
         description={`${quote.seats} product seats. ${quote.effective_at ? `Change takes effect ${day(quote.effective_at)} without proration.` : quote.amount_minor === 0 ? 'No payment is needed.' : 'A paid term starts only after your payment is verified.'}`}
         note="Metered usage may add the rates shown on the plan to a renewal invoice. Assignments and HR permissions remain separate from this subscription."
+        warning={subscription?.plan.plan_key === 'legacy' && quote.plan.plan_key !== 'legacy' ? "You're on Preserved legacy HR with unlimited seats. Choosing this plan replaces it, and you can't switch back yourself. Only STECHAD support can restore it." : undefined}
         needsPayment={!quote.effective_at && quote.amount_minor > 0} onClose={() => setQuote(null)}
         onPay={() => void action('products/hr/checkout', { plan_id: quote.plan.plan_id, seats: quote.seats, provider_key: provider, auto_renew: autoRenew }, '', { openCheckout: true })}>
         {quote.trial_available && <Button disabled={busy} variant="outline" onClick={() => void action('products/hr/trial', { plan_id: quote.plan.plan_id, seats: quote.seats }, 'Trial started.')}>Start {quote.plan.trial_days}-day trial</Button>}

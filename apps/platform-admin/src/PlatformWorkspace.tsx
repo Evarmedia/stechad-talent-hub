@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader } from '@stechad/ui/card';
 import { Input } from '@stechad/ui/input';
 import { Label } from '@stechad/ui/label';
 import api from '@stechad/platform-client/apiService';
+import { notify } from '@stechad/ui/sonner';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import type { PlatformIdentity } from './PlatformApp';
 type View = 'billing' | 'support' | 'products' | 'organizations' | 'users' | 'grants' | 'roles' | 'audit-log';
@@ -74,7 +75,6 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
   const [error, setError] = useState('');
   const [action, setAction] = useState<(Confirmation & { resource: string; method: 'PATCH' | 'DELETE' }) | null>(null);
   const [grantOpen, setGrantOpen] = useState(false);
-  const [message, setMessage] = useState('');
   const [reload, setReload] = useState(0);
   const sequence = useRef(0);
   const definition = allowed.find(item => item.view === view);
@@ -109,10 +109,10 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
     if (!action) return;
     try {
       await api.request(action.resource, { method: action.method, data: { ...action.payload, reason } });
-      setMessage(`${action.title} completed.`); setReload(count => count + 1);
+      notify.success(`${action.title} completed.`); setReload(count => count + 1);
     } catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); throw cause; }
   };
-  const navigate = (next: View) => { setView(next); setPage(1); setSearch(''); setQuery(''); setStatus(''); setMessage(''); };
+  const navigate = (next: View) => { setView(next); setPage(1); setSearch(''); setQuery(''); setStatus(''); };
   const value = (row: Row, key: string) => {
     const entry = row[key];
     if (entry === undefined || entry === null || entry === '') return '—';
@@ -126,13 +126,12 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
     {view === "products" ? <PlatformProducts identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'billing' ? <PlatformBilling identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'support' ? <PlatformSupport identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">{definition?.label || 'Platform access'}</h1></CardHeader><CardContent className="space-y-4">
       {definition?.createGrant && canManage && <Button onClick={() => setGrantOpen(true)}>Grant platform role</Button>}
       {!!definition?.filter && <form noValidate className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setPage(1); }}><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="platform-search">{definition.filter.label}</Label><div className="flex gap-2"><Input id="platform-search" value={search} onChange={event => setSearch(event.target.value)} />{search && <Button type="button" variant="ghost" onClick={() => { setSearch(''); setQuery(''); setPage(1); document.getElementById('platform-search')?.focus(); }}>Clear search</Button>}</div></div>{definition.filter.status && <div className="space-y-2"><Label htmlFor="platform-status">Status</Label><select id="platform-status" className="h-10 rounded-md border px-3 text-sm focus-visible:outline-primary" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select></div>}<Button>Search</Button></form>}
-      {message && <p role="status" className="text-sm">{message}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {loading && <p role="status">Loading {definition?.label.toLowerCase()}…</p>}
       <div className="min-h-40 overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={`${definition?.label || 'Platform'} table`}><table aria-label={definition?.label} className="w-full text-left text-sm"><thead className="bg-muted"><tr>{definition?.columns.map(([key, label]) => <th key={key} className="p-3 font-medium" scope="col">{label}</th>)}{canManage && <th scope="col" className="p-3">Actions</th>}</tr></thead><tbody>{items.map((row, index) => <tr key={String(row[definition?.id || ''] || index)} className="border-t">{definition?.columns.map(([key]) => <td key={key} className="max-w-sm whitespace-normal break-words p-3 align-top">{value(row,key)}</td>)}{canManage && <td className="p-3 align-top">{(!definition.action.available || definition.action.available(row)) && <Button variant="outline" onClick={() => requestAction(row)}>{definition.action.label(row)}</Button>}</td>}</tr>)}</tbody></table>{!loading && !error && items.length === 0 && <p className="p-6 text-sm">{query || status ? 'No matching results. Clear filters to try again.' : 'No records to display.'}</p>}</div>
       <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm">{pagination.total} {pagination.total === 1 ? 'record' : 'records'} · Page {page} of {Math.max(1,pagination.total_pages || 1)}</p><div className="flex flex-wrap gap-2"><Button variant="ghost" disabled={loading} onClick={() => setReload(count => count+1)}>Refresh</Button>{!!definition?.filter && <><Button variant="outline" disabled={loading || page <= 1} onClick={() => setPage(page-1)}>Previous page</Button><Button variant="outline" disabled={loading || page >= (pagination.total_pages || 1)} onClick={() => setPage(page+1)}>Next page</Button></>}</div></div>
     </CardContent></Card>}
-    {grantOpen && <GrantDialog onClose={() => setGrantOpen(false)} onGranted={() => { setReload(count => count+1); setMessage('Platform role granted.'); }} onAuthorizationChanged={onAuthorizationChanged} />}
+    {grantOpen && <GrantDialog onClose={() => setGrantOpen(false)} onGranted={() => { setReload(count => count+1); notify.success('Platform role granted.'); }} onAuthorizationChanged={onAuthorizationChanged} />}
     {action && <ReasonDialog title={action.title} description={action.description} action={action.title} onConfirm={mutate} onClose={() => setAction(null)} />}
   </div>;
 }

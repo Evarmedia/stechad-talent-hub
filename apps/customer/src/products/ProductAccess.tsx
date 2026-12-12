@@ -6,6 +6,7 @@ import { Label } from "@stechad/ui/label";
 import ReasonDialog from "@stechad/ui/ReasonDialog";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
+import { notify } from "@stechad/ui/sonner";
 import { selectClass, type Access, type Role } from "@stechad/platform-client/contracts/products";
 type Preview = {
   current_version: number;
@@ -40,7 +41,6 @@ export default function ProductAccess({
   const [page, setPage] = useState(1);
   const [rolePage, setRolePage] = useState(1);
   const [choices, setChoices] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [addMissing, setAddMissing] = useState(false);
@@ -118,14 +118,13 @@ export default function ProductAccess({
           `${base}/assignments/${encodeURIComponent(membershipId)}`,
           { method: "PUT", data: { role_id: roleId, status } },
         );
-        setMessage("Access updated.");
+        notify.success("Access updated.");
         refresh();
       },
     });
   const loadPreview = async () => {
     if (previewBusy) return;
     setPreviewBusy(true);
-    setError("");
     const request = sequence.current;
     try {
       const response = await api.get(`${base}/template-preview`);
@@ -135,7 +134,7 @@ export default function ProductAccess({
         setAddMissing(false);
       }
     } catch (cause) {
-      if (request === sequence.current) setError(getErrorMessage(cause));
+      if (request === sequence.current) notify.error(getErrorMessage(cause));
     } finally {
       if (request === sequence.current) setPreviewBusy(false);
     }
@@ -155,7 +154,6 @@ export default function ProductAccess({
         </Button>}
       </CardHeader>
       <CardContent className={embedded ? "space-y-6 pt-6" : "space-y-6"}>
-        {message && <p role="status">{message}</p>}
         {loading && <p role="status">Loading access…</p>}
         {error && (
           <div role="alert">
@@ -475,13 +473,13 @@ export default function ProductAccess({
                             ) {
                               setPreview(null);
                               setSelected([]);
-                              setError(getErrorMessage(cause));
+                              notify.error(getErrorMessage(cause));
                               return;
                             }
                             throw cause;
                           }
                           setPreview(null);
-                          setMessage("Selected template changes adopted.");
+                          notify.success("Selected template changes adopted.");
                           refresh();
                         },
                       })
@@ -517,7 +515,7 @@ export default function ProductAccess({
             base={base}
             onClose={() => setEdit(null)}
             onSaved={() => {
-              setMessage("Role saved.");
+              notify.success("Role saved.");
               refresh();
             }}
           />

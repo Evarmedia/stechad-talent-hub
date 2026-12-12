@@ -77,7 +77,7 @@ it('rejects invalid selection with useful focus before requesting a quote', asyn
   transport(url => { expect(url).toBe('/organizations/a/billing'); return summary(); });
   render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('Choose a plan'); expect(screen.getByRole('radio', { name: /HR Free/ })).toHaveFocus();
+  expect(await screen.findByText(/^Choose a plan/)).toBeInTheDocument(); expect(screen.getByRole('radio', { name: /HR Free/ })).toHaveFocus();
 });
 it('discards an old organization billing response after switching organizations', async () => {
   let release: ((value: BillingSummary) => void) | undefined;
@@ -228,4 +228,26 @@ it('offers to continue or discard a checkout whose payment expired, which holds 
   await waitFor(() => expect(screen.queryByText('Checkout not finished')).not.toBeInTheDocument());
   expect(screen.getByText('Unfinished checkout discarded')).toBeInTheDocument();
   expect(calls).toEqual(['/organizations/a/billing/invoices/i1/discard']);
+});
+it('warns a legacy organization that a new plan replaces Preserved legacy HR, and marks plans too small for its people', async () => {
+  const legacy = { ...free, plan_id: 'legacy-plan', plan_key: 'legacy', name: 'Preserved legacy HR', included_seats: 0, max_seats: null };
+  transport((url, sent) => {
+    if (url === '/organizations/a/billing') { const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: legacy, seat_quantity: null, seats_used: 8 }; return result; }
+    if (url.endsWith('/products/hr/quote')) { expect(sent).toEqual({ plan_id: paid.plan_id, seats: 8 }); return { plan: paid, seats: 8, lines: [{ kind: 'plan', description: paid.name, quantity: 1, unit_amount_minor: 120000, amount_minor: 120000 }], amount_minor: 120000, currency: 'NGN', effective_at: null, trial_available: false }; }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
+  expect(screen.getByRole('radio', { name: /HR Free/ })).toBeDisabled();
+  expect(screen.getByText('Too small: 8 people use HR')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: new RegExp(paid.name) }));
+  expect(screen.getByLabelText('Product seats')).toHaveValue(8);
+  fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
+  expect(await screen.findByRole('note')).toHaveTextContent("You're on Preserved legacy HR with unlimited seats. Choosing this plan replaces it, and you can't switch back yourself. Only STECHAD support can restore it.");
+});
+it('explains a support-scheduled end of Preserved legacy HR without offering to remove it', async () => {
+  const legacy = { ...free, plan_id: 'legacy-plan', plan_key: 'legacy', name: 'Preserved legacy HR', included_seats: 0, max_seats: null };
+  transport(url => { expect(url).toBe('/organizations/a/billing'); const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: legacy, seat_quantity: null, pending_plan: free, pending_seat_quantity: 5 }; return result; });
+  render(<App />);
+  expect(await screen.findByText(/STECHAD support scheduled the end of Preserved legacy HR/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Remove scheduled change' })).not.toBeInTheDocument();
 });

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import api from '@stechad/platform-client/apiService';
+import { Toaster } from '@stechad/ui/sonner';
 import SessionControls from './SessionControls';
 it('lists devices and revokes a selected device only after confirmation', async () => {
   api.setToken('identity'); api.setOrganization('org-a');
@@ -10,12 +11,12 @@ it('lists devices and revokes a selected device only after confirmation', async 
     if (config.method === 'delete') { removed = true; return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data: { revoked: true, current_session: false } } }; }
     return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data: { current_session_id: 'here', sessions: [{ session_id: 'here', current: true, user_agent: 'This browser', auth_method: 'password' }, ...(!removed ? [{ session_id: 'other', current: false, user_agent: 'Other browser', auth_method: 'google' }] : [])] } } };
   };
-  render(<SessionControls />);
+  render(<><SessionControls /><Toaster /></>);
   const device = await screen.findByText('Other browser');
   fireEvent.click(within(device.closest('li')!).getByRole('button', { name: 'Revoke session' }));
   expect(removed).toBe(false);
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Revoke session' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('Session revoked');
+  expect(await screen.findByText('Session revoked.')).toBeInTheDocument();
   expect(screen.queryByText('Other browser')).not.toBeInTheDocument();
   expect(api.getToken()).toBe('identity');
 });
@@ -30,7 +31,7 @@ it('puts this device first, names browsers plainly and folds away old sessions',
   const others = Array.from({ length: 7 }, (_, index) => ({ session_id: `o${index}`, current: false, user_agent: index === 0 ? iphone : firefox, auth_method: 'google', created_at: ago(600), last_seen_at: ago(index * 60 + 5), expires_at: later }));
   const old = Array.from({ length: 3 }, (_, index) => ({ session_id: `x${index}`, current: false, user_agent: chrome, auth_method: 'password', created_at: ago(9000), last_seen_at: ago(9000), expires_at: later, revoked_at: ago(8000) }));
   api.api.defaults.adapter = async config => ({ config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data: { current_session_id: 'here', sessions: [...old, ...others, { session_id: 'here', current: true, user_agent: chrome, auth_method: 'password', created_at: ago(30), last_seen_at: ago(0), expires_at: later }] } } });
-  render(<SessionControls />);
+  render(<><SessionControls /><Toaster /></>);
   const lists = await screen.findAllByRole('list');
   const first = within(lists[0]).getAllByRole('listitem')[0];
   expect(first).toHaveTextContent('Chrome on Windows'); expect(first).toHaveTextContent('This device'); expect(first).toHaveTextContent('Active now');
