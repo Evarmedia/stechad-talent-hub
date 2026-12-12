@@ -251,3 +251,27 @@ it('explains a support-scheduled end of Preserved legacy HR without offering to 
   expect(await screen.findByText(/STECHAD support scheduled the end of Preserved legacy HR/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Remove scheduled change' })).not.toBeInTheDocument();
 });
+it('counts down a trial, turns amber near the end, and hides trial offers from someone who already used theirs', async () => {
+  transport(url => {
+    expect(url).toBe('/organizations/a/billing');
+    const result = summary();
+    result.subscriptions[0] = { ...result.subscriptions[0], plan: paid, status: 'trialing', trial_used: true, trial_end: new Date(Date.now() + 1.5 * 86400000).toISOString() };
+    result.account = { ...result.account, trial_used: true };
+    return result;
+  });
+  render(<App />);
+  expect(await screen.findByText('Trial · 2 days left')).toBeInTheDocument();
+  expect(screen.getByText('2 days left')).toBeInTheDocument();
+  expect(screen.getByText(/Choose a plan before it ends to keep HR Professional/)).toBeInTheDocument();
+  expect(screen.queryByText(/-day free trial/)).not.toBeInTheDocument();
+});
+it('hides the trial offer from a person who used a trial in another organization', async () => {
+  transport(url => { expect(url).toBe('/organizations/a/billing'); const result = summary(); result.account = { ...result.account, trial_used: true }; return result; });
+  render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
+  expect(screen.queryByText('14-day free trial')).not.toBeInTheDocument();
+});
+it('explains an ended trial that does not fit HR Free', async () => {
+  transport(url => { expect(url).toBe('/organizations/a/billing'); const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: paid, status: 'trial_expired', can_access: false, trial_used: true }; return result; });
+  render(<App />);
+  expect(await screen.findByText(/Your trial has ended and more people use HR than HR Free allows/)).toBeInTheDocument();
+});

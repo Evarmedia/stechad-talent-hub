@@ -10,7 +10,7 @@ export type Product = {
   can_access?: boolean;
   access_reason?: string | null;
   access_role?: string | null;
-  subscription?: null | { plan_name: string; status: string; can_access: boolean; seats_used: number; seat_quantity: number | null; period_end: string };
+  subscription?: null | { plan_name: string; status: string; can_access: boolean; seats_used: number; seat_quantity: number | null; period_end: string; trial_end?: string | null };
 };
 export type Role = {
   role_id: string;

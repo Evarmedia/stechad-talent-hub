@@ -9,7 +9,7 @@ import { Label } from '@stechad/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@stechad/ui/dialog';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
-import { type BillingSummary, type Invoice, type Line, type Plan, type Quote, type Payment, type Subscription, money } from '@stechad/platform-client/contracts/billing';
+import { type BillingSummary, type Invoice, type Line, type Plan, type Quote, type Payment, type Subscription, money, trialLeft } from '@stechad/platform-client/contracts/billing';
 import { notify } from '@stechad/ui/sonner';
 import { redirect } from './redirect';
 const selectClass = 'min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm';
@@ -73,8 +73,8 @@ function Notice({ tone = 'info', role, children }: { tone?: 'info' | 'warn' | 'd
   const style = tone === 'danger' ? 'border-destructive/30 bg-destructive/5 text-destructive' : tone === 'warn' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-primary/20 bg-primary/5 text-foreground';
   return <div role={role} className={`rounded-lg border px-4 py-3 text-sm ${style}`}>{children}</div>;
 }
-function Stat({ label, value, detail, children }: { label: string; value: string; detail?: string; children?: ReactNode }) {
-  return <div className="rounded-lg border bg-muted/30 p-4"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1.5 text-base font-semibold tabular-nums">{value}</p>{children}{detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}</div>;
+function Stat({ label, value, detail, urgent = false, children }: { label: string; value: string; detail?: string; urgent?: boolean; children?: ReactNode }) {
+  return <div className={`rounded-lg border p-4 ${urgent ? 'border-amber-300 bg-amber-50' : 'bg-muted/30'}`}><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1.5 text-base font-semibold tabular-nums">{value}</p>{children}{detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}</div>;
 }
 function Meter({ used, total }: { used: number; total: number }) {
   const share = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
@@ -171,6 +171,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
   const [showHistory, setShowHistory] = useState(false);
   const history = data ? (showHistory ? data.history : data.history.slice(0, 5)) : [];
   const ended = subscription?.status === 'canceled';
+  const trial = subscription?.status === 'trialing' && subscription.trial_end ? trialLeft(subscription.trial_end) : null;
   const providerName = (key: string) => data?.providers.find(row => row.provider_key === key)?.name || sentence(key);
   const unfinished = data?.payments.filter(payment => !payment.automatic && ['initializing', 'pending', 'unknown'].includes(payment.status)) || [];
   // A first-term checkout whose payment failed, expired or never started: it holds no seats
@@ -206,13 +207,14 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
               <Stat label="Seats" value={subscription.seat_quantity === null ? `${subscription.seats_used} used · unlimited` : `${subscription.seats_used} of ${subscription.seat_quantity} used`} detail={subscription.seat_quantity === null ? 'Preserved legacy seats' : `${Math.max(0, subscription.seat_quantity - subscription.seats_used)} available to assign`}>
                 {subscription.seat_quantity !== null && <Meter used={subscription.seats_used} total={subscription.seat_quantity} />}
               </Stat>
-              <Stat label="Current period" value={`${day(subscription.period_start)} – ${day(subscription.period_end)}`} detail={ended ? 'Ended' : subscription.cancel_at_period_end ? `Ends ${day(subscription.period_end)}` : `${paidPlan(subscription.plan) ? 'Renews' : 'Next period starts'} ${day(subscription.period_end)}`} />
+              {trial ? <Stat label="Trial" value={trial.label} detail={`Ends ${day(subscription.trial_end!)}`} urgent={trial.urgent} /> : <Stat label="Current period" value={`${day(subscription.period_start)} – ${day(subscription.period_end)}`} detail={ended ? 'Ended' : subscription.cancel_at_period_end ? `Ends ${day(subscription.period_end)}` : `${paidPlan(subscription.plan) ? 'Renews' : 'Next period starts'} ${day(subscription.period_end)}`} />}
               {paidPlan(subscription.plan)
                 ? <Stat label="Renewal" value={subscription.auto_renew ? 'Automatic' : 'Manual'} detail={subscription.auto_renew ? 'Charged to your saved payment method' : 'Pay each renewal invoice on this page'} />
                 : <Stat label="Renewal" value="No payment needed" detail="Free plans continue each period at no charge" />}
             </div>
             {!subscription.can_access && <Notice tone="danger">HR access is unavailable. Your records are retained; you can manage billing here.</Notice>}
-            {subscription.trial_end && <Notice>Trial ends {day(subscription.trial_end)}. A trial never automatically becomes a paid subscription.</Notice>}
+            {trial && <Notice tone={trial.urgent ? 'warn' : 'info'}><span className="font-medium">Trial · {trial.label}</span>, ends {day(subscription.trial_end!)}. Choose a plan before it ends to keep {subscription.plan.name}. Otherwise you move to HR Free if everyone using HR fits its seats, or HR access stops. A trial never turns into a paid plan by itself.</Notice>}
+            {subscription.status === 'trial_expired' && <Notice tone="warn">Your trial has ended and more people use HR than HR Free allows. Pay for a plan, or remove people from HR to move to HR Free.</Notice>}
             {subscription.grace_end && <Notice tone="warn">Payment grace period ends {day(subscription.grace_end)}.</Notice>}
             {ended ? <Notice tone="warn">Cancellation has taken effect. Choose a free plan or start a new paid term below.</Notice> : subscription.cancel_at_period_end && <Notice tone="warn">Cancellation is scheduled for the end of this period.</Notice>}
             {subscription.pending_plan && <Notice><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">Scheduled: {subscription.pending_plan.name}, {subscription.pending_seat_quantity} seats, from {day(subscription.period_end)}.</p><p className="mt-0.5 text-muted-foreground">{subscription.plan.plan_key === 'legacy' ? 'STECHAD support scheduled the end of Preserved legacy HR. Contact them to change it, or choose a paid plan before then.' : 'New and restored assignments must fit this pending capacity.'}</p></div>{subscription.plan.plan_key !== 'legacy' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void action('products/hr/changes', { clear: true }, 'Scheduled change removed.')}>Remove scheduled change</Button>}</div></Notice>}
@@ -235,7 +237,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
 
         <Section title={subscription && !ended ? 'Change plan' : 'Choose a plan'} icon={Layers} description="Prices are monthly in NGN. Paid plan changes take effect at renewal without proration. Your existing access remains until you confirm a change.">
           {hrPlans.length ? <div role="radiogroup" aria-label="HR plan" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {hrPlans.map(plan => <PlanCard key={plan.plan_id} plan={plan} checked={planId === plan.plan_id} current={subscription?.plan.plan_id === plan.plan_id && !ended} trialUsed={Boolean(subscription?.trial_used)}
+            {hrPlans.map(plan => <PlanCard key={plan.plan_id} plan={plan} checked={planId === plan.plan_id} current={subscription?.plan.plan_id === plan.plan_id && !ended} trialUsed={Boolean(subscription?.trial_used || data?.account.trial_used)}
               tooSmall={plan.max_seats !== null && (subscription?.seats_used || 0) > plan.max_seats ? subscription?.seats_used : undefined}
               disabled={busy || (plan.max_seats !== null && (subscription?.seats_used || 0) > plan.max_seats && subscription?.plan.plan_id !== plan.plan_id)}
               onChoose={() => { setPlanId(plan.plan_id); setQuote(null); setSeats(String(Math.min(plan.max_seats ?? Infinity, Math.max(plan.included_seats, subscription?.seats_used || 1)))); }} />)}
