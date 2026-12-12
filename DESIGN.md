@@ -279,7 +279,10 @@ Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr
 - **HR subscription**: plan name, monthly price and a written-out status badge. Three tiles follow:
   - Seats: "1 of 5 used" with a bar and the seats left to assign.
   - Current period: shown as dates only, with "Renews …" on paid plans, "Next period starts …" on free plans (Preserved legacy HR included: nothing is charged), or "Ends …".
+  - During a trial, Current period becomes **Trial**: "9 days left", rounded up, with "Ends Dec 26" under it. On the last calendar day it reads "Ends today at 3:40 PM". It turns amber with 3 days or fewer left. The Products card shows the same, as "Trial · 9 days left" (managers only), and so does platform admin Organization billing.
   - Renewal: Automatic or Manual on paid plans. Free plans show "No payment needed" and hide the automatic-renewal toggle.
+
+  The trial notice repeats the countdown and says what happens at the end: the organization keeps the plan only by choosing it, and otherwise moves to HR Free if everyone using HR fits its seats, or loses HR access. A trial that ended without fitting gets its own amber notice. The "N-day free trial" line on plan cards is hidden once the organization, or the person viewing, has used a trial.
 
   Below the tiles come notices (no access, trial, grace period, cancellation, scheduled change) and usage rows with meters. The actions are ordered by risk: renewal toggle, Refresh HR access, and **Cancel at period end** last, set apart on the right in red text.
 - **Change plan** (**Choose a plan** when there is no subscription): HR plans as radio cards (`role="radiogroup"`, "HR plan") showing price per month, included seats, extra-seat price, maximum seats and trial. The current plan carries a "Current plan" badge. The seat count, its pricing note and the features appear only after a plan is picked, then **Review plan and price**. Prices shown on the page are the plan's list prices. The amount you confirm is always the server's quote, shown in the dialog with a total row.

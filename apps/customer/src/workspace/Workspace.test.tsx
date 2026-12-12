@@ -182,3 +182,8 @@ it('lets managers share a join code and approve join requests on Members, then a
   expect(await within(support).findByRole('button', { name: 'End access now' })).toBeInTheDocument();
   expect(calls.find(call => call.url === '/organizations/a/support-access/g1/approve')?.body).toEqual({ duration_minutes: 30 });
 });
+it('shows managers how many trial days are left on the product card', async () => {
+  handler = url => { if (!url.endsWith('/products')) return undefined; const rows = products(); rows[0].subscription = { ...rows[0].subscription!, plan_name: 'HR Professional', status: 'trialing', trial_end: new Date(Date.now() + 2.5 * 86400000).toISOString() }; return { products: rows, can_manage: true }; };
+  render(<App />);
+  expect(await screen.findByText('Trial · 3 days left')).toBeInTheDocument();
+});

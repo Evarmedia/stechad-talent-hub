@@ -1,3 +1,4 @@
+import { trialLeft } from '@stechad/platform-client/contracts/billing';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { ArrowRight, BriefcaseBusiness, Sparkles } from 'lucide-react';
@@ -21,9 +22,11 @@ const productStatus = (product: Product) => product.status === 'coming_soon' ? '
   : 'No access yet';
 const seats = (product: Product) => { const s = product.subscription; return s ? s.seat_quantity === null ? `${s.seats_used} assigned, unlimited` : `${s.seats_used} of ${s.seat_quantity} seats assigned` : '—'; };
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-lg border bg-background p-5"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-semibold">{value}</p></div>;
+function Stat({ label, value, detail, urgent = false }: { label: string; value: string; detail?: string; urgent?: boolean }) {
+  return <div className={`rounded-lg border p-5 ${urgent ? 'border-amber-300 bg-amber-50' : 'bg-background'}`}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-semibold">{value}</p>{detail && <p className={`mt-1 text-sm ${urgent ? 'font-medium text-amber-900' : 'text-muted-foreground'}`}>{detail}</p>}</div>;
 }
+// Managers see the trial countdown on the product card.
+const trialOf = (product: { subscription?: { status: string; trial_end?: string | null } | null }) => product.subscription?.status === 'trialing' && product.subscription.trial_end ? trialLeft(product.subscription.trial_end) : null;
 function Guidance({ children }: { children: React.ReactNode }) {
   return <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">{children}</div>;
 }
@@ -79,7 +82,7 @@ export default function ProductPage({ productKey, tab }: { productKey: string; t
           : !product.can_access ? <Guidance>{manager ? <>You have no {product.name} role yet. <Link className="font-semibold text-primary underline" to={`${pagePath}/access`}>Assign yourself a role</Link> to use {product.name}.</> : `Ask your organization administrator to manage ${product.name} access.`}</Guidance> : null}
         {product.activation && <div className="grid gap-4 sm:grid-cols-3">
           <Stat label="Your access" value={product.access_role || 'No role yet'} />
-          {manager && <Stat label="Plan" value={product.subscription?.plan_name || '—'} />}
+          {manager && <Stat label="Plan" value={product.subscription?.plan_name || '—'} detail={trialOf(product) ? `Trial · ${trialOf(product)!.label}` : undefined} urgent={trialOf(product)?.urgent} />}
           {manager && <Stat label="Seats" value={seats(product)} />}
         </div>}
       </> : current === 'access' ? <ProductAccess embedded base={`${base}/${product.product_key}`} onClose={() => navigate(pagePath)} />
@@ -87,7 +90,7 @@ export default function ProductPage({ productKey, tab }: { productKey: string; t
           <div className="grid gap-4 sm:grid-cols-3">
             <Stat label="Plan" value={product.subscription?.plan_name || 'No subscription'} />
             <Stat label="Seats" value={seats(product)} />
-            <Stat label="Status" value={product.subscription ? product.subscription.can_access ? 'Active' : product.subscription.status.replace(/_/g, ' ') : '—'} />
+            <Stat label="Status" value={trialOf(product) ? `Trial · ${trialOf(product)!.label}` : product.subscription ? product.subscription.can_access ? 'Active' : product.subscription.status.replace(/_/g, ' ') : '—'} urgent={trialOf(product)?.urgent} />
           </div>
           <p className="text-sm text-muted-foreground">Change plans, seats, renewal and payments on the billing page. <Link className="font-semibold text-primary underline" to="/organization/billing">Manage subscription</Link></p>
         </section>}

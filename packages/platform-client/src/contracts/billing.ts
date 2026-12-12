@@ -6,8 +6,16 @@ export type Subscription = { subscription_id: string; product_key: string; plan:
 export type Line = { kind: string; description: string; quantity: number; unit_amount_minor: number; amount_minor: number };
 export type Invoice = { invoice_id: string; product_key: string; purpose: string; status: string; amount_minor: number; currency: string; period_start: string; period_end: string; lines: Line[]; plan_snapshot: Plan; paid_at: string | null; mode?: PaymentMode | null };
 export type Payment = { payment_id: string; invoice_id: string; reference: string; status: string; provider_key: string; mode?: PaymentMode | null; automatic: boolean; checkout_url?: string | null; error_code?: string | null };
-export type BillingSummary = { subscriptions: Subscription[]; plans: Plan[]; providers: { provider_key: string; name: string; mode: string; automatic_renewal_available: boolean }[]; account: { email: string }; invoices: Invoice[]; history: { history_id: string; product_key: string; action: string; created_at: string }[]; payments: Payment[] };
+export type BillingSummary = { subscriptions: Subscription[]; plans: Plan[]; providers: { provider_key: string; name: string; mode: string; automatic_renewal_available: boolean }[]; account: { email: string; trial_used?: boolean }; invoices: Invoice[]; history: { history_id: string; product_key: string; action: string; created_at: string }[]; payments: Payment[] };
 export type Quote = { plan: Plan; seats: number; amount_minor: number; currency: string; lines: Line[]; effective_at: string | null; trial_available: boolean };
+// Trial countdown: whole days left, rounded up; on its last calendar day it names the end time.
+export const trialLeft = (end: string, now = new Date()) => {
+  const until = new Date(end), remaining = +until - +now;
+  if (remaining <= 0) return { label: 'Trial ended', days: 0, urgent: true };
+  const days = Math.ceil(remaining / 86400000);
+  const label = until.toDateString() === now.toDateString() ? `Ends today at ${until.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : `${days} ${days === 1 ? 'day' : 'days'} left`;
+  return { label, days, urgent: days <= 3 };
+};
 export const money = (minor: number, currency = 'NGN') => new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(minor / 100);
 // Named month: numeric dates such as 12/11/2026 read differently across locales.
 export const date = (value: string) => new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
