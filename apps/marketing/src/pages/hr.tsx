@@ -2,7 +2,6 @@ import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import DemoForm from '../components/DemoForm';
-import LogoStrip from '../components/LogoStrip';
 import PlanCatalog, { PricingFAQ } from '../components/PlanCatalog';
 import { BrowserFrame, CheckItem, Section, SmartLink } from '../components/ui';
 import { eyebrow, primaryButton, quietButton, textLink, wrap } from '../components/styles';
@@ -64,7 +63,6 @@ export function HRHome({ config }: { config: HostConfig }) {
         </div>
         <div className="m-enter mx-auto mt-14 max-w-5xl"><div><BrowserFrame src="/marketing/hr-workspace.png" alt={hrHome.imageAlt} priority /></div></div>
       </div>
-      <LogoStrip />
     </section>
     <ModuleExplorer />
     <Section id="outcomes" title={hrHome.outcomesTitle}>

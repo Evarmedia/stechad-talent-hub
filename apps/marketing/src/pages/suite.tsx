@@ -1,5 +1,6 @@
 import { ArrowRight, BadgeCheck, Briefcase, Globe2, Handshake, Lock, Mail, MapPin, Phone, Users, Wallet } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import LogoStrip from '../components/LogoStrip';
 import DemoForm, { type Topic } from '../components/DemoForm';
 import OpenJobs from '../OpenJobs';
 import PlanCatalog, { PricingFAQ } from '../components/PlanCatalog';
@@ -136,6 +137,7 @@ export function AboutPage({ config }: { config: HostConfig }) {
     <section aria-label="What we believe" className="bg-muted"><div className={`${wrap} grid gap-10 py-16 md:grid-cols-3 md:py-20`}>
       {about.points.map((point) => <div key={point.title} className="border-t-2 border-primary pt-6"><h2 className="font-montserrat text-xl font-bold text-text-main">{point.title}</h2><p className="mt-2 leading-relaxed text-text-muted">{point.body}</p></div>)}
     </div></section>
+    <LogoStrip />
     <Section title="Where to find us">
       <div className="mt-8 grid gap-6 md:grid-cols-2">{offices.map((office) => <address key={office.name} className="rounded-xl border border-border p-6 not-italic"><p className="font-montserrat text-lg font-bold text-text-main">{office.name}</p><p className="mt-3 flex items-start gap-2 text-text-muted"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />{office.address}</p><p className="mt-2 flex items-center gap-2 text-text-muted"><Phone className="h-4 w-4 text-primary" aria-hidden />{office.phone}</p></address>)}</div>
       <div className="mt-10 flex flex-wrap gap-3"><SmartLink className={primaryButton} to="/careers">Work with us</SmartLink><SmartLink className={quietButton} to="/contact">Contact us</SmartLink></div>

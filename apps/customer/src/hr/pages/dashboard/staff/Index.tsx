@@ -23,7 +23,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
-  DollarSign,
+  Hash,
   MapPin,
   ReceiptText,
   TrendingUp,
@@ -201,8 +201,8 @@ const StaffDashboard = () => {
     },
     {
       label: "Expenses",
-      value: `$${Number(data?.summary?.expenseTotal || 0).toLocaleString()}`,
-      icon: DollarSign,
+      value: `#${Number(data?.summary?.expenseTotal || 0).toLocaleString()}`,
+      icon: Hash,
     },
     {
       label: "KPI score",
