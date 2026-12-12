@@ -256,7 +256,7 @@ Root workspace tests pass: 154 Vitest tests (customer 121, platform administrati
 - `/organization/products/:key` is the product page (`ProductPage`): icon, name, description, status chip and "You are {role}", with one primary action: **Open {product}** when the member has access, or **Set up {product}** for owners/admins when it is not activated (confirmed in a dialog; setting up assigns nobody). Below it, a guidance box names the next step for the current state (not set up, no role yet, subscription paused, suspended, unavailable).
 - Owners/admins of an activated product get tabs: **Overview** (your access, plan, seats), **Access** (`ProductAccess` embedded, at `/access`) and **Subscription** (plan, seats, status, link to Billing, at `/subscription`). Members see the Overview only; a tab URL falls back to it and never requests access data.
 - `/organization/members` holds the member directory, invitations and join code. `/organization/settings` keeps organization details, support access and leaving. Members see only a note on the members page.
-- Settings, members and billing use the product page's column (72 rem, 40 px padding; 16 px on phones) and the same Montserrat 32 px page title.
+- Settings, members and billing use the product page's column (72 rem, centred beside the sidebar, 40 px padding; 16 px on phones) and the same Montserrat 32 px page title.
 
 Evidence, 2026-12-12 (mocked API, real components): [product desktop](docs/console/product-desktop.png), [access tab](docs/console/access-desktop.png), [members](docs/console/members-desktop.png), [product 390 px](docs/console/product-mobile.png), [members 390 px](docs/console/members-mobile.png).
 
