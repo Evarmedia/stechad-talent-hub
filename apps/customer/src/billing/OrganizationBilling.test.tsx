@@ -207,3 +207,25 @@ it('resumes an unfinished checkout from the top of the page, and status checks n
   await waitFor(() => expect(redirected).toEqual(['https://checkout.paystack.com/open']));
   expect(calls).toEqual(['/organizations/a/billing/payments/stechad_open/verify', '/organizations/a/billing/invoices/i1/payments']);
 });
+it('offers to continue or discard a checkout whose payment expired, which holds no seats', async () => {
+  const calls: string[] = [];
+  let discarded = false;
+  transport(url => {
+    if (url === '/organizations/a/billing') return discarded
+      ? { ...summary(), invoices: [{ ...openInvoice(), purpose: 'initial', status: 'void' }], history: [{ history_id: 'h1', product_key: 'hr', action: 'checkout.discarded', created_at: '2026-12-12T00:00:00Z' }] }
+      : { ...summary(), invoices: [{ ...openInvoice(), purpose: 'initial' }], payments: [{ payment_id: 'p1', invoice_id: 'i1', reference: 'stechad_old', status: 'expired', provider_key: 'paystack', automatic: false }] };
+    calls.push(url);
+    if (url.endsWith('/invoices/i1/discard')) { discarded = true; return { invoice_id: 'i1', status: 'void' }; }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />);
+  expect(await screen.findByText('Checkout not finished')).toBeInTheDocument();
+  expect(screen.getByText(/The last payment expired with no money received/)).toBeInTheDocument();
+  expect(screen.queryByText('Payment not finished')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Continue payment' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard checkout' }));
+  expect(await screen.findByText('Checkout discarded.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Checkout not finished')).not.toBeInTheDocument());
+  expect(screen.getByText('Unfinished checkout discarded')).toBeInTheDocument();
+  expect(calls).toEqual(['/organizations/a/billing/invoices/i1/discard']);
+});

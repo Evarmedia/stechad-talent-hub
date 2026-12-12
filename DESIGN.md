@@ -290,6 +290,7 @@ Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr
 
   The primary button names the amount and the provider ("Pay ₦5,000.00 with Paystack"), and the button row stays pinned to the bottom so Pay is reachable on phones. Paying sends the browser straight to the provider's hosted checkout. An open invoice's **Pay** button opens the same dialog, with "Total due".
 - **Unfinished payment** (only when one exists): an amber notice under the page title, "Payment not finished: ₦X for {plan} with {provider}", with **Continue payment**, which reopens the same hosted checkout, and **Check payment status**. Status checks never redirect.
+- **Unfinished checkout** (a first-term checkout whose payment failed, expired or never started): an amber notice, "Checkout not finished: ₦X for {plan}", saying what happened to the last payment, with **Continue payment** and **Discard checkout**. It holds no seats. A checkout with a payment in progress shows the notice above instead, and can't be discarded until its status is checked. Expired payments read "Expired · no money received".
 - **Invoices and payments**: one row per invoice with plan, dates, amount and status badge. Expanding a row shows its lines, payments and a Pay button.
 - **Subscription history**: a short timeline showing five entries, with "Show all".
 

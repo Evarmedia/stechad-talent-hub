@@ -31,6 +31,8 @@ function Badge({ status, children }: { status: string; children?: ReactNode }) {
 // History actions whose generated wording would read as jargon.
 const historyLabels: Record<string, string> = {
   'payment_method.mode_retired': 'Automatic renewal skipped: the saved card was a test card. Pay the renewal invoice to continue.',
+  'payment.expired': 'Payment expired: no payment arrived within 24 hours',
+  'checkout.discarded': 'Unfinished checkout discarded',
 };
 // Sandbox payments grant the plan in development; the label keeps them from passing as real revenue.
 function TestBadge() {
@@ -147,7 +149,8 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
         setMessage(payment.status === 'succeeded' ? 'Payment confirmed.' : 'Payment is not confirmed yet. If you finished paying, check again in a minute.');
         const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data);
       }
-      else { setMessage(success); setReload(value => value + 1); }
+      // Refresh in place: a full reload would clear the confirmation before anyone sees it.
+      else { const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data); setPlanId(''); setMessage(success); }
       setQuote(null); setPaying(null);
     } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setBusy(false); }
@@ -165,6 +168,10 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
   const ended = subscription?.status === 'canceled';
   const providerName = (key: string) => data?.providers.find(row => row.provider_key === key)?.name || sentence(key);
   const unfinished = data?.payments.filter(payment => !payment.automatic && ['initializing', 'pending', 'unknown'].includes(payment.status)) || [];
+  // A first-term checkout whose payment failed, expired or never started: it holds no seats
+  // and can be continued or discarded. One with a payment in progress shows above instead.
+  const stalled = data?.invoices.filter(invoice => invoice.purpose === 'initial' && invoice.status === 'open' && !unfinished.some(row => row.invoice_id === invoice.invoice_id)) || [];
+  const lastPayment = (invoiceId: string) => data?.payments.find(row => row.invoice_id === invoiceId);
   const payment = { providers: data?.providers || [], provider, autoRenew, busy, onProvider: (key: string) => { setProvider(key); setAutoRenew(false); }, onAutoRenew: setAutoRenew };
   return <div className={embedded ? '' : 'min-h-screen bg-muted/40'}>
     {!embedded && <header className="border-b bg-background p-4"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3"><span className="font-montserrat font-bold text-primary">STECHAD</span><OrganizationSwitcher /><Button variant="outline" onClick={() => void logout()}>Sign out</Button></div></header>}
@@ -178,6 +185,10 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
       {data && unfinished.map(row => { const invoice = data.invoices.find(entry => entry.invoice_id === row.invoice_id); return <Notice tone="warn" key={row.payment_id}><div className="flex flex-wrap items-center justify-between gap-3">
         <p><span className="font-medium">Payment not finished</span>{invoice ? `: ${money(invoice.amount_minor, invoice.currency)} for ${invoice.plan_snapshot.name}` : ''} with {providerName(row.provider_key)}.</p>
         <div className="flex flex-wrap gap-2">{invoice?.status === 'open' && <Button size="sm" disabled={busy} onClick={() => void action(`invoices/${invoice.invoice_id}/payments`, { provider_key: row.provider_key, auto_renew: false }, '', { openCheckout: true })}>Continue payment</Button>}<Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${encodeURIComponent(row.reference)}/verify`, {}, '')}>Check payment status</Button></div>
+      </div></Notice>; })}
+      {data && stalled.map(invoice => { const last = lastPayment(invoice.invoice_id), via = last && data.providers.some(row => row.provider_key === last.provider_key) ? last.provider_key : provider; return <Notice tone="warn" key={invoice.invoice_id}><div className="flex flex-wrap items-center justify-between gap-3">
+        <div><p><span className="font-medium">Checkout not finished</span>: {money(invoice.amount_minor, invoice.currency)} for {invoice.plan_snapshot.name}.</p><p className="mt-0.5 text-muted-foreground">{last?.status === 'expired' ? 'The last payment expired with no money received.' : last ? 'The last payment did not go through.' : 'No payment was started.'} You can try again or discard it.</p></div>
+        <div className="flex flex-wrap gap-2">{via && <Button size="sm" disabled={busy} onClick={() => void action(`invoices/${invoice.invoice_id}/payments`, { provider_key: via, auto_renew: false }, '', { openCheckout: true })}>Continue payment</Button>}<Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`invoices/${invoice.invoice_id}/discard`, {}, 'Checkout discarded.')}>Discard checkout</Button></div>
       </div></Notice>; })}
       {loading && !data && <div className="space-y-4" role="status" aria-label="Loading billing…"><div className="h-56 animate-pulse rounded-xl bg-muted" /><div className="h-72 animate-pulse rounded-xl bg-muted" /></div>}
       {!loading && !data && !error && <Notice>Billing is available to organization owners and administrators. Your global account and other organizations remain available.</Notice>}
@@ -243,7 +254,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
               <div className="space-y-3 border-t bg-muted/20 px-4 py-3 text-sm">
                 <p className="break-all text-xs text-muted-foreground">Invoice {invoice.invoice_id}</p>
                 <ul className="space-y-1">{invoice.lines.map((line, index) => <li className="flex justify-between gap-3" key={index}><span>{line.description} · {line.quantity} × {money(line.unit_amount_minor, invoice.currency)}</span><span className="tabular-nums">{money(line.amount_minor, invoice.currency)}</span></li>)}</ul>
-                {data.payments.filter(payment => payment.invoice_id === invoice.invoice_id).map(payment => <div className="flex flex-wrap items-center gap-3" key={payment.payment_id}><p>{sentence(payment.provider_key)} · {sentence(payment.status)}{payment.automatic ? ' · automatic' : ''}{payment.mode === 'test' ? ' · test mode, no money moved' : ''}</p>{payment.status !== 'succeeded' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${payment.reference}/verify`, {}, 'Payment checked.')}>Check payment status</Button>}</div>)}
+                {data.payments.filter(payment => payment.invoice_id === invoice.invoice_id).map(payment => <div className="flex flex-wrap items-center gap-3" key={payment.payment_id}><p>{sentence(payment.provider_key)} · {sentence(payment.status)}{payment.status === 'expired' ? ' · no money received' : ''}{payment.automatic ? ' · automatic' : ''}{payment.mode === 'test' ? ' · test mode, no money moved' : ''}</p>{payment.status !== 'succeeded' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${payment.reference}/verify`, {}, 'Payment checked.')}>Check payment status</Button>}</div>)}
                 {invoice.status === 'open' && <Button size="sm" disabled={busy} onClick={() => { setAutoRenew(false); setPaying(invoice); }}>Pay {money(invoice.amount_minor, invoice.currency)}</Button>}
               </div>
             </details></li>)}</ul>}
