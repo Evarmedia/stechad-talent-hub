@@ -71,21 +71,36 @@
 .hr-sidebar-context { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 13px; color: #6b7280; }
 .hr-sidebar-role { border-radius: 999px; background: rgb(139 0 0 / .08); color: #8b0000; padding: 1px 8px; font-weight: 500; }
 
-/* Organization console: products and organization pages in one sidebar (replaces Workspace/Products tabs). */
-.console { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: calc(100vh - 81px); border-top: 1px solid #e5e7eb; }
-.console-sidebar { padding: 20px 12px; border-right: 1px solid #e5e7eb; background: #fff; }
-.console-heading { margin: 0 12px 8px; color: #6b7280; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
-.console-heading + .console-group { margin-bottom: 24px; }
-.console-group { display: flex; flex-direction: column; gap: 2px; }
-.console-link { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #374151; font-size: 15px; text-decoration: none; transition: background-color 150ms ease-out, color 150ms ease-out; }
-.console-link svg { width: 18px; height: 18px; flex-shrink: 0; }
-.console-link span { flex: 1; min-width: 0; }
-.console-link small { color: #6b7280; font-size: 12px; }
-.console-link .console-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #8b0000; color: #fff; font-weight: 600; text-align: center; }
-.console-link:hover { background: #f3f4f6; }
-.console-link:focus-visible { outline: 2px solid #8b0000; outline-offset: 2px; }
-.console-link.active { background: #8b00001a; color: #8b0000; font-weight: 600; }
-.console-note { padding: 0 12px; color: #6b7280; font-size: 14px; }
+/* Organization console: products and organization pages in one dark sidebar that matches HR's console rail.
+   Open, it shows headings and labels; folded, it is the 4rem rail. */
+.console { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: calc(100vh - 81px); border-top: 1px solid #e5e7eb; }
+.console-sidebar { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; gap: 4px; width: 15rem; height: calc(100vh - 81px); padding: 12px; overflow: hidden auto; background: #111827; transition: width 200ms ease-out; }
+.console-sidebar.folded { width: 4rem; }
+.console-sidebar-top { display: flex; justify-content: flex-end; min-height: 40px; margin-bottom: 8px; }
+.console-sidebar.folded .console-sidebar-top { justify-content: center; }
+.console-toggle { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; color: rgb(255 255 255 / .7); transition: background-color 150ms, color 150ms; }
+.console-toggle:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.console-toggle svg { width: 20px; height: 20px; }
+.console-heading { margin: 16px 12px 6px; color: rgb(255 255 255 / .5); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.console-sidebar-top + .console-heading { margin-top: 0; }
+.console-divider { display: none; flex: none; width: 32px; height: 1px; margin: 8px auto; background: rgb(255 255 255 / .2); }
+.console-group { display: flex; flex-direction: column; gap: 4px; }
+.console-link { position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 12px; color: rgb(255 255 255 / .75); font-size: 15px; white-space: nowrap; text-decoration: none; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.console-link svg { width: 20px; height: 20px; flex-shrink: 0; }
+.console-link span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.console-link small { color: rgb(255 255 255 / .45); font-size: 12px; font-weight: 400; }
+.console-link.muted { color: rgb(255 255 255 / .4); }
+.console-link:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.console-link:focus-visible, .console-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.console-link.active { background: #8b0000; color: #fff; font-weight: 600; }
+.console-link.active::before { content: ""; position: absolute; left: -12px; width: 4px; height: 24px; border-radius: 0 4px 4px 0; background: #fff; }
+.console-link .console-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #8b0000; color: #fff; font-size: 11px; font-weight: 600; text-align: center; box-shadow: 0 0 0 2px #111827; }
+.console-link.active .console-count { background: #fff; color: #8b0000; }
+.console-note { padding: 0 12px; color: rgb(255 255 255 / .6); font-size: 13px; }
+.console-sidebar.folded .console-heading, .console-sidebar.folded .console-note, .console-sidebar.folded .console-link span, .console-sidebar.folded .console-link small:not(.console-count) { display: none; }
+.console-sidebar.folded .console-divider { display: block; }
+.console-sidebar.folded .console-link { width: 40px; justify-content: center; margin: 0 auto; padding: 0; }
+.console-sidebar.folded .console-count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; line-height: 16px; }
 .console-page { min-width: 0; background: #f9fafb; }
 /* Pages centre in the space beside the sidebar, so wide screens keep even margins. */
 .console-main { max-width: 72rem; margin: 0 auto; padding: 40px; }
@@ -98,11 +113,15 @@
 .console-tabs a:hover { color: #1a1a1a; }
 .console-tabs a.active { border-color: #8b0000; color: #8b0000; font-weight: 600; }
 @media (max-width: 767px) {
+  /* Phones: a dark horizontal strip with labels, whatever the folded choice. */
   .console { grid-template-columns: minmax(0, 1fr); }
-  .console-sidebar { display: flex; gap: 4px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid #e5e7eb; overflow-x: auto; }
-  .console-heading, .console-note { display: none; }
-  .console-group, .console-heading + .console-group { flex-direction: row; margin: 0; }
-  .console-group + .console-heading { display: block; width: 1px; height: 24px; margin: auto 4px; padding: 0; overflow: hidden; background: #e5e7eb; color: transparent; }
-  .console-link { white-space: nowrap; min-height: 36px; }
+  .console-sidebar, .console-sidebar.folded { position: static; flex-direction: row; align-items: center; width: auto; height: auto; padding: 8px 12px; overflow-x: auto; }
+  .console-sidebar-top, .console-heading, .console-note { display: none; }
+  .console-group { flex-direction: row; }
+  .console-divider, .console-sidebar.folded .console-divider { display: block; width: 1px; height: 24px; margin: 0 4px; }
+  .console-link, .console-sidebar.folded .console-link { width: auto; height: 36px; margin: 0; padding: 0 12px; }
+  .console-sidebar.folded .console-link span, .console-sidebar.folded .console-link small:not(.console-count) { display: inline; }
+  .console-sidebar.folded .console-count { position: static; }
+  .console-link.active::before { display: none; }
   .console-main, .console-page .workspace-page { padding: 24px 16px; }
 }
