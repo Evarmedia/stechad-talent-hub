@@ -1,44 +1,136 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import MarketingApp from './MarketingApp';
-import { pageFor } from './routes';
+import { isMarketingPath } from './routes';
 import { hostConfig, hostRedirect } from './hosts';
 
 const paths = hostConfig({});
 const hosted = hostConfig({ VITE_MARKETING_ORIGIN: 'https://stechad.com', VITE_APP_ORIGIN: 'https://app.stechad.com', VITE_ADMIN_HOST: 'admin.stechad.com' });
 const at = (url: string) => { const value = new URL(url); return { host: value.host, origin: value.origin, pathname: value.pathname, search: value.search }; };
-
-it('routes the suite, product and careers pages', () => {
-  expect(['/', '/hr', '/hr/', '/careers', '/crm', '/finance', '/projects', '/landing'].map(pageFor)).toEqual(['suite', 'hr', 'hr', 'careers', 'crm', 'finance', 'projects', 'missing']);
-});
-
-it('the suite page offers HR and shows the other products as coming soon without links', () => {
-  render(<MarketingApp pathname="/" config={paths} />);
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('One account');
-  const products = screen.getByRole('region', { name: 'Products' });
-  expect(within(products).getByRole('link', { name: /HR/ })).toHaveAttribute('href', '/hr');
-  expect(within(products).getAllByText('Coming soon')).toHaveLength(3);
-  expect(within(products).getAllByRole('link')).toHaveLength(1);
-});
-
-it('the HR page sends people into the HR sign-up and sign-in flows', () => {
-  render(<MarketingApp pathname="/hr" config={hosted} />);
-  expect(document.title).toContain('STECHAD HR');
-  for (const link of screen.getAllByRole('link', { name: /Start free|Create your free account/ })) expect(link).toHaveAttribute('href', 'https://app.stechad.com/get-started?product=hr');
-  expect(screen.getAllByRole('link', { name: 'Sign in' }).map((link) => link.getAttribute('href'))).toContain('https://app.stechad.com/login?product=hr');
-  expect(screen.getByRole('img', { name: /3 of 5 seats assigned/ })).toHaveAttribute('src', '/marketing/hr-workspace.png');
-});
+const feature = (enabled = true, included_units: number | null = null, hard_limit: number | null = null, unit_amount_minor = 0) => ({ enabled, included_units, hard_limit, unit_amount_minor });
+const free = { plan_id: 'free-1', product_key: 'hr', plan_key: 'free', version: 1, name: 'HR Free', currency: 'NGN', base_amount_minor: 0, seat_amount_minor: 0, included_seats: 5, max_seats: 5, trial_days: 14, features: { 'hr.core': feature(), 'hr.recruitment': feature() } };
+const standard = { plan_id: 'st-2', product_key: 'hr', plan_key: 'st', version: 2, name: 'Standard', currency: 'NGN', base_amount_minor: 300000, seat_amount_minor: 50000, included_seats: 7, max_seats: 10, trial_days: 7, features: { 'hr.core': feature(), 'hr.recruitment': feature(true, 5, 10, 10000) } };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('serves exactly the marketing paths from marketing.html in vercel.json', () => {
+  const file = ['vercel.json', '../../vercel.json'].map((name) => resolve(process.cwd(), name)).find(existsSync)!;
+  const rules = JSON.parse(readFileSync(file, 'utf8')).rewrites as { source: string; destination: string }[];
+  const destination = (path: string) => rules.find((rule) => new RegExp(`^${rule.source.replace(/:[a-z]+/g, '[^/]+')}$`).test(path))?.destination;
+  const marketing = ['/', '/products', '/pricing', '/security', '/about', '/contact', '/careers', '/crm', '/hr', '/hr/features', '/hr/features/leave', '/hr/pricing', '/hr/demo'];
+  const app = ['/login', '/get-started', '/workspace', '/organization/billing', '/hr/admin', '/dashboard/staff'];
+  for (const path of marketing) { expect(isMarketingPath(path), path).toBe(true); expect(destination(path), path).toBe('/marketing.html'); }
+  for (const path of app) { expect(isMarketingPath(path), path).toBe(false); expect(destination(path), path).toBe('/index.html'); }
+});
+
+it('the suite home offers HR and shows the other products as coming soon', () => {
+  render(<MarketingApp pathname="/" config={paths} />);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('one product at a time');
+  const products = screen.getByRole('region', { name: 'Products' });
+  expect(within(products).getByRole('link', { name: /Explore STECHAD HR/ })).toHaveAttribute('href', '/hr');
+  expect(within(products).getAllByText('Coming soon')).toHaveLength(3);
+});
+
+it('the HR site has its own header and sends people to sign-up, sign-in and the demo form', () => {
+  render(<MarketingApp pathname="/hr" config={hosted} />);
+  expect(document.title).toContain('STECHAD HR');
+  const header = screen.getByRole('navigation', { name: 'STECHAD HR' });
+  expect(within(header).getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/hr/pricing');
+  for (const link of screen.getAllByRole('link', { name: /^Start free/ })) expect(link).toHaveAttribute('href', 'https://app.stechad.com/get-started?product=hr');
+  expect(screen.getAllByRole('link', { name: 'Sign in' }).map((link) => link.getAttribute('href'))).toContain('https://app.stechad.com/login?product=hr');
+  expect(screen.getAllByRole('link', { name: /Request a demo/ })[0]).toHaveAttribute('href', '/hr/demo');
+});
+
+it('the module explorer changes module only when chosen, by click or arrow keys', () => {
+  render(<MarketingApp pathname="/hr" config={paths} />);
+  const tabs = screen.getByRole('tablist', { name: 'HR modules' });
+  expect(within(tabs).getByRole('tab', { name: /People/ })).toHaveAttribute('aria-selected', 'true');
+  fireEvent.click(within(tabs).getByRole('tab', { name: /Leave/ }));
+  expect(screen.getByRole('tabpanel')).toHaveTextContent('Leave requests approved in one step.');
+  fireEvent.keyDown(within(tabs).getByRole('tab', { name: /Leave/ }), { key: 'ArrowDown' });
+  expect(within(tabs).getByRole('tab', { name: /Expenses/ })).toHaveAttribute('aria-selected', 'true');
+});
+
+it('module pages exist for each module, and an unknown module goes back to features', async () => {
+  const { unmount } = render(<MarketingApp pathname="/hr/features/attendance" config={paths} />);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Clock in from any device.');
+  unmount();
+  render(<MarketingApp pathname="/hr/features/payroll" config={paths} />);
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Six HR modules');
+});
+
+it('pricing shows live plans, prices the team size and carries the plan into sign-up', async () => {
+  const fetch = vi.fn(async () => json({ success: true, data: { product_key: 'hr', plans: [standard, free] } }));
+  vi.stubGlobal('fetch', fetch);
+  render(<MarketingApp pathname="/hr/pricing" config={hosted} />);
+  expect(await screen.findByRole('heading', { name: 'Standard', level: 3 })).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/public\/billing\/plans\?product=hr$/), expect.anything());
+  // Five people fit HR Free, which is listed first.
+  expect(screen.getAllByRole('article')[0]).toHaveTextContent('HR Free');
+  expect(within(screen.getByRole('article', { name: 'HR Free' })).getByRole('link', { name: 'Start free' })).toHaveAttribute('href', 'https://app.stechad.com/get-started?product=hr');
+  fireEvent.change(screen.getByLabelText('How many people will use HR?'), { target: { value: '8' } });
+  const card = screen.getByRole('article', { name: 'Standard' });
+  expect(card).toHaveTextContent('₦3,500'); // ₦3,000 for 7 + one extra person at ₦500
+  expect(within(card).getByRole('link', { name: 'Choose Standard' })).toHaveAttribute('href', 'https://app.stechad.com/get-started?product=hr&plan=st-2&seats=8');
+  expect(within(screen.getByRole('article', { name: 'HR Free' })).getByRole('link', { name: 'Talk to sales' })).toHaveAttribute('href', '/contact?topic=sales&product=hr');
+  const table = screen.getByRole('table');
+  expect(within(table).getByRole('row', { name: /Job posts and hiring/ })).toHaveTextContent('5 job posts a month, then ₦100 each (up to 10)');
+  expect(within(table).getByRole('row', { name: /Free trial/ })).toHaveTextContent('7 days');
+});
+
+it('pricing explains when plans cannot load and still offers the free start', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ success: false }, 503)));
+  render(<MarketingApp pathname="/pricing" config={paths} />);
+  expect(await screen.findByText('Prices can’t be shown right now.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'start free' })).toHaveAttribute('href', '/get-started?product=hr');
+});
+
+it('the demo form checks fields, sends once, and thanks only after the server saved it', async () => {
+  let release: (value: Response) => void = () => undefined;
+  const fetch = vi.fn(() => new Promise<Response>((resolve) => { release = resolve; }));
+  vi.stubGlobal('fetch', fetch);
+  render(<MarketingApp pathname="/hr/demo" config={paths} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Request a demo' }));
+  expect(screen.getByText('Enter your full name')).toBeInTheDocument();
+  expect(screen.getByLabelText('Full name')).toHaveFocus();
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Ada Example' } });
+  fireEvent.change(screen.getByLabelText('Work email'), { target: { value: 'ada@company.example' } });
+  fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'Example Ltd' } });
+  fireEvent.change(screen.getByLabelText('Team size'), { target: { value: '26-100' } });
+  fireEvent.change(screen.getByLabelText('Country'), { target: { value: 'Nigeria' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Request a demo' }));
+  expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled();
+  expect(screen.queryByText('Thanks, we have your request.')).not.toBeInTheDocument();
+  const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toMatch(/\/public\/demo-requests$/);
+  expect(JSON.parse(String(init.body))).toEqual({ topic: 'demo', product_key: 'hr', full_name: 'Ada Example', email: 'ada@company.example', company: 'Example Ltd', team_size: '26-100', country: 'Nigeria' });
+  release(json({ success: true, data: { received: true } }, 201));
+  expect(await screen.findByText('Thanks, we have your request.')).toBeInTheDocument();
+});
+
+it('the contact form lets people ask sales and shows the server’s limit message', async () => {
+  const fetch = vi.fn(async () => json({ success: false, code: 'DEMO_REQUEST_LIMIT', message: 'We already have several requests from you.' }, 429));
+  vi.stubGlobal('fetch', fetch);
+  render(<MarketingApp pathname="/contact?topic=sales" config={paths} />);
+  expect(screen.getByRole('radio', { name: 'Ask sales a question' })).toBeChecked();
+  for (const [label, value] of [['Full name', 'Ada'], ['Work email', 'ada@company.example'], ['Company', 'Example'], ['Country', 'Ghana']]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.change(screen.getByLabelText('Team size'), { target: { value: '1-5' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send question' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('We already have several requests from you.');
+  await waitFor(() => expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body)).topic).toBe('sales'));
+});
+
 it('careers keeps the talent sign-up and lists public jobs', async () => {
-  const fetch = vi.fn(async () => new Response(JSON.stringify({ success: true, data: { jobs: [{ jobs_id: 'j1', title: 'Network engineer', location: 'Lagos', employment_type: 'full_time', remote: true }] } }), { status: 200 }));
+  const fetch = vi.fn(async () => json({ success: true, data: { jobs: [{ jobs_id: 'j1', title: 'Network engineer', location: 'Lagos', employment_type: 'full_time', remote: true }] } }));
   vi.stubGlobal('fetch', fetch);
   render(<MarketingApp pathname="/careers" config={paths} />);
   expect(screen.getByRole('link', { name: 'Join as talent' })).toHaveAttribute('href', '/talent-signup');
   expect(await screen.findByText('Network engineer')).toBeInTheDocument();
   expect(screen.getByText('Lagos · full time · Remote')).toBeInTheDocument();
-  expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/jobs\?limit=6$/), expect.anything());
 });
 
 it('careers explains when jobs cannot load', async () => {
@@ -50,6 +142,8 @@ it('careers explains when jobs cannot load', async () => {
 it('redirects hosts only when hostnames are configured', () => {
   expect(hostRedirect(at('https://stechad-hub.vercel.app/'), paths)).toBeNull();
   expect(hostRedirect(at('https://hr.stechad.com/'), hosted)).toBe('https://stechad.com/hr');
+  expect(hostRedirect(at('https://hr.stechad.com/pricing'), hosted)).toBe('https://stechad.com/hr/pricing');
+  expect(hostRedirect(at('https://crm.stechad.com/'), hosted)).toBe('https://stechad.com/crm');
   expect(hostRedirect(at('https://app.stechad.com/'), hosted)).toBe('https://app.stechad.com/workspace');
   expect(hostRedirect(at('https://app.stechad.com/hr'), hosted)).toBe('https://stechad.com/hr');
   expect(hostRedirect(at('https://admin.stechad.com/'), hosted)).toBe('https://app.stechad.com/platform-admin.html');

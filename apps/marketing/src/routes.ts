@@ -1,10 +1,8 @@
-import { products, type ProductKey } from './content';
-
-export type PageKey = 'suite' | 'careers' | ProductKey | 'missing';
-export function pageFor(pathname: string): PageKey {
-  const path = pathname.replace(/\/+$/, '') || '/';
-  if (path === '/') return 'suite';
-  if (path === '/careers') return 'careers';
-  const product = products.find((entry) => `/${entry.key}` === path);
-  return product ? product.key : 'missing';
-}
+// Every path the marketing site serves. vercel.json and scripts/preview.mjs rewrite these to marketing.html;
+// the test checks they agree. Anything else belongs to the app.
+export const suitePaths = ['/', '/products', '/pricing', '/security', '/about', '/contact', '/careers', '/crm', '/finance', '/projects'];
+export const hrPaths = ['/hr', '/hr/features', '/hr/features/:module', '/hr/pricing', '/hr/demo'];
+export const isMarketingPath = (pathname: string) => {
+  const path = pathname.replace(/(.)\/+$/, '$1');
+  return suitePaths.includes(path) || path === '/hr' || /^\/hr\/(features(\/[a-z-]+)?|pricing|demo)$/.test(path);
+};
