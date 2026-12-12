@@ -256,7 +256,7 @@ Root workspace tests pass: 154 Vitest tests (customer 121, platform administrati
 - `/organization/products/:key` is the product page (`ProductPage`): icon, name, description, status chip and "You are {role}", with one primary action: **Open {product}** when the member has access, or **Set up {product}** for owners/admins when it is not activated (confirmed in a dialog; setting up assigns nobody). Below it, a guidance box names the next step for the current state (not set up, no role yet, subscription paused, suspended, unavailable).
 - Owners/admins of an activated product get tabs: **Overview** (your access, plan, seats), **Access** (`ProductAccess` embedded, at `/access`) and **Subscription** (plan, seats, status, link to Billing, at `/subscription`). Members see the Overview only; a tab URL falls back to it and never requests access data.
 - `/organization/members` holds the member directory, invitations and join code. `/organization/settings` keeps organization details, support access and leaving. Members see only a note on the members page.
-- Settings, members and billing use the product page's column (72 rem, 40 px padding; 16 px on phones) and the same Montserrat 32 px page title.
+- Settings, members and billing use the product page's column (72 rem, centred beside the sidebar, 40 px padding; 16 px on phones) and the same Montserrat 32 px page title.
 
 Evidence, 2026-12-12 (mocked API, real components): [product desktop](docs/console/product-desktop.png), [access tab](docs/console/access-desktop.png), [members](docs/console/members-desktop.png), [product 390 px](docs/console/product-mobile.png), [members 390 px](docs/console/members-mobile.png).
 
@@ -267,6 +267,25 @@ The header holds only the brand, the organization selector and the account menu.
 Below 768 px the rail is hidden. Its links appear as an "Organization" group at the bottom of HR's slide-out menu, which closes when one is chosen. Outside the console sidebar the organization's settings link reads "Organization settings", so it never clashes with HR's own "Settings". The rail, the console sidebar and the phone menu all read from `consoleLinks()` in `console.ts`, so they always agree.
 
 Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr-desktop.png), [HR phone menu, 390 px](docs/console/hr-mobile-menu.png).
+
+### Billing page
+
+`OrganizationBilling` sits in the console column under the title "Billing", with **Refresh billing** in the page header. It has five sections. Each is a card with an icon, a title and an optional note.
+
+- **HR subscription**: plan name, monthly price and a written-out status badge. Three tiles follow:
+  - Seats: "1 of 5 used" with a bar and the seats left to assign.
+  - Current period: shown as dates only, with "Renews …" or "Ends …".
+  - Renewal: Automatic or Manual.
+
+  Below the tiles come notices (no access, trial, grace period, cancellation, scheduled change) and usage rows with meters. The actions are ordered by risk: renewal toggle, Refresh HR access, and **Cancel at period end** last, set apart on the right in red text.
+- **Change plan** (**Choose a plan** when there is no subscription): HR plans as radio cards (`role="radiogroup"`, "HR plan") showing price per month, included seats, extra-seat price, maximum seats and trial. The current plan carries a "Current plan" badge. The seat count, its pricing note and the selected plan's features sit below, then **Review plan and price**. Prices shown on the page are the plan's list prices. The amount you confirm is always the server's quote, shown in the dialog with a total row.
+- **Payment method**: provider select, renewal-consent checkbox, and checkout status with "Continue to {provider}".
+- **Invoices and payments**: one row per invoice with plan, dates, amount and status badge. Expanding a row shows its lines, payments and a Pay button.
+- **Subscription history**: a short timeline showing five entries, with "Show all".
+
+Status colours: green for active or paid, blue for trial, amber for open, pending or past due, and grey for ended or void. The text always names the status.
+
+Evidence, 2026-12-12 (mocked API, real components): [billing desktop](docs/console/billing-desktop.png), [billing 390 px](docs/console/billing-mobile.png).
 
 ## Phase 1–6 remediation
 

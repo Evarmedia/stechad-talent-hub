@@ -22,10 +22,12 @@ function transport(handler: (url: string, body: Record<string, unknown>, method:
 it('opens billing without HR authority or requests and shows immutable plan and usage information', async () => {
   transport(url => { expect(url).toBe('/organizations/a/billing'); return summary(); });
   render(<App />);
-  expect(await screen.findByText('1 active seats / 5 purchased seats')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Organization billing' })).toBeInTheDocument();
-  expect(screen.getByText('HR projects created: 1 / 5 included')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Organization products' })).toBeInTheDocument();
+  expect(await screen.findByText('1 of 5 used')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Billing' })).toBeInTheDocument();
+  expect(screen.getByText('HR projects created')).toBeInTheDocument();
+  expect(screen.getByText('1 of 5 included')).toBeInTheDocument();
+  expect(screen.getByText(/^Renews /)).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: /HR Free/ })).toHaveAccessibleName(expect.stringContaining('Current plan'));
 });
 it('reviews server prices before starting an explicit trial and sends no client price or usage values', async () => {
   const writes: string[] = [];
@@ -36,8 +38,8 @@ it('reviews server prices before starting an explicit trial and sends no client 
     if (url.endsWith('/trial')) { expect(body).toEqual({ plan_id: 'paid', seats: 5 }); return {}; }
     throw new Error(`Unexpected billing request ${url}`);
   });
-  render(<App />); await screen.findByLabelText('HR plan');
-  fireEvent.change(screen.getByLabelText('HR plan'), { target: { value: 'paid' } }); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
+  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
   expect(writes).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   const confirm = await screen.findByRole('button', { name: 'Start 14-day trial' });
@@ -54,7 +56,7 @@ it('keeps expired billing reachable and creates hosted checkout with explicit re
     throw new Error(`Unexpected request ${url}`);
   });
   render(<App />); await screen.findByText(/Your records are retained/);
-  fireEvent.change(screen.getByLabelText('HR plan'), { target: { value: 'paid' } }); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
   fireEvent.click(screen.getByRole('checkbox', { name: /I agree to automatic monthly renewal/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' })); fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
   expect(await screen.findByRole('link', { name: 'Continue to Paystack' })).toHaveAttribute('href', 'https://checkout.paystack.com/example');
@@ -63,9 +65,9 @@ it('keeps expired billing reachable and creates hosted checkout with explicit re
 });
 it('rejects invalid selection with useful focus before requesting a quote', async () => {
   transport(url => { expect(url).toBe('/organizations/a/billing'); return summary(); });
-  render(<App />); await screen.findByLabelText('HR plan');
+  render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('Choose a plan'); expect(screen.getByLabelText('HR plan')).toHaveFocus();
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a plan'); expect(screen.getByRole('radio', { name: /HR Free/ })).toHaveFocus();
 });
 it('discards an old organization billing response after switching organizations', async () => {
   let release: ((value: BillingSummary) => void) | undefined;
@@ -99,7 +101,7 @@ it('offers each enabled provider and explains manual renewal for FairsurePay', a
   fireEvent.change(await screen.findByLabelText('Payment provider'), { target: { value: 'fairsure' } });
   expect(screen.getByRole('checkbox', { name: /I agree to automatic monthly renewal/ })).toBeDisabled();
   expect(screen.getByText(/Automatic renewal is not available with FairsurePay/)).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('HR plan'), { target: { value: 'paid' } }); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' })); fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
   expect(await screen.findByRole('link', { name: 'Continue to FairsurePay' })).toHaveAttribute('href', 'https://sandbox.fairsurepay.com/?ref=stechad_fs');
   expect(checkoutBody).toEqual({ plan_id: 'paid', seats: 5, provider_key: 'fairsure', auto_renew: false });
