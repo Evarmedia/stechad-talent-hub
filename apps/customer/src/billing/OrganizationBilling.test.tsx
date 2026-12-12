@@ -30,6 +30,9 @@ it('opens billing without HR authority or requests and shows immutable plan and 
   expect(screen.getByText('HR projects created')).toBeInTheDocument();
   expect(screen.getByText('1 of 5 included')).toBeInTheDocument();
   expect(screen.getByText(/^Next period starts /)).toBeInTheDocument();
+  expect(screen.getByText('No payment needed')).toBeInTheDocument();
+  expect(screen.queryByText('Pay each renewal invoice on this page')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /automatic renewal/ })).not.toBeInTheDocument();
   expect(screen.queryByText(/^Renews /)).not.toBeInTheDocument();
   expect(screen.getByRole('radio', { name: /HR Free/ })).toHaveAccessibleName(expect.stringContaining('Current plan'));
 });
