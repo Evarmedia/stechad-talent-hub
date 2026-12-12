@@ -262,7 +262,7 @@ it('counts down a trial, turns amber near the end, and hides trial offers from s
   render(<App />);
   expect(await screen.findByText('Trial · 2 days left')).toBeInTheDocument();
   expect(screen.getByText('2 days left')).toBeInTheDocument();
-  expect(screen.getByText(/Choose a plan before it ends to keep HR Professional/)).toBeInTheDocument();
+  expect(screen.getByText(/Keep HR Professional to continue after the trial; your remaining trial days carry over/)).toBeInTheDocument();
   expect(screen.queryByText(/-day free trial/)).not.toBeInTheDocument();
 });
 it('hides the trial offer from a person who used a trial in another organization', async () => {
@@ -274,4 +274,30 @@ it('explains an ended trial that does not fit HR Free', async () => {
   transport(url => { expect(url).toBe('/organizations/a/billing'); const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: paid, status: 'trial_expired', can_access: false, trial_used: true }; return result; });
   render(<App />);
   expect(await screen.findByText(/Your trial has ended and more people use HR than HR Free allows/)).toBeInTheDocument();
+});
+const trialing = () => { const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: paid, status: 'trialing', trial_used: true, seat_quantity: 5, trial_end: new Date(Date.now() + 9.5 * 86400000).toISOString() }; return result; };
+const keepQuote = { plan: paid, seats: 5, lines: [{ kind: 'plan', description: paid.name, quantity: 1, unit_amount_minor: 100000, amount_minor: 100000 }], amount_minor: 100000, currency: 'NGN', effective_at: null, trial_available: false, paid_until: '2027-01-21T09:00:00Z' };
+it('keeps the trialed plan from the trial notice, showing the trial days carry over, then pays', async () => {
+  const sent: unknown[] = [];
+  transport((url, body) => {
+    if (url === '/organizations/a/billing') return trialing();
+    sent.push({ url, body });
+    if (url.endsWith('/products/hr/quote')) return keepQuote;
+    if (url.endsWith('/products/hr/checkout')) return { reference: 'stechad_keep', status: 'pending', checkout_url: 'https://checkout.paystack.com/keep' };
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Keep HR Professional after my trial' }));
+  expect(await screen.findByRole('heading', { name: 'Keep HR Professional after your trial' })).toBeInTheDocument();
+  expect(screen.getByText(/Pay now and your remaining trial days carry over: this paid month runs until Jan 21, 2027/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^Pay / }));
+  await waitFor(() => expect(redirected).toEqual(['https://checkout.paystack.com/keep']));
+  expect(sent).toEqual([{ url: '/organizations/a/billing/products/hr/quote', body: { plan_id: paid.plan_id, seats: 5 } }, { url: '/organizations/a/billing/products/hr/checkout', body: { plan_id: paid.plan_id, seats: 5, provider_key: 'paystack', auto_renew: false } }]);
+});
+it('opens Keep once from a trial email link and tidies the address', async () => {
+  window.history.replaceState({}, '', '/organization/billing?organization=a&keep=1');
+  transport(url => url === '/organizations/a/billing' ? trialing() : url.endsWith('/products/hr/quote') ? keepQuote : (() => { throw new Error(`Unexpected request ${url}`); })());
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Keep HR Professional after your trial' })).toBeInTheDocument();
+  expect(window.location.search).toBe('');
 });

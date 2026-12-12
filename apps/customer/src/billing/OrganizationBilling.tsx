@@ -34,6 +34,9 @@ const historyLabels: Record<string, string> = {
   'payment_method.mode_retired': 'Automatic renewal skipped: the saved card was a test card. Pay the renewal invoice to continue.',
   'payment.expired': 'Payment expired: no payment arrived within 24 hours',
   'checkout.discarded': 'Unfinished checkout discarded',
+  'trial.kept': 'Plan kept after the trial; the remaining trial days carried over',
+  'trial.ended': 'Trial ended; moved to HR Free',
+  'trial.email_sent': 'Trial email sent to owners and the billing contact',
 };
 // Sandbox payments grant the plan in development; the label keeps them from passing as real revenue.
 function TestBadge() {
@@ -160,13 +163,35 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
     } catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setBusy(false); }
   };
-  const review = async () => {
-    if (!planId || !Number.isInteger(Number(seats)) || Number(seats) < 1) { notify.error('Choose a plan and enter a positive whole number of seats.'); (!planId ? document.querySelector<HTMLInputElement>('input[name="billing-plan"]') : document.getElementById('billing-seats'))?.focus(); return; }
+  const quoteFor = async (plan: string, count: number) => {
     const request = sequence.current; setBusy(true);
-    try { const response = await api.post(`${base}/products/hr/quote`, { plan_id: planId, seats: Number(seats) }); if (request === sequence.current) setQuote(response.data); }
+    try { const response = await api.post(`${base}/products/hr/quote`, { plan_id: plan, seats: count }); if (request === sequence.current) setQuote(response.data); }
     catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setBusy(false); }
   };
+  const review = async () => {
+    if (!planId || !Number.isInteger(Number(seats)) || Number(seats) < 1) { notify.error('Choose a plan and enter a positive whole number of seats.'); (!planId ? document.querySelector<HTMLInputElement>('input[name="billing-plan"]') : document.getElementById('billing-seats'))?.focus(); return; }
+    await quoteFor(planId, Number(seats));
+  };
+  // Keep the trialed plan: same plan and seats; the dialog shows the trial days carrying over.
+  const keepTrialPlan = (row: Subscription) => { setAutoRenew(false); void quoteFor(row.plan.plan_id, row.seat_quantity ?? row.plan.included_seats); };
+  // Trial emails link to ?organization=…&keep=1: switch to that organization, then open Keep once.
+  const keepRequested = useRef(new URLSearchParams(window.location.search).get('keep') === '1');
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('organization');
+    if (wanted && wanted !== activeOrganizationId && organizations?.some(row => row.organization_id === wanted)) void selectOrganization(wanted);
+  }, [activeOrganizationId, organizations, selectOrganization]);
+  useEffect(() => {
+    if (!keepRequested.current || !data) return;
+    const wanted = new URLSearchParams(window.location.search).get('organization');
+    if (wanted && wanted !== activeOrganizationId) return;
+    keepRequested.current = false;
+    const url = new URL(window.location.href); url.searchParams.delete('keep'); url.searchParams.delete('organization'); window.history.replaceState({}, '', url.pathname + url.search);
+    const row = data.subscriptions.find(entry => entry.product_key === 'hr');
+    if (row?.status === 'trialing') keepTrialPlan(row);
+    else notify.info('This trial has already ended or been kept. Choose a plan below.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, activeOrganizationId]);
   const hrPlans = data?.plans.filter(row => row.product_key === 'hr') || [];
   const [showHistory, setShowHistory] = useState(false);
   const history = data ? (showHistory ? data.history : data.history.slice(0, 5)) : [];
@@ -213,7 +238,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
                 : <Stat label="Renewal" value="No payment needed" detail="Free plans continue each period at no charge" />}
             </div>
             {!subscription.can_access && <Notice tone="danger">HR access is unavailable. Your records are retained; you can manage billing here.</Notice>}
-            {trial && <Notice tone={trial.urgent ? 'warn' : 'info'}><span className="font-medium">Trial · {trial.label}</span>, ends {day(subscription.trial_end!)}. Choose a plan before it ends to keep {subscription.plan.name}. Otherwise you move to HR Free if everyone using HR fits its seats, or HR access stops. A trial never turns into a paid plan by itself.</Notice>}
+            {trial && <Notice tone={trial.urgent ? 'warn' : 'info'}><div className="flex flex-wrap items-center justify-between gap-3"><p><span className="font-medium">Trial · {trial.label}</span>, ends {day(subscription.trial_end!)}. Keep {subscription.plan.name} to continue after the trial; your remaining trial days carry over. Otherwise you move to HR Free if everyone using HR fits its seats, or HR access stops. A trial never turns into a paid plan by itself.</p><Button size="sm" disabled={busy} onClick={() => keepTrialPlan(subscription)}>Keep {subscription.plan.name} after my trial</Button></div></Notice>}
             {subscription.status === 'trial_expired' && <Notice tone="warn">Your trial has ended and more people use HR than HR Free allows. Pay for a plan, or remove people from HR to move to HR Free.</Notice>}
             {subscription.grace_end && <Notice tone="warn">Payment grace period ends {day(subscription.grace_end)}.</Notice>}
             {ended ? <Notice tone="warn">Cancellation has taken effect. Choose a free plan or start a new paid term below.</Notice> : subscription.cancel_at_period_end && <Notice tone="warn">Cancellation is scheduled for the end of this period.</Notice>}
@@ -275,8 +300,8 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
           </> : <p className="text-sm text-muted-foreground">No subscription changes yet.</p>}
         </Section>
       </>}
-      {quote && <CheckoutDialog {...payment} title={`Confirm ${quote.plan.name}`} lines={quote.lines} total={quote.amount_minor} currency={quote.currency} totalLabel="Total per month"
-        description={`${quote.seats} product seats. ${quote.effective_at ? `Change takes effect ${day(quote.effective_at)} without proration.` : quote.amount_minor === 0 ? 'No payment is needed.' : 'A paid term starts only after your payment is verified.'}`}
+      {quote && <CheckoutDialog {...payment} title={quote.paid_until ? `Keep ${quote.plan.name} after your trial` : `Confirm ${quote.plan.name}`} lines={quote.lines} total={quote.amount_minor} currency={quote.currency} totalLabel="Total per month"
+        description={`${quote.seats} product seats. ${quote.paid_until ? `Pay now and your remaining trial days carry over: this paid month runs until ${day(quote.paid_until)}.` : quote.effective_at ? `Change takes effect ${day(quote.effective_at)} without proration.` : quote.amount_minor === 0 ? 'No payment is needed.' : 'A paid term starts only after your payment is verified.'}`}
         note="Metered usage may add the rates shown on the plan to a renewal invoice. Assignments and HR permissions remain separate from this subscription."
         warning={subscription?.plan.plan_key === 'legacy' && quote.plan.plan_key !== 'legacy' ? "You're on Preserved legacy HR with unlimited seats. Choosing this plan replaces it, and you can't switch back yourself. Only STECHAD support can restore it." : undefined}
         needsPayment={!quote.effective_at && quote.amount_minor > 0} onClose={() => setQuote(null)}

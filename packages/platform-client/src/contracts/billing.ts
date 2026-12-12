@@ -7,7 +7,7 @@ export type Line = { kind: string; description: string; quantity: number; unit_a
 export type Invoice = { invoice_id: string; product_key: string; purpose: string; status: string; amount_minor: number; currency: string; period_start: string; period_end: string; lines: Line[]; plan_snapshot: Plan; paid_at: string | null; mode?: PaymentMode | null };
 export type Payment = { payment_id: string; invoice_id: string; reference: string; status: string; provider_key: string; mode?: PaymentMode | null; automatic: boolean; checkout_url?: string | null; error_code?: string | null };
 export type BillingSummary = { subscriptions: Subscription[]; plans: Plan[]; providers: { provider_key: string; name: string; mode: string; automatic_renewal_available: boolean }[]; account: { email: string; trial_used?: boolean }; invoices: Invoice[]; history: { history_id: string; product_key: string; action: string; created_at: string }[]; payments: Payment[] };
-export type Quote = { plan: Plan; seats: number; amount_minor: number; currency: string; lines: Line[]; effective_at: string | null; trial_available: boolean };
+export type Quote = { plan: Plan; seats: number; amount_minor: number; currency: string; lines: Line[]; effective_at: string | null; trial_available: boolean; paid_until?: string | null };
 // Trial countdown: whole days left, rounded up; on its last calendar day it names the end time.
 export const trialLeft = (end: string, now = new Date()) => {
   const until = new Date(end), remaining = +until - +now;
