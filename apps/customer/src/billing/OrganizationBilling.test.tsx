@@ -132,6 +132,12 @@ it('labels a term, invoice and payment settled with test keys', async () => {
   expect(screen.getAllByText('Test payment')).toHaveLength(2);
   expect(screen.getByText('Paystack · Succeeded · test mode, no money moved')).toBeInTheDocument();
 });
+it('explains a renewal skipped because the saved card was a test card', async () => {
+  transport(() => ({ ...summary(), history: [{ history_id: 'h1', product_key: 'hr', action: 'payment_method.mode_retired', created_at: '2026-12-12T00:00:00Z' }] }));
+  render(<App />);
+  expect(await screen.findByText(/Automatic renewal skipped: the saved card was a test card/)).toBeInTheDocument();
+  expect(screen.queryByText('Payment method mode retired')).not.toBeInTheDocument();
+});
 it('shows no test label for a live-paid term', async () => {
   transport(() => { const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: paid, payment_mode: 'live' }; return result; });
   render(<App />);

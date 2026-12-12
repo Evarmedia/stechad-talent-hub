@@ -27,6 +27,10 @@ const toneFor = (status: string) => status === 'test' ? 'test' : ['active', 'suc
 function Badge({ status, children }: { status: string; children?: ReactNode }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tones[toneFor(status)]}`}>{children || sentence(status)}</span>;
 }
+// History actions whose generated wording would read as jargon.
+const historyLabels: Record<string, string> = {
+  'payment_method.mode_retired': 'Automatic renewal skipped: the saved card was a test card. Pay the renewal invoice to continue.',
+};
 // Sandbox payments grant the plan in development; the label keeps them from passing as real revenue.
 function TestBadge() {
   return <span title="Paid with test payment keys. No real money moved."><Badge status="test">Test payment</Badge></span>;
@@ -220,7 +224,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
 
         <Section title="Subscription history" icon={History}>
           {data.history.length ? <>
-            <ol className="relative space-y-3 border-l pl-5">{history.map(row => <li className="relative text-sm" key={row.history_id}><span className="absolute -left-[1.4rem] top-1.5 h-2 w-2 rounded-full bg-primary/60" aria-hidden="true" /><span className="font-medium">{sentence(row.action)}</span><span className="ml-2 text-muted-foreground">{day(row.created_at)}</span></li>)}</ol>
+            <ol className="relative space-y-3 border-l pl-5">{history.map(row => <li className="relative text-sm" key={row.history_id}><span className="absolute -left-[1.4rem] top-1.5 h-2 w-2 rounded-full bg-primary/60" aria-hidden="true" /><span className="font-medium">{historyLabels[row.action] || sentence(row.action)}</span><span className="ml-2 text-muted-foreground">{day(row.created_at)}</span></li>)}</ol>
             {data.history.length > 5 && <Button variant="ghost" size="sm" onClick={() => setShowHistory(value => !value)}>{showHistory ? 'Show fewer' : `Show all ${data.history.length}`}</Button>}
           </> : <p className="text-sm text-muted-foreground">No subscription changes yet.</p>}
         </Section>

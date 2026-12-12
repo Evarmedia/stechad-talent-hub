@@ -288,6 +288,8 @@ Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr
 - next to the plan name on each test-paid invoice row;
 - as "· test mode, no money moved" on the payment line inside the invoice.
 
+If a key switch means a saved test card can't be charged, the history reads "Automatic renewal skipped: the saved card was a test card. Pay the renewal invoice to continue."
+
 In platform admin, Payment providers shows "Test keys are not allowed in production" when the server refuses a provider's test keys.
 
 Status colours: green for active or paid, blue for trial, amber for open, pending or past due, and grey for ended or void. The text always names the status.
