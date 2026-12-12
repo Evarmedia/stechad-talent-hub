@@ -1,6 +1,7 @@
 import { can, canAny, isAdmin, workforcePermissions, isCustomEmployee, roleName, managedPermissions, canUseHRSurface, canVisitHRPath } from "../lib/permissions";
 
-import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@stechad/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@stechad/ui/sidebar";
+import { consoleLinks, useOptionalConsole } from "../../workspace/console";
 import { useChatContext } from "../hooks/contexts/ChatContext";
 import { useAuthContext } from "../../hooks/useAuthContext";
 import { Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, Settings, ShieldCheck, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
@@ -81,7 +82,12 @@ export function AppSidebar() {
   const { chats } = useChatContext();
   const unreadMessages = chats.reduce((total, chat) => total + (chat.unread_count || 0), 0);
   const { pathname } = useLocation();
-  const { user } = useAuthContext();
+  const { user, organizations, activeOrganizationId } = useAuthContext();
+  const organizationName = organizations?.find((row) => row.organization_id === activeOrganizationId)?.name;
+  const { isMobile, setOpenMobile } = useSidebar();
+  const consoleState = useOptionalConsole();
+  // On phones the console's icon rail is hidden, so its links live at the bottom of this menu.
+  const consoleMenu = isMobile && consoleState ? consoleLinks(consoleState) : null;
   const basePath = ["admin", "super_admin"].includes(user?.role) ? "/admin" : user?.role === "project_manager" ? "/dashboard/pm" : user?.role === "talent" ? "/dashboard/talent" : "/dashboard/staff";
   const roleMenu = isCustomEmployee(user) ? staffMenu : ["admin", "super_admin", "staff", "project_manager", "talent"].includes(user?.role) ? getRoleMenu(basePath) : [];
   const menu = roleMenu.filter((item) =>
@@ -95,26 +101,26 @@ export function AppSidebar() {
   if (managedPermissions(user) && !isAdmin(user)) {
     adminMenu.filter(item => canVisitHRPath(user, item.to) && canUseHRSurface(user, item.superAdminOnly ? ["super_admin"] : ["admin", "super_admin"]) && !["Messages", "Admin Profile", "Settings"].includes(item.label)).forEach(item => menu.push(item));
   }
-  menu.push({ icon: Settings, label: "Organization products", to: "/organization/products" });
   const activeMenuPath = menu
     .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
     .sort((first, second) => second.to.length - first.to.length)[0]?.to;
   
+  const roleLabel = isCustomEmployee(user) ? roleName(user)
+    : pathname.includes("/talent") ? "Talent"
+    : pathname.includes("/staff") ? "Staff"
+    : pathname.includes("/pm") ? "Project Manager"
+    : pathname.includes("/admin") ? "Admin"
+    : "Dashboard";
+
   return (
     <Sidebar className="hr-product-sidebar">
+      <SidebarHeader className="hr-sidebar-header">
+        <p className="hr-sidebar-product">HR</p>
+        <p className="hr-sidebar-context">{organizationName && <span>{organizationName}</span>}<span className="hr-sidebar-role">{roleLabel}</span></p>
+      </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>
-            {isCustomEmployee(user) ? roleName(user) : pathname.includes("/talent")
-              ? "Talent"
-              : pathname.includes("/staff")
-              ? "Staff"
-              : pathname.includes("/pm")
-              ? "Project Manager"
-              : pathname.includes("/admin")
-              ? "Admin"
-              : "Dashboard"}
-          </SidebarGroupLabel>
+          <SidebarGroupLabel className="sr-only">HR pages</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {menu.map((item) => {
@@ -141,6 +147,25 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        {consoleMenu && <SidebarGroup>
+          <SidebarGroupLabel>Organization</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {[...consoleMenu.products, ...consoleMenu.organization].map((link) => (
+                <SidebarMenuItem key={link.to}>
+                  <SidebarMenuButton asChild>
+                    <Link to={link.to} onClick={() => setOpenMobile(false)} className="flex items-center gap-2 hover:bg-red-100 hover:text-red-800">
+                      <link.icon className="w-4 h-4" />
+                      <span>{link.fullLabel || link.label}</span>
+                      {link.note && <span className="ml-auto text-xs text-muted-foreground">{link.note}</span>}
+                      {link.count ? <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-white" aria-label={`${link.count} waiting to join`}>{link.count}</span> : null}
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>}
       </SidebarContent>
     </Sidebar>
   );

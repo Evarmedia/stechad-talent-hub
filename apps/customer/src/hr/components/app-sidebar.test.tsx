@@ -1,10 +1,12 @@
-import { expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { SidebarProvider } from "@stechad/ui/sidebar";
+import { SidebarProvider, SidebarTrigger } from "@stechad/ui/sidebar";
+import type { Product } from "@stechad/platform-client/contracts/products";
+import { ConsoleContext, type ConsoleState } from "../../workspace/console";
 import type { PermissionUser } from "../lib/permissions";
 import { AppSidebar } from "./app-sidebar";
-const state = vi.hoisted(() => ({ user: { role: "admin", effective_permissions: ["*"] } as PermissionUser }));
+const state = vi.hoisted(() => ({ user: { role: "admin", effective_permissions: ["*"] } as PermissionUser, organizations: [{ organization_id: "a", name: "BinaryFrame" }], activeOrganizationId: "a" }));
 vi.mock("../../hooks/useAuthContext", () => ({ useAuthContext: () => state }));
 vi.mock("../hooks/contexts/ChatContext", () => ({ useChatContext: () => ({ chats: [] }) }));
 it.each(["admin", "super_admin"])("shows one Workforce and Settings destination for %s", (role) => {
@@ -38,4 +40,35 @@ it("gives custom roles the employee navigation and their saved name", () => {
   for (const name of ["Dashboard", "Attendance", "Leave", "KPIs", "Holidays & Birthdays", "Profile", "Messages", "Settings", "Manage workforce"]) expect(screen.getByRole("link", { name })).toBeInTheDocument();
   expect(screen.getByText("Finance Reviewer", { exact: true })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Workforce" })).not.toBeInTheDocument();
+});
+
+const consoleState: ConsoleState = {
+  catalog: { can_manage: true, products: [{ product_key: "hr", name: "HR", status: "available" }, { product_key: "crm", name: "CRM", status: "coming_soon" }] as Product[] },
+  loading: false, error: "", reload: () => {}, pendingJoins: 2,
+};
+const width = window.innerWidth;
+afterEach(() => { window.innerWidth = width; });
+
+it("heads the HR sidebar with the product, organization and role, without a duplicate products link", () => {
+  state.user = { role: "staff", effective_permissions: [] };
+  render(<MemoryRouter initialEntries={["/dashboard/staff"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
+  expect(screen.getByText("HR", { exact: true })).toBeInTheDocument();
+  expect(screen.getByText("BinaryFrame")).toBeInTheDocument();
+  expect(screen.getByText("Staff", { exact: true })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Organization products" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Organization", { exact: true })).not.toBeInTheDocument();
+});
+
+it("moves the console links into the HR menu on phones", async () => {
+  window.innerWidth = 390;
+  state.user = { role: "staff", effective_permissions: [] };
+  render(<MemoryRouter initialEntries={["/dashboard/staff"]}><ConsoleContext.Provider value={consoleState}><SidebarProvider><SidebarTrigger /><AppSidebar /></SidebarProvider></ConsoleContext.Provider></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+  const menu = await screen.findByRole("dialog");
+  expect(within(menu).getByText("Organization", { exact: true })).toBeInTheDocument();
+  expect(within(menu).getByRole("link", { name: /CRM\s*Soon/ })).toHaveAttribute("href", "/organization/products/crm");
+  expect(within(menu).getByRole("link", { name: /Members/ })).toHaveAttribute("href", "/organization/members");
+  expect(within(menu).getByLabelText("2 waiting to join")).toBeInTheDocument();
+  expect(within(menu).getByRole("link", { name: "Billing" })).toHaveAttribute("href", "/organization/billing");
+  expect(within(menu).getByRole("link", { name: "Organization settings" })).toHaveAttribute("href", "/organization/settings");
 });

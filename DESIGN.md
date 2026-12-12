@@ -90,7 +90,7 @@ Organization products uses the same quiet operational shell and bounded white ca
 
 ## Unified customer workspace (Phase 5)
 
-The selected horizontal design is `docs/phase5/selected-layout.png`; `future-products.png` is an illustrative future suite only. `WorkspaceHeader` owns common customer navigation and the existing native organization selector. Its adjacent product menu loads current access on opening and provides a workspace return. The Workspace home and Products tabs were later replaced by the organization console (see "Organization console" below). No fictional counts, cross-product charts or active future products appear in the application.
+The selected horizontal design is `docs/phase5/selected-layout.png`; `future-products.png` is an illustrative future suite only. `WorkspaceHeader` owns common customer navigation and the existing native organization selector. (The adjacent product menu was later removed; products are reached from the organization console and HR's icon rail.) The Workspace home and Products tabs were later replaced by the organization console (see "Organization console" below). No fictional counts, cross-product charts or active future products appear in the application.
 
 `apps/customer/src/workspace/workspace.css` maps the existing palette and spacing to the approved composition. Desktop uses a full-width white surface, a compact selector/account row and horizontal navigation. Narrow screens wrap selectors into two columns, keep navigation in its own horizontal scroll area and stack the product/subscription areas. Page overflow must never hide organization or account controls. HR's fixed sidebar uses the measured shared-header height so it cannot cover global navigation. Existing feature panels retain their scroll owners.
 
@@ -177,7 +177,7 @@ Internal Products navigation requires `platform.products.read`; provisioning and
 
 `/workspace`, `/organization/products[/:key[/access|/subscription]]`, `/organization/members`, `/organization/settings`, `/organization/billing` and `/settings` share customer navigation outside HR providers. Workspace is the authenticated default; `/dashboard` remains a compatibility HR entry. Explicit sign-in destinations are preserved, including one-use same-origin Google destination state. Internal administration remains a separate entry without customer navigation or tenant headers.
 
-The product menu fetches the selected organization's catalog when opened. It can open only available, assigned, implemented products; other choices explain unavailable/coming-soon state. Opening HR, including browser-history transitions, refreshes the session projection before private providers mount. Organization switches unmount old workspace/HR state and clear caches/sockets before the new context renders. Manager-only subscription metadata appears only when supplied by the authenticated API; workspace never fetches private HR records or full billing histories. Ordinary members see their own product access instead.
+Product choice now lives in the organization console (see below); the header product menu is gone. Opening HR, including browser-history transitions, refreshes the session projection before private providers mount. Organization switches unmount old workspace/HR state and clear caches/sockets before the new context renders. Manager-only subscription metadata appears only when supplied by the authenticated API; workspace never fetches private HR records or full billing histories. Ordinary members see their own product access instead.
 
 Organization settings uses pessimistic writes and confirmations for role/membership changes and leaving. Invitations explicitly request membership only. Names, status, seats and ownership are validated again on the backend. Failed saves retain the entered values; missing access never offers privilege escalation. Global account security stays reachable without an HR profile. HR preferences remain tenant-scoped, including response invalidation on organization switch.
 
@@ -258,7 +258,15 @@ Root workspace tests pass: 154 Vitest tests (customer 121, platform administrati
 - `/organization/members` holds the member directory, invitations and join code. `/organization/settings` keeps organization details, support access and leaving. Members see only a note on the members page.
 - Settings, members and billing use the product page's column (72 rem, 40 px padding; 16 px on phones) and the same Montserrat 32 px page title.
 
-Evidence, 2026-12-12 (mocked API, real components): [product desktop](docs/console/product-desktop.png), [access tab](docs/console/access-desktop.png), [members](docs/console/members-desktop.png), [product 390 px](docs/console/product-mobile.png), [members 390 px](docs/console/members-mobile.png). The HR shell still uses its own navigation until the console wraps HR too.
+Evidence, 2026-12-12 (mocked API, real components): [product desktop](docs/console/product-desktop.png), [access tab](docs/console/access-desktop.png), [members](docs/console/members-desktop.png), [product 390 px](docs/console/product-mobile.png), [members 390 px](docs/console/members-mobile.png).
+
+### HR inside the console
+
+The header holds only the brand, the organization selector and the account menu. Inside HR, `ConsoleRail` is a 64 px dark (`#111827`) icon rail left of HR's own sidebar. It lists the products, a divider, then Members (with the pending-join count), Billing and Organization settings, with the same visibility rules as the console sidebar. Every item links to its console page; HR is marked as the current page (burgundy tile and a white edge marker). Coming-soon products are dimmed. Each icon has a tooltip and an accessible name such as "CRM (coming soon)" or "Members, 2 waiting to join". HR's sidebar sits to the right of the rail and is headed "HR", the organization name and the role. Its "Organization products" link is gone.
+
+Below 768 px the rail is hidden. Its links appear as an "Organization" group at the bottom of HR's slide-out menu, which closes when one is chosen. Outside the console sidebar the organization's settings link reads "Organization settings", so it never clashes with HR's own "Settings". The rail, the console sidebar and the phone menu all read from `consoleLinks()` in `console.ts`, so they always agree.
+
+Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr-desktop.png), [HR phone menu, 390 px](docs/console/hr-mobile-menu.png).
 
 ## Phase 1–6 remediation
 
@@ -274,4 +282,4 @@ Interaction contracts: the platform support request is a `noValidate` form with 
 
 Verification, 2026-12-11 (Phase 1–6 remediation): marketing pages were captured from the composed production build at 1440 px wide and 390 px mobile. See [suite](docs/remediation/marketing-suite-desktop.png), [HR](docs/remediation/marketing-hr-desktop.png), [HR mobile](docs/remediation/marketing-hr-mobile.png) and [careers](docs/remediation/marketing-careers-desktop.png). The careers capture shows the jobs failure state, because no API ran during capture. Visual review found no P0–P2 issues. The authenticated screens (`/get-started`, join codes, support access, provider switches) are verified by component tests against the real API contracts, not by browser captures. Browser capture against a live API remains a follow-up.
 
-Gates: `npm test` runs typecheck, lint (0 errors, ceiling of 14 warnings; the remaining effect-dependency warnings were left alone because changing them risks behavior changes), the ownership checks and all workspace tests (marketing 6, platform client 21, platform administration 18, customer 129). After the organization console: customer 137. CI runs the same gate plus the build.
+Gates: `npm test` runs typecheck, lint (0 errors, ceiling of 14 warnings; the remaining effect-dependency warnings were left alone because changing them risks behavior changes), the ownership checks and all workspace tests (marketing 6, platform client 21, platform administration 18, customer 129). After the organization console: customer 137; with HR inside it: customer 140. CI runs the same gate plus the build.
