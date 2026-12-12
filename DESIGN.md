@@ -270,7 +270,7 @@ Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr
 
 ### Billing page
 
-`OrganizationBilling` sits in the console column under the title "Billing", with **Refresh billing** in the page header. It has five sections. Each is a card with an icon, a title and an optional note.
+`OrganizationBilling` sits in the console column under the title "Billing", with **Refresh billing** in the page header. It has four sections. Each is a card with an icon, a title and an optional note.
 
 - **HR subscription**: plan name, monthly price and a written-out status badge. Three tiles follow:
   - Seats: "1 of 5 used" with a bar and the seats left to assign.
@@ -278,8 +278,14 @@ Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr
   - Renewal: Automatic or Manual.
 
   Below the tiles come notices (no access, trial, grace period, cancellation, scheduled change) and usage rows with meters. The actions are ordered by risk: renewal toggle, Refresh HR access, and **Cancel at period end** last, set apart on the right in red text.
-- **Change plan** (**Choose a plan** when there is no subscription): HR plans as radio cards (`role="radiogroup"`, "HR plan") showing price per month, included seats, extra-seat price, maximum seats and trial. The current plan carries a "Current plan" badge. The seat count, its pricing note and the selected plan's features sit below, then **Review plan and price**. Prices shown on the page are the plan's list prices. The amount you confirm is always the server's quote, shown in the dialog with a total row.
-- **Payment method**: provider select, renewal-consent checkbox, and checkout status with "Continue to {provider}".
+- **Change plan** (**Choose a plan** when there is no subscription): HR plans as radio cards (`role="radiogroup"`, "HR plan") showing price per month, included seats, extra-seat price, maximum seats and trial. The current plan carries a "Current plan" badge. The seat count, its pricing note and the features appear only after a plan is picked, then **Review plan and price**. Prices shown on the page are the plan's list prices. The amount you confirm is always the server's quote, shown in the dialog with a total row.
+- **Checkout dialog** (not a section): choosing, reviewing and paying happen in one place. **Review plan and price** opens a dialog with the server's price lines and total. Payment fields appear only when money is due now, so a free plan, a change scheduled for renewal or a trial shows none. Those fields are a "Payment" group with:
+  - the provider, shown as text ("Paying with Paystack (test mode)") when there is one and as a select when there are several;
+  - the renewal-consent checkbox;
+  - one line saying payment finishes on the provider's page.
+
+  The primary button names the amount and the provider ("Pay ₦5,000.00 with Paystack"), and the button row stays pinned to the bottom so Pay is reachable on phones. Paying sends the browser straight to the provider's hosted checkout. An open invoice's **Pay** button opens the same dialog, with "Total due".
+- **Unfinished payment** (only when one exists): an amber notice under the page title, "Payment not finished: ₦X for {plan} with {provider}", with **Continue payment**, which reopens the same hosted checkout, and **Check payment status**. Status checks never redirect.
 - **Invoices and payments**: one row per invoice with plan, dates, amount and status badge. Expanding a row shows its lines, payments and a Pay button.
 - **Subscription history**: a short timeline showing five entries, with "Show all".
 

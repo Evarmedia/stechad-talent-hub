@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { useAuthContext } from '../hooks/useAuthContext';
 import OrganizationSwitcher from '../components/OrganizationSwitcher';
 import { Button } from '@stechad/ui/button';
-import { Check, ChevronDown, CreditCard, History, Layers, Receipt, RefreshCw, UsersRound } from 'lucide-react';
+import { Check, ChevronDown, History, Layers, Receipt, RefreshCw, UsersRound } from 'lucide-react';
 import { Input } from '@stechad/ui/input';
 import { Label } from '@stechad/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@stechad/ui/dialog';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
-import { type BillingSummary, type Plan, type Quote, type Payment, type Subscription, money } from '@stechad/platform-client/contracts/billing';
+import { type BillingSummary, type Invoice, type Line, type Plan, type Quote, type Payment, type Subscription, money } from '@stechad/platform-client/contracts/billing';
+import { redirect } from './redirect';
 const selectClass = 'min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm';
 
 // Billing shows calendar dates; the time of day is noise here (periods start and end at midnight UTC).
@@ -34,6 +35,25 @@ const historyLabels: Record<string, string> = {
 // Sandbox payments grant the plan in development; the label keeps them from passing as real revenue.
 function TestBadge() {
   return <span title="Paid with test payment keys. No real money moved."><Badge status="test">Test payment</Badge></span>;
+}
+// Review and pay in one place: price lines, then (only when money is due now) the
+// provider and renewal consent, then a Pay button that names both amount and provider.
+type CheckoutPayment = { providers: BillingSummary['providers']; provider: string; autoRenew: boolean; busy: boolean; onProvider: (key: string) => void; onAutoRenew: (value: boolean) => void };
+function CheckoutDialog({ title, description, lines, total, currency, totalLabel, note, needsPayment, onClose, onPay, children, providers, provider, autoRenew, busy, onProvider, onAutoRenew }: CheckoutPayment & { title: string; description: string; lines: Line[]; total: number; currency: string; totalLabel: string; note?: string; needsPayment: boolean; onClose: () => void; onPay: () => void; children?: ReactNode }) {
+  const chosen = providers.find(row => row.provider_key === provider);
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent className="max-h-[90dvh] overflow-y-auto">
+    <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
+    <dl className="divide-y rounded-lg border text-sm">{lines.map((line, index) => <div key={index} className="flex justify-between gap-3 px-4 py-2"><dt>{line.description}</dt><dd className="tabular-nums">{money(line.amount_minor, currency)}</dd></div>)}<div className="flex justify-between gap-3 bg-muted/40 px-4 py-2 font-semibold"><dt>{totalLabel}</dt><dd className="tabular-nums">{money(total, currency)}</dd></div></dl>
+    {needsPayment && (providers.length ? <fieldset className="space-y-3"><legend className="text-sm font-semibold">Payment</legend>
+      {providers.length === 1 && chosen ? <p className="text-sm">Paying with <span className="font-medium">{chosen.name}</span>{chosen.mode === 'test' ? ' (test mode)' : ''}</p>
+        : <div className="space-y-2"><Label htmlFor="billing-provider">Payment provider</Label><select id="billing-provider" value={provider} disabled={busy} className={selectClass} onChange={event => onProvider(event.target.value)}>{providers.map(row => <option key={row.provider_key} value={row.provider_key}>{row.name}{row.mode === 'test' ? ' (test mode)' : ''}</option>)}</select></div>}
+      <label className={`flex items-start gap-3 text-sm ${chosen?.automatic_renewal_available ? 'cursor-pointer' : 'opacity-70'}`}><input className="mt-0.5 h-4 w-4 accent-[#8B0000]" type="checkbox" checked={autoRenew} disabled={busy || !chosen?.automatic_renewal_available} onChange={event => onAutoRenew(event.target.checked)} /><span>I agree to automatic monthly renewal, including my selected seats and any metered usage charges, if this payment method supports reusable authorization.</span></label>
+      <p className="text-xs text-muted-foreground">{chosen && !chosen.automatic_renewal_available ? `Automatic renewal is not available with ${chosen.name}. Pay each renewal invoice from this page before the grace period ends.` : 'You can turn off automatic renewal at any time. Without it, each renewal needs another checkout payment.'} You finish paying on {chosen?.name || 'the provider'}'s secure page, then come back here.</p>
+    </fieldset> : <Notice>Online payment is not configured. Free plan management remains available.</Notice>)}
+    {note && <p className="text-xs text-muted-foreground">{note}</p>}
+    {/* Pinned so Pay stays reachable when the dialog scrolls on small screens. */}
+    <div className="sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap justify-end gap-2 border-t bg-background px-6 py-4"><Button variant="ghost" disabled={busy} onClick={onClose}>Back</Button>{children}{needsPayment && providers.length > 0 && <Button disabled={busy || !chosen} onClick={onPay}>Pay {money(total, currency)}{chosen ? ` with ${chosen.name}` : ''}</Button>}</div>
+  </DialogContent></Dialog>;
 }
 function Section({ title, description, icon: Icon, action, children }: { title: string; description?: ReactNode; icon: typeof Receipt; action?: ReactNode; children: ReactNode }) {
   return <section className="rounded-xl border bg-background shadow-sm">
@@ -82,16 +102,15 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
   const [error, setError] = useState(''), [message, setMessage] = useState('');
   const [planId, setPlanId] = useState(''), [seats, setSeats] = useState('5');
   const [provider, setProvider] = useState(''), [autoRenew, setAutoRenew] = useState(false);
-  const [quote, setQuote] = useState<Quote | null>(null), [checkout, setCheckout] = useState<Payment | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null), [paying, setPaying] = useState<Invoice | null>(null);
   const [reload, setReload] = useState(0);
   const sequence = useRef(0), callbackChecked = useRef('');
   const subscription = data?.subscriptions.find(row => row.product_key === 'hr');
   const selected = data?.plans.find(row => row.plan_id === planId);
-  const configuredProvider = data?.providers.find(row => row.provider_key === provider);
   useEffect(() => {
     document.title = 'Organization billing | STECHAD';
     const request = ++sequence.current;
-    setData(null); setLoading(true); setBusy(false); setError(''); setMessage(''); setQuote(null); setCheckout(null); setAutoRenew(false); setPlanId('');
+    setData(null); setLoading(true); setBusy(false); setError(''); setMessage(''); setQuote(null); setPaying(null); setAutoRenew(false); setPlanId('');
     void api.get(base).then(async response => {
       if (request !== sequence.current) return;
       const next = response.data as BillingSummary; setData(next); setProvider(next.providers[0]?.provider_key || '');
@@ -106,21 +125,28 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
           if (checked.data.status === 'succeeded') {
             const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data);
           }
-          setMessage(checked.data.status === 'succeeded' ? 'Payment confirmed.' : 'Payment is awaiting confirmation. You can check it again below.');
+          setMessage(checked.data.status === 'succeeded' ? 'Payment confirmed.' : 'Payment is awaiting confirmation. Check its status again in a moment.');
         } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
       }
     }).catch(cause => { if (request === sequence.current) setError(getErrorMessage(cause)); }).finally(() => { if (request === sequence.current) setLoading(false); });
     return () => { sequence.current = request + 1; };
   }, [base, reload, user?.user_id]);
-  const action = async (path: string, body: object, success: string) => {
+  // openCheckout: the response may carry a hosted checkout URL to send the browser to.
+  // Status checks never redirect, even though their response repeats that URL.
+  const action = async (path: string, body: object, success: string, { openCheckout = false } = {}) => {
     if (busy) return;
     const request = sequence.current; setBusy(true); setError(''); setMessage('');
     try {
       const response = await api.post(`${base}/${path}`, body);
       if (request !== sequence.current) return;
-      if (response.data?.reference) { setCheckout(response.data); setMessage(response.data.status === 'succeeded' ? 'Payment confirmed.' : 'Checkout is pending. Complete payment, then check its status below.'); if (response.data.status === 'succeeded') { const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data); } }
+      if (response.data?.reference) {
+        const payment = response.data as Payment;
+        if (openCheckout && payment.checkout_url && payment.status !== 'succeeded') { setQuote(null); setPaying(null); setMessage('Opening secure checkout…'); redirect.to(payment.checkout_url); return; }
+        setMessage(payment.status === 'succeeded' ? 'Payment confirmed.' : 'Payment is not confirmed yet. If you finished paying, check again in a minute.');
+        const refreshed = await api.get(base); if (request !== sequence.current) return; setData(refreshed.data);
+      }
       else { setMessage(success); setReload(value => value + 1); }
-      setQuote(null);
+      setQuote(null); setPaying(null);
     } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setBusy(false); }
   };
@@ -135,6 +161,9 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
   const [showHistory, setShowHistory] = useState(false);
   const history = data ? (showHistory ? data.history : data.history.slice(0, 5)) : [];
   const ended = subscription?.status === 'canceled';
+  const providerName = (key: string) => data?.providers.find(row => row.provider_key === key)?.name || sentence(key);
+  const unfinished = data?.payments.filter(payment => !payment.automatic && ['initializing', 'pending', 'unknown'].includes(payment.status)) || [];
+  const payment = { providers: data?.providers || [], provider, autoRenew, busy, onProvider: (key: string) => { setProvider(key); setAutoRenew(false); }, onAutoRenew: setAutoRenew };
   return <div className={embedded ? '' : 'min-h-screen bg-muted/40'}>
     {!embedded && <header className="border-b bg-background p-4"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3"><span className="font-montserrat font-bold text-primary">STECHAD</span><OrganizationSwitcher /><Button variant="outline" onClick={() => void logout()}>Sign out</Button></div></header>}
     <main id="workspace-main" tabIndex={-1} className={embedded ? 'console-main space-y-6' : 'mx-auto max-w-5xl space-y-6 p-4 md:p-8'}>
@@ -144,6 +173,10 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
       </div>
       {error && <Notice tone="danger" role="alert">{error}</Notice>}
       {message && <Notice role="status">{message}</Notice>}
+      {data && unfinished.map(row => { const invoice = data.invoices.find(entry => entry.invoice_id === row.invoice_id); return <Notice tone="warn" key={row.payment_id}><div className="flex flex-wrap items-center justify-between gap-3">
+        <p><span className="font-medium">Payment not finished</span>{invoice ? `: ${money(invoice.amount_minor, invoice.currency)} for ${invoice.plan_snapshot.name}` : ''} with {providerName(row.provider_key)}.</p>
+        <div className="flex flex-wrap gap-2">{invoice?.status === 'open' && <Button size="sm" disabled={busy} onClick={() => void action(`invoices/${invoice.invoice_id}/payments`, { provider_key: row.provider_key, auto_renew: false }, '', { openCheckout: true })}>Continue payment</Button>}<Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${encodeURIComponent(row.reference)}/verify`, {}, '')}>Check payment status</Button></div>
+      </div></Notice>; })}
       {loading && !data && <div className="space-y-4" role="status" aria-label="Loading billing…"><div className="h-56 animate-pulse rounded-xl bg-muted" /><div className="h-72 animate-pulse rounded-xl bg-muted" /></div>}
       {!loading && !data && !error && <Notice>Billing is available to organization owners and administrators. Your global account and other organizations remain available.</Notice>}
       {data && <>
@@ -186,22 +219,12 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
             {hrPlans.map(plan => <PlanCard key={plan.plan_id} plan={plan} checked={planId === plan.plan_id} current={subscription?.plan.plan_id === plan.plan_id && !ended} trialUsed={Boolean(subscription?.trial_used)} disabled={busy}
               onChoose={() => { setPlanId(plan.plan_id); setQuote(null); setSeats(String(Math.max(plan.included_seats, subscription?.seats_used || 1))); }} />)}
           </div> : <p className="text-sm text-muted-foreground">No plans are available right now.</p>}
-          <div className="grid items-end gap-4 sm:grid-cols-[12rem_1fr]">
+          {selected && <><div className="grid items-end gap-4 sm:grid-cols-[12rem_1fr]">
             <div className="space-y-2"><Label htmlFor="billing-seats">Product seats</Label><Input id="billing-seats" type="number" inputMode="numeric" min={Math.max(1, selected?.included_seats || 1)} max={selected?.max_seats || undefined} value={seats} disabled={busy} onChange={event => { setSeats(event.target.value); setQuote(null); }} /></div>
-            <p className="pb-2 text-sm text-muted-foreground">{selected ? `${selected.included_seats} included; each additional seat costs ${money(selected.seat_amount_minor, selected.currency)} per month${selected.max_seats !== null ? `, up to ${selected.max_seats} seats` : ''}.` : 'Choose a plan to see seat pricing.'}</p>
+            <p className="pb-2 text-sm text-muted-foreground">{`${selected.included_seats} included; each additional seat costs ${money(selected.seat_amount_minor, selected.currency)} per month${selected.max_seats !== null ? `, up to ${selected.max_seats} seats` : ''}.`}</p>
           </div>
-          {selected && Object.entries(selected.features).some(([, value]) => value.enabled) && <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">{Object.entries(selected.features).filter(([, value]) => value.enabled).map(([key, value]) => <li className="flex gap-2" key={key}><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /><span>{featureName(key)}{value.included_units !== null ? ` · ${value.included_units} included per period` : ''}{value.unit_amount_minor > 0 ? ` · ${money(value.unit_amount_minor, selected.currency)} per additional` : ''}{value.hard_limit !== null ? ` · limit ${value.hard_limit}` : ''}</span></li>)}</ul>}
+          {Object.entries(selected.features).some(([, value]) => value.enabled) && <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">{Object.entries(selected.features).filter(([, value]) => value.enabled).map(([key, value]) => <li className="flex gap-2" key={key}><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /><span>{featureName(key)}{value.included_units !== null ? ` · ${value.included_units} included per period` : ''}{value.unit_amount_minor > 0 ? ` · ${money(value.unit_amount_minor, selected.currency)} per additional` : ''}{value.hard_limit !== null ? ` · limit ${value.hard_limit}` : ''}</span></li>)}</ul>}</>}
           <div className="flex justify-end border-t pt-4"><Button disabled={busy || !data.plans.length} onClick={() => void review()}>Review plan and price</Button></div>
-        </Section>
-
-        <Section title="Payment method" icon={CreditCard}>
-          {data.providers.length ? <>
-            <div className="max-w-md space-y-2"><Label htmlFor="billing-provider">Payment provider</Label><select id="billing-provider" value={provider} className={selectClass} onChange={event => { setProvider(event.target.value); setAutoRenew(false); }}>{data.providers.map(row => <option key={row.provider_key} value={row.provider_key}>{row.name}{row.mode === 'test' ? ' (test mode)' : ''}</option>)}</select></div>
-            <label className={`flex items-start gap-3 rounded-lg border p-4 text-sm ${configuredProvider?.automatic_renewal_available ? 'cursor-pointer' : 'opacity-70'}`}><input className="mt-0.5 h-4 w-4 accent-[#8B0000]" type="checkbox" checked={autoRenew} disabled={!configuredProvider?.automatic_renewal_available} onChange={event => setAutoRenew(event.target.checked)} /><span>I agree to automatic monthly renewal, including my selected seats and any metered usage charges, if this payment method supports reusable authorization.</span></label>
-            {configuredProvider && !configuredProvider.automatic_renewal_available && <p className="text-sm text-muted-foreground">Automatic renewal is not available with {configuredProvider.name}. Pay each renewal invoice from this page before the grace period ends.</p>}
-            <p className="text-xs text-muted-foreground">You can turn off automatic renewal at any time. Without consent or a reusable authorization, renewal requires another checkout payment.</p>
-          </> : <p className="text-sm text-muted-foreground">Online payment is not configured. Free plan management remains available.</p>}
-          {checkout && <Notice tone={checkout.status === 'succeeded' ? 'info' : 'warn'}><div className="flex flex-wrap items-center justify-between gap-3"><p>Payment status: <span className="font-medium">{sentence(checkout.status)}</span></p><div className="flex flex-wrap gap-2">{checkout.checkout_url && <a className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary/90" href={checkout.checkout_url}>Continue to {configuredProvider?.name || 'payment provider'}</a>}<Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${encodeURIComponent(checkout.reference)}/verify`, {}, 'Payment checked.')}>Check this payment</Button></div></div></Notice>}
         </Section>
 
         <Section title="Invoices and payments" icon={Receipt}>
@@ -217,7 +240,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
                 <p className="break-all text-xs text-muted-foreground">Invoice {invoice.invoice_id}</p>
                 <ul className="space-y-1">{invoice.lines.map((line, index) => <li className="flex justify-between gap-3" key={index}><span>{line.description} · {line.quantity} × {money(line.unit_amount_minor, invoice.currency)}</span><span className="tabular-nums">{money(line.amount_minor, invoice.currency)}</span></li>)}</ul>
                 {data.payments.filter(payment => payment.invoice_id === invoice.invoice_id).map(payment => <div className="flex flex-wrap items-center gap-3" key={payment.payment_id}><p>{sentence(payment.provider_key)} · {sentence(payment.status)}{payment.automatic ? ' · automatic' : ''}{payment.mode === 'test' ? ' · test mode, no money moved' : ''}</p>{payment.status !== 'succeeded' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void action(`payments/${payment.reference}/verify`, {}, 'Payment checked.')}>Check payment status</Button>}</div>)}
-                {invoice.status === 'open' && <Button size="sm" disabled={busy || !provider} onClick={() => void action(`invoices/${invoice.invoice_id}/payments`, { provider_key: provider, auto_renew: autoRenew }, 'Checkout opened.')}>Pay {money(invoice.amount_minor, invoice.currency)}</Button>}
+                {invoice.status === 'open' && <Button size="sm" disabled={busy} onClick={() => { setAutoRenew(false); setPaying(invoice); }}>Pay {money(invoice.amount_minor, invoice.currency)}</Button>}
               </div>
             </details></li>)}</ul>}
         </Section>
@@ -229,11 +252,17 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
           </> : <p className="text-sm text-muted-foreground">No subscription changes yet.</p>}
         </Section>
       </>}
-      {quote && <Dialog open onOpenChange={open => { if (!open && !busy) setQuote(null); }}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>Confirm {quote.plan.name}</DialogTitle><DialogDescription>{quote.seats} product seats. {quote.effective_at ? `Change takes effect ${day(quote.effective_at)} without proration.` : 'A paid term starts only after your payment is verified.'}</DialogDescription></DialogHeader>
-        <dl className="divide-y rounded-lg border text-sm">{quote.lines.map((line, index) => <div key={index} className="flex justify-between gap-3 px-4 py-2"><dt>{line.description}</dt><dd className="tabular-nums">{money(line.amount_minor, quote.currency)}</dd></div>)}<div className="flex justify-between gap-3 bg-muted/40 px-4 py-2 font-semibold"><dt>Total per month</dt><dd className="tabular-nums">{money(quote.amount_minor, quote.currency)}</dd></div></dl>
-        <p className="text-xs text-muted-foreground">Metered usage may add the rates shown on the plan to a renewal invoice. Assignments and HR permissions remain separate from this subscription.</p>
-        <div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" disabled={busy} onClick={() => setQuote(null)}>Back</Button>{quote.trial_available && <Button disabled={busy} variant="outline" onClick={() => void action('products/hr/trial', { plan_id: quote.plan.plan_id, seats: quote.seats }, 'Trial started.')}>Start {quote.plan.trial_days}-day trial</Button>}{quote.effective_at || quote.amount_minor === 0 ? <Button disabled={busy} onClick={() => void action('products/hr/changes', { plan_id: quote.plan.plan_id, seats: quote.seats }, 'Plan selection saved.')}>{quote.effective_at ? 'Schedule change at renewal' : 'Use free plan'}</Button> : <Button disabled={busy || !provider} onClick={() => void action('products/hr/checkout', { plan_id: quote.plan.plan_id, seats: quote.seats, provider_key: provider, auto_renew: autoRenew }, 'Checkout opened.')}>Continue to payment</Button>}</div>
-      </DialogContent></Dialog>}
+      {quote && <CheckoutDialog {...payment} title={`Confirm ${quote.plan.name}`} lines={quote.lines} total={quote.amount_minor} currency={quote.currency} totalLabel="Total per month"
+        description={`${quote.seats} product seats. ${quote.effective_at ? `Change takes effect ${day(quote.effective_at)} without proration.` : quote.amount_minor === 0 ? 'No payment is needed.' : 'A paid term starts only after your payment is verified.'}`}
+        note="Metered usage may add the rates shown on the plan to a renewal invoice. Assignments and HR permissions remain separate from this subscription."
+        needsPayment={!quote.effective_at && quote.amount_minor > 0} onClose={() => setQuote(null)}
+        onPay={() => void action('products/hr/checkout', { plan_id: quote.plan.plan_id, seats: quote.seats, provider_key: provider, auto_renew: autoRenew }, '', { openCheckout: true })}>
+        {quote.trial_available && <Button disabled={busy} variant="outline" onClick={() => void action('products/hr/trial', { plan_id: quote.plan.plan_id, seats: quote.seats }, 'Trial started.')}>Start {quote.plan.trial_days}-day trial</Button>}
+        {(quote.effective_at || quote.amount_minor === 0) && <Button disabled={busy} onClick={() => void action('products/hr/changes', { plan_id: quote.plan.plan_id, seats: quote.seats }, 'Plan selection saved.')}>{quote.effective_at ? 'Schedule change at renewal' : 'Use free plan'}</Button>}
+      </CheckoutDialog>}
+      {paying && <CheckoutDialog {...payment} title={`Pay invoice for ${paying.plan_snapshot.name}`} lines={paying.lines} total={paying.amount_minor} currency={paying.currency} totalLabel="Total due"
+        description={`${sentence(paying.purpose)} invoice for ${day(paying.period_start)} – ${day(paying.period_end)}.`} needsPayment onClose={() => setPaying(null)}
+        onPay={() => void action(`invoices/${paying.invoice_id}/payments`, { provider_key: provider, auto_renew: autoRenew }, '', { openCheckout: true })} />}
     </main>
   </div>;
 }
