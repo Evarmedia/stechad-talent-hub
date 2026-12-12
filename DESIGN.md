@@ -268,6 +268,25 @@ Below 768 px the rail is hidden. Its links appear as an "Organization" group at 
 
 Evidence, 2026-12-12 (mocked API, real components): [HR desktop](docs/console/hr-desktop.png), [HR phone menu, 390 px](docs/console/hr-mobile-menu.png).
 
+### Billing page
+
+`OrganizationBilling` sits in the console column under the title "Billing", with **Refresh billing** in the page header. It has five sections. Each is a card with an icon, a title and an optional note.
+
+- **HR subscription**: plan name, monthly price and a written-out status badge. Three tiles follow:
+  - Seats: "1 of 5 used" with a bar and the seats left to assign.
+  - Current period: shown as dates only, with "Renews …" or "Ends …".
+  - Renewal: Automatic or Manual.
+
+  Below the tiles come notices (no access, trial, grace period, cancellation, scheduled change) and usage rows with meters. The actions are ordered by risk: renewal toggle, Refresh HR access, and **Cancel at period end** last, set apart on the right in red text.
+- **Change plan** (**Choose a plan** when there is no subscription): HR plans as radio cards (`role="radiogroup"`, "HR plan") showing price per month, included seats, extra-seat price, maximum seats and trial. The current plan carries a "Current plan" badge. The seat count, its pricing note and the selected plan's features sit below, then **Review plan and price**. Prices shown on the page are the plan's list prices. The amount you confirm is always the server's quote, shown in the dialog with a total row.
+- **Payment method**: provider select, renewal-consent checkbox, and checkout status with "Continue to {provider}".
+- **Invoices and payments**: one row per invoice with plan, dates, amount and status badge. Expanding a row shows its lines, payments and a Pay button.
+- **Subscription history**: a short timeline showing five entries, with "Show all".
+
+Status colours: green for active or paid, blue for trial, amber for open, pending or past due, and grey for ended or void. The text always names the status.
+
+Evidence, 2026-12-12 (mocked API, real components): [billing desktop](docs/console/billing-desktop.png), [billing 390 px](docs/console/billing-mobile.png).
+
 ## Phase 1–6 remediation
 
 - **Marketing site** (`apps/marketing`, entry `marketing.html`): suite home `/`, HR product page `/hr`, `/careers` for talent, and coming-soon pages `/crm`, `/finance` and `/projects`. `/landing` redirects permanently to `/hr`. All copy lives in `src/content.ts` (brands "STECHAD" and "STECHAD HR"). It uses the same tokens as the apps and imports no `platform-client`. Hosts come from `VITE_MARKETING_ORIGIN`, `VITE_APP_ORIGIN` and `VITE_ADMIN_HOST`. When unset, everything works by path on one origin. Product subdomains redirect to their path, and `admin.` redirects to the app origin's `/platform-admin.html`, so sessions keep one origin.
