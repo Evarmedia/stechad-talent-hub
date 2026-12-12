@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import App from '../App';
 import api from '@stechad/platform-client/apiService';
-import type { BillingSummary, Plan } from '@stechad/platform-client/contracts/billing';
+import type { BillingSummary, Invoice, Plan } from '@stechad/platform-client/contracts/billing';
+import { redirect } from './redirect';
 const features = { 'hr.core': { enabled: true, included_units: null, hard_limit: null, unit_amount_minor: 0 }, 'hr.projects': { enabled: true, included_units: 5, hard_limit: 10, unit_amount_minor: 100 } };
 const paid: Plan = { plan_id: 'paid', product_key: 'hr', plan_key: 'pro', version: 1, name: 'HR Professional', currency: 'NGN', base_amount_minor: 100000, seat_amount_minor: 10000, included_seats: 3, max_seats: 20, trial_days: 14, grace_days: 7, features, visibility: 'public', available: true };
 const free = { ...paid, plan_id: 'free', plan_key: 'free', name: 'HR Free', base_amount_minor: 0, seat_amount_minor: 0, included_seats: 5, max_seats: 5 };
 const summary = (): BillingSummary => ({ subscriptions: [{ subscription_id: 'sub-a', product_key: 'hr', plan: free, status: 'active', stored_status: 'active', can_access: true, seat_quantity: 5, seats_used: 1, period_start: '2026-12-01T00:00:00Z', period_end: '2027-01-01T00:00:00Z', trial_end: null, trial_used: false, grace_end: null, auto_renew: false, has_payment_method: false, cancel_at_period_end: false, pending_plan: null, pending_seat_quantity: null, usage: { period_start: '2026-12-01T00:00:00Z', period_end: '2027-01-01T00:00:00Z', quantities: { 'hr.projects': 1 } } }], plans: [free, paid], providers: [{ provider_key: 'paystack', name: 'Paystack', mode: 'test', automatic_renewal_available: true }], account: { email: 'owner@example.test' }, invoices: [], payments: [], history: [] });
-beforeEach(() => { window.history.replaceState({}, '', '/organization/billing'); sessionStorage.clear(); api.setToken('billing-owner'); api.setOrganization('a'); });
+let redirected: string[] = [];
+beforeEach(() => { redirected = []; vi.spyOn(redirect, 'to').mockImplementation(url => { redirected.push(url); }); window.history.replaceState({}, '', '/organization/billing'); sessionStorage.clear(); api.setToken('billing-owner'); api.setOrganization('a'); });
 function transport(handler: (url: string, body: Record<string, unknown>, method: string) => unknown | Promise<unknown>) {
   api.api.defaults.adapter = async config => {
     let data: unknown;
@@ -57,9 +59,12 @@ it('keeps expired billing reachable and creates hosted checkout with explicit re
   });
   render(<App />); await screen.findByText(/Your records are retained/);
   fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  expect(screen.queryByRole('checkbox', { name: /I agree to automatic monthly renewal/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
+  expect(await screen.findByText('Paystack')).toBeInTheDocument(); expect(screen.queryByLabelText('Payment provider')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('checkbox', { name: /I agree to automatic monthly renewal/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' })); fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
-  expect(await screen.findByRole('link', { name: 'Continue to Paystack' })).toHaveAttribute('href', 'https://checkout.paystack.com/example');
+  fireEvent.click(screen.getByRole('button', { name: /^Pay .*1,200\.00 with Paystack$/ }));
+  await waitFor(() => expect(redirected).toEqual(['https://checkout.paystack.com/example']));
   expect(checkoutBody).toEqual({ plan_id: 'paid', seats: 5, provider_key: 'paystack', auto_renew: true });
   expect(screen.getByText(/Your records are retained/)).toBeInTheDocument();
 });
@@ -97,13 +102,14 @@ it('offers each enabled provider and explains manual renewal for FairsurePay', a
     if (url.endsWith('/checkout')) { checkoutBody = body; return { reference: 'stechad_fs', status: 'pending', checkout_url: 'https://sandbox.fairsurepay.com/?ref=stechad_fs', provider_key: 'fairsure' }; }
     throw new Error(`Unexpected request ${url}`);
   });
-  render(<App />);
+  render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
+  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   fireEvent.change(await screen.findByLabelText('Payment provider'), { target: { value: 'fairsure' } });
   expect(screen.getByRole('checkbox', { name: /I agree to automatic monthly renewal/ })).toBeDisabled();
   expect(screen.getByText(/Automatic renewal is not available with FairsurePay/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' })); fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
-  expect(await screen.findByRole('link', { name: 'Continue to FairsurePay' })).toHaveAttribute('href', 'https://sandbox.fairsurepay.com/?ref=stechad_fs');
+  fireEvent.click(screen.getByRole('button', { name: /^Pay .* with FairsurePay$/ }));
+  await waitFor(() => expect(redirected).toEqual(['https://sandbox.fairsurepay.com/?ref=stechad_fs']));
   expect(checkoutBody).toEqual({ plan_id: 'paid', seats: 5, provider_key: 'fairsure', auto_renew: false });
 });
 it('passes the Flutterwave transaction id back to the server when returning from checkout', async () => {
@@ -143,4 +149,55 @@ it('shows no test label for a live-paid term', async () => {
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'HR subscription' })).toBeInTheDocument();
   expect(screen.queryByText('Test payment')).not.toBeInTheDocument();
+});
+const openInvoice = (): Invoice => ({ invoice_id: 'i1', product_key: 'hr', purpose: 'renewal', status: 'open', amount_minor: 120000, currency: 'NGN', period_start: '2027-01-01T00:00:00Z', period_end: '2027-02-01T00:00:00Z', lines: [{ kind: 'plan', description: 'HR Professional', quantity: 1, unit_amount_minor: 120000, amount_minor: 120000 }], plan_snapshot: paid, paid_at: null });
+it('shows no seats or payment step before a plan is chosen, and no payment step for a scheduled change', async () => {
+  transport((url) => {
+    if (url === '/organizations/a/billing') { const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: paid }; return result; }
+    if (url.endsWith('/quote')) return { plan: free, seats: 5, currency: 'NGN', amount_minor: 0, lines: [], effective_at: '2027-01-01T00:00:00Z', trial_available: false };
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
+  expect(screen.queryByLabelText('Product seats')).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Payment method' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: /HR Free/ }));
+  expect(screen.getByLabelText('Product seats')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
+  expect(await screen.findByRole('button', { name: 'Schedule change at renewal' })).toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: 'Payment' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Pay / })).not.toBeInTheDocument();
+});
+it('pays an open invoice through the same checkout dialog', async () => {
+  let body: Record<string, unknown> | undefined;
+  transport((url, sent) => {
+    if (url === '/organizations/a/billing') return { ...summary(), invoices: [openInvoice()] };
+    if (url.endsWith('/invoices/i1/payments')) { body = sent; return { reference: 'stechad_inv', status: 'pending', checkout_url: 'https://checkout.paystack.com/inv', provider_key: 'paystack' }; }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText('HR Professional', { selector: '.truncate' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Pay .*1,200\.00$/ }));
+  expect(await screen.findByRole('heading', { name: 'Pay invoice for HR Professional' })).toBeInTheDocument();
+  expect(screen.getByText('Total due')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /^Pay .*1,200\.00 with Paystack$/ }));
+  await waitFor(() => expect(redirected).toEqual(['https://checkout.paystack.com/inv']));
+  expect(body).toEqual({ provider_key: 'paystack', auto_renew: false });
+});
+it('resumes an unfinished checkout from the top of the page, and status checks never redirect', async () => {
+  const calls: string[] = [];
+  transport((url, sent) => {
+    if (url === '/organizations/a/billing') return { ...summary(), invoices: [openInvoice()], payments: [{ payment_id: 'p1', invoice_id: 'i1', reference: 'stechad_open', status: 'pending', provider_key: 'paystack', automatic: false }] };
+    calls.push(url);
+    if (url.endsWith('/verify')) return { reference: 'stechad_open', status: 'pending', checkout_url: 'https://checkout.paystack.com/open' };
+    if (url.endsWith('/invoices/i1/payments')) { expect(sent).toEqual({ provider_key: 'paystack', auto_renew: false }); return { reference: 'stechad_open', status: 'pending', checkout_url: 'https://checkout.paystack.com/open' }; }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  render(<App />);
+  expect(await screen.findByText('Payment not finished')).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Check payment status' })[0]); // the banner's; the collapsed invoice row has the same action
+  expect(await screen.findByText(/Payment is not confirmed yet/)).toBeInTheDocument();
+  expect(redirected).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Continue payment' }));
+  await waitFor(() => expect(redirected).toEqual(['https://checkout.paystack.com/open']));
+  expect(calls).toEqual(['/organizations/a/billing/payments/stechad_open/verify', '/organizations/a/billing/invoices/i1/payments']);
 });
