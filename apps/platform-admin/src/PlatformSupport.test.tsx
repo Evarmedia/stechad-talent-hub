@@ -23,14 +23,19 @@ it('validates and sends a request with a reason, then reads an approved resource
   const posted: unknown[] = []; let grants: SupportGrant[] = [];
   api.api.defaults.adapter = async config => {
     if (config.method?.toLowerCase() === 'post') { expect(config.url).toBe(`/platform/organizations/${organizationId}/support-access`); posted.push(JSON.parse(config.data)); grants = [grant('active')]; return ok(config, { grant: grants[0] }); }
+    if (config.url === '/platform/organizations') return ok(config, { organizations: [{ organization_id: organizationId, name: 'Acme', slug: 'acme', status: 'active' }], pagination: {} });
     if (config.url?.endsWith('/people')) return ok(config, { grant: grants[0], resource: 'people', data: { people: [{ user: { email: 'ada@acme.test' } }] } });
     return ok(config, { grants });
   };
   render(<PlatformSupport identity={identity(['platform.support.read', 'platform.support.request'])} onAuthorizationChanged={() => {}} />);
   expect(await screen.findByText('You have no support access requests.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('valid organization ID'); expect(screen.getByLabelText('Organization ID')).toHaveFocus();
-  fireEvent.change(screen.getByLabelText('Organization ID'), { target: { value: organizationId } });
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose an organization.'); expect(screen.getByRole('combobox', { name: 'Organization' })).toHaveFocus();
+  fireEvent.focus(screen.getByRole('combobox', { name: 'Organization' }));
+  fireEvent.keyDown(await screen.findByRole('combobox', { name: 'Organization' }), { key: 'ArrowDown' });
+  await screen.findByRole('option', { name: /Acme/ });
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Organization' }), { key: 'Enter' });
+  expect(await screen.findByText('acme')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Minutes (15–60)'), { target: { value: '30' } });
   fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
   const dialog = await screen.findByRole('alertdialog');

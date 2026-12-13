@@ -1,5 +1,6 @@
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import ServerDataState from "../../../../components/ServerDataState";
+import CurrencyTotals from "../../../components/CurrencyTotals";
 import { useServerState } from "../../../../hooks/useServerState";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import AttendanceTimer from "../../../components/AttendanceTimer";
@@ -23,7 +24,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
-  Hash,
+  Wallet,
   MapPin,
   ReceiptText,
   TrendingUp,
@@ -201,8 +202,8 @@ const StaffDashboard = () => {
     },
     {
       label: "Expenses",
-      value: `#${Number(data?.summary?.expenseTotal || 0).toLocaleString()}`,
-      icon: Hash,
+      value: <CurrencyTotals totals={data?.summary?.expenseTotals} empty="No claims yet" />,
+      icon: Wallet,
     },
     {
       label: "KPI score",
@@ -234,7 +235,7 @@ const StaffDashboard = () => {
         {stats.map((stat) => (
           <Card key={stat.label}>
             <CardContent className='p-4 flex items-center justify-between'>
-              <div>
+              <div className='min-w-0'>
                 <p className='text-xs uppercase tracking-wide text-muted-foreground'>
                   {stat.label}
                 </p>

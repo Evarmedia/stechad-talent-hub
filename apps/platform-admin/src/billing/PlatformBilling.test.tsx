@@ -65,22 +65,50 @@ it('keeps the existing key when publishing a new version, even if the name chang
 it('puts an organization on Preserved legacy HR with a reason and toasts the result', async () => {
   const organizationId = '11111111-2222-4333-8444-555555555555', puts: { url?: string; data: unknown }[] = [];
   const legacy = { ...plan, plan_id: 'p-legacy', plan_key: 'legacy', name: 'Preserved legacy HR', visibility: 'internal', max_seats: null };
-  let onLegacy = false;
+  let onLegacy = false; const lookups: unknown[] = [];
+  window.history.replaceState({}, '', '/platform-admin.html?view=billing');
   api.setToken('billing-operator');
   api.api.defaults.adapter = async config => {
     const reply = (data: unknown) => ({ config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} });
     if (config.method === 'put') { puts.push({ url: config.url, data: JSON.parse(config.data) }); onLegacy = true; return reply({ legacy: true }); }
+    if (config.url === '/platform/organizations') { lookups.push(config.params); return reply({ organizations: [{ organization_id: organizationId, name: 'Acme Logistics', slug: 'acme', status: 'active' }], pagination: {} }); }
     if (config.url === `/platform/organizations/${organizationId}/billing`) return reply({ subscriptions: [{ subscription_id: 's1', product_key: 'hr', plan: onLegacy ? legacy : plan, status: 'active', stored_status: 'active', seats_used: 3, seat_quantity: onLegacy ? null : 5, period_end: '2027-01-01T00:00:00Z', auto_renew: false, pending_plan: null, pending_seat_quantity: null }], invoices: [], payments: [], history: [] });
     return reply({ plans: [], providers: [] });
   };
   render(<><PlatformBilling identity={identity(['platform.billing.read', 'platform.billing.provision'])} onAuthorizationChanged={() => {}} /><Toaster /></>);
-  fireEvent.change(screen.getByLabelText('Organization ID'), { target: { value: organizationId } });
-  fireEvent.click(screen.getByRole('button', { name: 'Load billing' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Put on Preserved legacy HR' }));
+  const picker = screen.getByRole('combobox', { name: 'Organization' });
+  fireEvent.focus(picker); fireEvent.change(picker, { target: { value: 'acme' } });
+  fireEvent.mouseDown(await screen.findByRole('option', { name: /Acme Logistics/ }));
+  expect(lookups).toContainEqual({ limit: 10, search: 'acme' });
+  expect(window.location.search).toContain(`organization=${organizationId}`);
+  expect(await screen.findByText('3 of 5 used')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Put on Preserved legacy HR' }));
+  expect(screen.getByText(/Acme Logistics moves to Preserved legacy HR now/)).toBeInTheDocument();
   expect(screen.getByText(/Paid time left on the current plan is dropped/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Founding customer' } });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm legacy plan' }));
   expect(await screen.findByText('Organization moved to Preserved legacy HR.')).toBeInTheDocument();
   expect(puts).toEqual([{ url: `platform/organizations/${organizationId}/billing/products/hr/legacy`, data: { enabled: true, reason: 'Founding customer' } }]);
   expect(await screen.findByRole('button', { name: 'End Preserved legacy HR' })).toBeInTheDocument();
+  expect(screen.getByText('Legacy')).toBeInTheDocument(); expect(screen.getByText('3 used · unlimited')).toBeInTheDocument();
+});
+it('reopens the organization named in the address and hides access controls from viewers', async () => {
+  const organizationId = '11111111-2222-4333-8444-555555555555', lookups: unknown[] = [];
+  window.history.replaceState({}, '', `/platform-admin.html?view=billing&organization=${organizationId}`);
+  api.setToken('billing-viewer');
+  api.api.defaults.adapter = async config => {
+    const reply = (data: unknown) => ({ config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} });
+    if (config.url === '/platform/organizations') { lookups.push(config.params); return reply({ organizations: [{ organization_id: organizationId, name: 'Acme Logistics', slug: 'acme', status: 'suspended' }], pagination: {} }); }
+    if (config.url === `/platform/organizations/${organizationId}/billing`) return reply({ subscriptions: [{ subscription_id: 's1', product_key: 'hr', plan, status: 'trialing', stored_status: 'trialing', seats_used: 2, seat_quantity: 5, period_end: '2027-01-01T00:00:00Z', trial_end: '2099-01-01T00:00:00Z', auto_renew: false, pending_plan: null, pending_seat_quantity: null }], invoices: [{ invoice_id: 'i1', product_key: 'hr', purpose: 'checkout', status: 'paid', amount_minor: 2500000, currency: 'NGN', period_start: '2026-12-01T00:00:00Z', period_end: '2027-01-01T00:00:00Z', lines: [], plan_snapshot: plan, paid_at: null }], payments: [], history: [] });
+    return reply({ plans: [], providers: [] });
+  };
+  render(<PlatformBilling identity={identity(['platform.billing.read'])} onAuthorizationChanged={() => {}} />);
+  expect(await screen.findByText('2 of 5 used')).toBeInTheDocument();
+  expect(lookups).toEqual([{ limit: 10, organization_id: organizationId }]);
+  expect(screen.getByText('Acme Logistics')).toBeInTheDocument(); expect(screen.getByText('suspended')).toBeInTheDocument();
+  expect(screen.getByText('Trial ends')).toBeInTheDocument(); expect(screen.getByText('₦25,000.00')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Preserved legacy HR|Suspend subscription/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Change organization' }));
+  expect(screen.getByRole('combobox', { name: 'Organization' })).toHaveFocus();
+  expect(window.location.search).not.toContain('organization=');
 });
