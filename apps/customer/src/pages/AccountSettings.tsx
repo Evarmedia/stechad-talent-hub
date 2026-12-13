@@ -1,4 +1,5 @@
 import SessionControls from "../components/SessionControls";
+import PasswordInput from "@stechad/ui/PasswordInput";
 import { Button } from "@stechad/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
 import { Input } from "@stechad/ui/input";
@@ -9,7 +10,6 @@ import { useAuthContext } from "../hooks/useAuthContext";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import apiService from "@stechad/platform-client/apiService";
 import { requestBrowserLocationPermission } from "../utils/locationPermission";
-import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -26,11 +26,7 @@ export default function AccountSettings({
     new_password: "",
     confirm_password: "",
   });
-  const [visiblePasswords, setVisiblePasswords] = useState({
-    old_password: false,
-    new_password: false,
-    confirm_password: false,
-  });
+  const [passwordFieldsKey, setPasswordFieldsKey] = useState(0);
   const [error, setError] = useState("");
   const changePreference = async (updates: Record<string, boolean>) => {
     setBusy(true);
@@ -88,11 +84,7 @@ export default function AccountSettings({
       apiService.setToken(result.data.token);
       apiService.setRefreshToken(result.data.refreshToken);
       setPassword({ old_password: "", new_password: "", confirm_password: "" });
-      setVisiblePasswords({
-        old_password: false,
-        new_password: false,
-        confirm_password: false,
-      });
+      setPasswordFieldsKey((current) => current + 1); // remount the fields so every password is hidden again
       toast({
         title: "Password changed",
         description: "Other sessions have been signed out.",
@@ -213,44 +205,23 @@ export default function AccountSettings({
                   ["confirm_password", "Confirm new password", "new-password"],
                 ] as const
               ).map(([key, label, autoComplete]) => (
-                <div key={key} className='space-y-2'>
+                <div key={`${key}-${passwordFieldsKey}`} className='space-y-2'>
                   <Label htmlFor={key}>{label}</Label>
-                  <div className='relative'>
-                    <Input
-                      id={key}
-                      type={visiblePasswords[key] ? "text" : "password"}
-                      autoComplete={autoComplete}
-                      required
-                      minLength={key === "old_password" ? 1 : 6}
-                      value={password[key]}
-                      onChange={(event) =>
-                        setPassword((current) => ({
-                          ...current,
-                          [key]: event.target.value,
-                        }))
-                      }
+                  <PasswordInput
+                    id={key}
+                    autoComplete={autoComplete}
+                    required
+                    minLength={key === "old_password" ? 1 : 6}
+                    value={password[key]}
+                    onChange={(event) =>
+                    setPassword((current) => ({
+                    ...current,
+                    [key]: event.target.value,
+                    }))
+                    }
                       disabled={busy}
-                      className='pr-10'
-                    />
-                    <button
-                      type='button'
-                      onClick={() =>
-                        setVisiblePasswords((current) => ({
-                          ...current,
-                          [key]: !current[key],
-                        }))
-                      }
-                      disabled={busy}
-                      aria-label={`${visiblePasswords[key] ? "Hide" : "Show"} ${label.toLowerCase()}`}
-                      className='absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground'
-                    >
-                      {visiblePasswords[key] ? (
-                        <EyeOff className='h-4 w-4' />
-                      ) : (
-                        <Eye className='h-4 w-4' />
-                      )}
-                    </button>
-                  </div>
+                      revealLabel={label.toLowerCase()}
+                  />
                 </div>
               ))}
               <Button disabled={busy}>

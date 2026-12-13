@@ -58,6 +58,7 @@
     "./ReasonDialog": "./src/ReasonDialog.tsx",
     "./LoadingScreen": "./src/LoadingScreen.tsx",
     "./SecretField": "./src/SecretField.tsx",
+    "./PasswordInput": "./src/PasswordInput.tsx",
     "./assets/stechad.png": "./src/assets/stechad.png",
     "./separator": "./src/components/separator.tsx",
     "./checkbox": "./src/components/checkbox.tsx",

@@ -16,7 +16,7 @@
       "destination": "/marketing.html"
     },
     {
-      "source": "/(products|pricing|security|about|contact|demo|careers|crm|finance|projects)",
+      "source": "/(products|pricing|security|about|contact|demo|careers|terms|privacy|crm|finance|projects)",
       "destination": "/marketing.html"
     },
     {

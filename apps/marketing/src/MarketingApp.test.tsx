@@ -20,7 +20,7 @@ it('serves exactly the marketing paths from marketing.html in vercel.json', () =
   const file = ['vercel.json', '../../vercel.json'].map((name) => resolve(process.cwd(), name)).find(existsSync)!;
   const rules = JSON.parse(readFileSync(file, 'utf8')).rewrites as { source: string; destination: string }[];
   const destination = (path: string) => rules.find((rule) => new RegExp(`^${rule.source.replace(/:[a-z]+/g, '[^/]+')}$`).test(path))?.destination;
-  const marketing = ['/', '/products', '/pricing', '/security', '/about', '/contact', '/careers', '/crm', '/hr', '/hr/features', '/hr/features/leave', '/hr/pricing', '/hr/demo'];
+  const marketing = ['/', '/products', '/pricing', '/security', '/about', '/contact', '/careers', '/terms', '/privacy', '/crm', '/hr', '/hr/features', '/hr/features/leave', '/hr/pricing', '/hr/demo'];
   const app = ['/login', '/get-started', '/workspace', '/organization/billing', '/hr/admin', '/dashboard/staff'];
   for (const path of marketing) { expect(isMarketingPath(path), path).toBe(true); expect(destination(path), path).toBe('/marketing.html'); }
   for (const path of app) { expect(isMarketingPath(path), path).toBe(false); expect(destination(path), path).toBe('/index.html'); }
@@ -149,4 +149,21 @@ it('redirects hosts only when hostnames are configured', () => {
   expect(hostRedirect(at('https://admin.stechad.com/'), hosted)).toBe('https://app.stechad.com/platform-admin.html');
   expect(hostRedirect(at('https://stechad.com/hr'), hosted)).toBeNull();
   expect(hostConfig({ VITE_APP_ORIGIN: 'http://evil.example' }).appOrigin).toBe('');
+});
+
+it('shows the Terms and the Privacy Policy with their version, contents and links to each other', () => {
+  const { unmount } = render(<MarketingApp pathname="/terms" config={paths} />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Terms and Conditions' })).toBeInTheDocument();
+  expect(screen.getByText(/Version 1 · Effective/)).toBeInTheDocument();
+  const contents = screen.getByRole('navigation', { name: 'On this page' });
+  expect(within(contents).getByRole('link', { name: 'Plans, trials and payment' })).toHaveAttribute('href', '#plans');
+  expect(screen.getByRole('heading', { level: 2, name: 'Law and disputes' })).toBeInTheDocument();
+  expect(within(contents).getByRole('link', { name: 'Read the Privacy Policy' })).toHaveAttribute('href', '/privacy');
+  unmount();
+  render(<MarketingApp pathname="/privacy" config={paths} />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'What we do not do' })).toBeInTheDocument();
+  const footer = screen.getByRole('contentinfo');
+  expect(within(footer).getByRole('link', { name: 'Terms and Conditions' })).toHaveAttribute('href', '/terms');
+  expect(within(footer).getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
 });

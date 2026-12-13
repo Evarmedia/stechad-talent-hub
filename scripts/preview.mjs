@@ -10,7 +10,7 @@ createServer(async (req, res) => {
     let url = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     // Mirrors vercel.json: public pages, the /landing redirect, then the app.
     if (url === '/landing') { res.writeHead(301, { Location: '/hr' }); return res.end(); }
-    if (/^\/(|products|pricing|security|about|contact|demo|careers|crm|finance|projects|hr|hr\/(features|features\/[a-z-]+|pricing|demo))$/.test(url.replace(/(.)\/$/, '$1'))) url = '/marketing.html';
+    if (/^\/(|products|pricing|security|about|contact|demo|careers|terms|privacy|crm|finance|projects|hr|hr\/(features|features\/[a-z-]+|pricing|demo))$/.test(url.replace(/(.)\/$/, '$1'))) url = '/marketing.html';
     else if (!path.extname(url)) url = '/index.html';
     const filename = path.resolve(root, '.' + url);
     if (!filename.startsWith(root + path.sep)) { res.writeHead(404); return res.end(); }
