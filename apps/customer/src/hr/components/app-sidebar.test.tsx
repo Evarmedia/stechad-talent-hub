@@ -44,7 +44,7 @@ it("gives custom roles the employee navigation and their saved name", () => {
 
 const consoleState: ConsoleState = {
   catalog: { can_manage: true, products: [{ product_key: "hr", name: "HR", status: "available" }, { product_key: "crm", name: "CRM", status: "coming_soon" }] as Product[] },
-  loading: false, error: "", reload: () => {}, pendingJoins: 2,
+  loading: false, error: "", reload: () => {}, pendingJoins: 2, talentPage: false,
 };
 const width = window.innerWidth;
 afterEach(() => { window.innerWidth = width; });

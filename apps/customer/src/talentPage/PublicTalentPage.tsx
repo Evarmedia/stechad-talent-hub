@@ -11,7 +11,9 @@ function Logo({ page, className, invert }: { page: PublicPage; className: string
     : <p className={`${className} flex items-center text-lg font-bold`}>{page.organization.name}</p>;
 }
 
-export default function PublicTalentPage({ page, signup }: { page: PublicPage; signup: ReactNode }) {
+const SECTION_NAMES: Record<string, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up" };
+// In the editor's click-to-edit preview, onPick makes each section selectable and outlines the picked one.
+export default function PublicTalentPage({ page, signup, onPick, picked }: { page: PublicPage; signup: ReactNode; onPick?: (id: string) => void; picked?: string }) {
   const theme = themeFor(page.content.theme);
   const { style, accent, ink } = themeStyle(theme, page.content.accent);
   const h: CSSProperties = { fontFamily: theme.heading, letterSpacing: theme.key === "editorial" ? "-0.01em" : "-0.025em" };
@@ -19,7 +21,11 @@ export default function PublicTalentPage({ page, signup }: { page: PublicPage; s
   const link: CSSProperties = { color: accent };
   const hasRoles = page.content.sections.some((section) => section.type === "roles");
   const wrap = (section: PageSection, children: ReactNode, sectionStyle?: CSSProperties, id?: string) =>
-    <section key={section.id} id={id} aria-labelledby={`tp-${section.id}`} style={sectionStyle}><div className="mx-auto max-w-5xl px-6 py-16 sm:py-20">{children}</div></section>;
+    <section key={section.id} id={onPick ? undefined : id} aria-labelledby={`tp-${section.id}`} data-section={section.id} className={onPick ? "group relative cursor-pointer" : undefined} style={sectionStyle}
+      onClick={onPick ? (event) => { event.preventDefault(); onPick(section.id); } : undefined}>
+      {onPick && <span aria-hidden className={`pointer-events-none absolute inset-0 z-10 border-4 ${picked === section.id ? "border-[#2563eb]" : "border-transparent group-hover:border-[#93c5fd]"}`} />}
+      {onPick && picked === section.id && <span aria-hidden className="absolute left-4 top-4 z-20 rounded-md bg-[#2563eb] px-3 py-1 text-lg font-semibold text-white">{SECTION_NAMES[section.type]}</span>}
+      <div className="mx-auto max-w-5xl px-6 py-16 sm:py-20">{children}</div></section>;
   const heading = (section: PageSection) => <h2 id={`tp-${section.id}`} className="text-3xl font-semibold sm:text-4xl" style={h}>{section.title}</h2>;
   const card = (title: string, text: string, index: number) => theme.cards === "lines"
     ? <div key={index} className="grid grid-cols-[3rem_1fr] gap-4 border-t py-6" style={{ borderColor: theme.line }}><span className="text-sm tabular-nums" style={{ color: accent, fontFamily: theme.heading }}>{String(index + 1).padStart(2, "0")}</span><div><h3 className="text-lg font-semibold" style={h}>{title}</h3><p className="mt-1" style={muted}>{text}</p></div></div>
