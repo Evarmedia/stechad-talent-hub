@@ -388,3 +388,19 @@ Expense claims can be in different currencies, so totals are shown per currency 
 - **Free trial already used:** each person gets one free trial. Get started asks `GET /api/billing/account` and, when a chosen plan has a trial, says "You've already used your free trial, so this plan starts paid." On Organization billing the plan card reads "Free trial already used", and the checkout explains why there's no trial button: "This organization has already had its free trial." or "You've already used your free trial in another organization, so this plan starts paid."
 - Screenshots in `docs/organizations/` (dev server with a faked signed-in session).
 
+## Creating the organization during sign-up
+
+Business sign-up never leaves a person without an organization.
+
+- **Sign-up form:** Get started asks for **Company name** below Work email (2 to 200 characters). The name waits on the unverified account and reserves nothing.
+- **After the code is verified:** the organization is set up with no further questions. A full-page "Setting up <name>" loader runs `POST /organizations/setup`, which creates the organization (web address from the name, numbered if taken), turns on HR and makes the founder its administrator.
+- **Where it ends:**
+  - If the chosen plan's free trial starts, the person lands in the workspace.
+  - If a plan was chosen but no trial started, they go to that plan's checkout.
+  - With no plan, they land in the workspace.
+- **Plan note:** before setup it says what will happen: "Your 14-day free trial starts as soon as your organization is set up. No payment needed now.", or that the plan starts paid when the trial was used.
+- **If setup fails:** "Finish setting up your organization" shows the name in an editable field with **Try again**. It never falls back to the old multi-step form.
+- **No organization yet** (Google sign-up, older accounts): one screen, "What's your company called?", with the same setup and a **Join with a code** link to the existing join form. Pending join requests are listed below.
+- **Add another organization** (`?add=1`) keeps Create new / Join with a code. Create uses the same setup, so there is no separate "Turn on HR" step.
+- **Screenshots:** `docs/organizations/signup-company-name*.png`, `company-step*.png`, `setup-retry.png`.
+
