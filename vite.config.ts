@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { applicationConfig, repository } from './tooling/vite';
+import { isMarketingPath } from './apps/marketing/src/routes';
 
 // One development origin, three application owners. Production builds are separate;
-// vercel.json mirrors these path rules.
-const marketingPaths = new Set(['/', '/hr', '/careers', '/crm', '/finance', '/projects', '/marketing.html']);
-const entryFor = (pathname: string) => pathname === '/platform-admin.html' ? 'platform-admin' : marketingPaths.has(pathname.replace(/(.)\/$/, '$1')) ? 'marketing' : null;
+// vercel.json and the dev server both route by the marketing site's own path list (its test checks vercel.json).
+const entryFor = (pathname: string) => pathname === '/platform-admin.html' ? 'platform-admin' : pathname === '/marketing.html' || isMarketingPath(pathname) ? 'marketing' : null;
 const config = applicationConfig('customer');
 config.plugins = [...(config.plugins || []), {
   name: 'stechad-secondary-entries',
