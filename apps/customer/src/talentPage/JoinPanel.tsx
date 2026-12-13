@@ -7,7 +7,7 @@ import { googleSignInUrl } from "@stechad/platform-client/identityAuth";
 import { useAuthContext } from "../hooks/useAuthContext";
 import { emailError, passwordError } from "../lib/authValidation";
 import { TERMS_REQUIRED, privacyUrl, termsAcceptance, termsUrl } from "../lib/terms";
-import { joinPool, type PoolStatus } from "./api";
+import { checkInvite, isNotFound, joinPool, type PoolStatus } from "./api";
 import { tpButton, tpGhost } from "./themes";
 
 // Joining an organization's talent pool from its page: an account (or Google, or signing in), the email code,
@@ -149,6 +149,25 @@ function Status({ organization }: { organization: Organization }) {
     <button type="button" className={tpButton} onClick={() => void open(organization.talent_pool?.interested_job_id ? "/dashboard/talent/jobs" : "/dashboard")}>Open your portal</button>);
 }
 
+// Someone who opened an emailed invite link learns which address lets them in straight away.
+function InviteNote({ slug, organizationName }: { slug: string; organizationName: string }) {
+  const location = useLocation();
+  const code = new URLSearchParams(location.search).get("invite");
+  const [state, setState] = useState<{ code: string; hint?: string; gone?: boolean } | null>(null);
+  useEffect(() => {
+    if (!code) return;
+    let live = true;
+    checkInvite(slug, code).then((invite) => live && setState({ code, hint: invite.email_hint }))
+      .catch((error) => live && setState(isNotFound(error) ? { code, gone: true } : null));
+    return () => { live = false; };
+  }, [slug, code]);
+  if (!code || state?.code !== code) return null;
+  return <p className="mb-4 rounded-[var(--tp-field-radius)] border border-[var(--tp-line)] p-3 text-sm">
+    {state.gone ? <>This invite link has expired or was cancelled. You can still join {organizationName}'s talent pool below.</>
+      : <><strong>{organizationName} invited you.</strong> Use the address the invite was sent to ({state.hint}) and you'll join straight away.</>}
+  </p>;
+}
+
 export default function JoinPanel({ slug, organizationName, jobId = null, jobTitle }: { slug: string; organizationName: string; jobId?: string | null; jobTitle?: string }) {
   const { user, loading, organizations, organizationLoading } = useAuthContext();
   const heading = useRef<HTMLDivElement>(null);
@@ -157,6 +176,7 @@ export default function JoinPanel({ slug, organizationName, jobId = null, jobTit
   // Moving between steps keeps the reader's place: focus follows the new step.
   useEffect(() => { if (step !== "loading" && step !== "account") heading.current?.focus(); }, [step]);
   return <div ref={heading} tabIndex={-1} className="focus:outline-none" aria-live="polite">
+    {(step === "account" || step === "verify" || step === "details") && <InviteNote slug={slug} organizationName={organizationName} />}
     {step === "loading" ? <p role="status" className="text-sm text-[var(--tp-muted)]">Loading…</p>
       : step === "account" ? <AccountStep slug={slug} organizationName={organizationName} />
       : step === "verify" ? <VerifyStep email={user.email} />

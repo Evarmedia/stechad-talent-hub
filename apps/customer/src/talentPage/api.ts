@@ -20,6 +20,8 @@ export type JoinResult = { organization: { organization_id: string; name: string
 const path = (slug: string) => `public/talent-pages/${encodeURIComponent(slug)}`;
 export const loadPage = async (slug: string): Promise<PublicPage> => (await apiService.get(path(slug))).data;
 export const loadJob = async (slug: string, jobId: string): Promise<{ organization: { name: string; slug: string }; job: PublicJob }> => (await apiService.get(`${path(slug)}/jobs/${encodeURIComponent(jobId)}`)).data;
+// An invite link's personal code: whether it still works, and a hint of the address it was sent to.
+export const checkInvite = async (slug: string, code: string): Promise<{ email_hint: string; expires_at: string }> => (await apiService.get(`${path(slug)}/invites/${encodeURIComponent(code)}`)).data;
 export async function joinPool(slug: string, input: { specialization: string; city: string; country: string; job_id?: string | null; cv?: File | null }): Promise<JoinResult> {
   const form = new FormData();
   form.append("consent", "true");
