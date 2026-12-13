@@ -4,6 +4,7 @@ import { Button } from "@stechad/ui/button";
 import { Skeleton } from "@stechad/ui/skeleton";
 import { Eye, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
+import { NotPublicBadge } from "../../../../components/PublicJobOption";
 import type { DashboardApplication, DashboardJob } from "../../../../../types/dashboard";
 
 interface JobsTableProps {
@@ -102,10 +103,11 @@ export const JobsTable = ({
             </div>
 
             {/* Status */}
-            <div className="mb-3">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge className={getStatusColor(job.status)}>
                 {job.status}
               </Badge>
+              <NotPublicBadge job={job} />
             </div>
 
             {/* Actions */}
@@ -174,9 +176,12 @@ export const JobsTable = ({
                 </Link>
               </td>
               <td className="p-3">
-                <Badge className={getStatusColor(job.status)}>
-                  {job.status}
-                </Badge>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Badge className={getStatusColor(job.status)}>
+                    {job.status}
+                  </Badge>
+                  <NotPublicBadge job={job} />
+                </span>
               </td>
               <td className="p-3 text-sm text-muted-foreground">{job.posted_at?.split("T")[0]}</td>
               <td className="p-3">

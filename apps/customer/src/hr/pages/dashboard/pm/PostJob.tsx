@@ -14,6 +14,8 @@ import {
 import { Textarea } from "@stechad/ui/textarea";
 import { toast } from "@stechad/ui/hooks/use-toast";
 import { useDataContext } from "../../../hooks/useDataContext";
+import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { PublicJobOption } from "../../../components/PublicJobOption";
 import React, { useState } from "react";
 
 const ALL_SKILLS = [
@@ -39,6 +41,9 @@ const EXPERIENCE_LEVELS = ["entry", "intermediate", "advanced", "expert"] as con
 
 const PostJob = () => {
   const { createJob } = useDataContext();
+  const { user } = useAuthContext();
+  const canPublish = Boolean(user?.can_publish_jobs);
+  const [showPublicly, setShowPublicly] = useState(true);
 
   const [form, setForm] = useState({
     title: "",
@@ -115,6 +120,7 @@ const PostJob = () => {
         responsibilities: toArray(form.responsibilities, DEFAULT_RESPONSIBILITIES),
         posted: new Date().toISOString().split("T")[0],
         status: "active",
+        ...(canPublish ? { show_on_talent_page: showPublicly } : {}),
       };
 
       await createJob(jobData);
@@ -299,6 +305,8 @@ const PostJob = () => {
                 </label>
               </RadioGroup>
             </div>
+
+            <PublicJobOption id="post-job-public" checked={showPublicly} onChange={setShowPublicly} canPublish={canPublish} />
 
             <Button
               className="w-full text-base sm:text-lg py-5 sm:py-6 text-white"

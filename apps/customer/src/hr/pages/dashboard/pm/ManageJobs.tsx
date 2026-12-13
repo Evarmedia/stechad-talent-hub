@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@stechad/ui/textarea";
 import { useToast } from "@stechad/ui/hooks/use-toast";
 import { useDataContext } from "../../../hooks/useDataContext";
+import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { PublicJobOption } from "../../../components/PublicJobOption";
 import { JobsFilters } from "./components/JobsFilters";
 import { JobsHeader } from "./components/JobsHeader";
 import { JobsTable } from "./components/JobsTable";
@@ -18,6 +20,7 @@ import type { DashboardJob } from "../../../../types/dashboard";
 const ManageJobs = () => {
   const { toast } = useToast();
   const { jobs, applications, loading, updateJob } = useDataContext();
+  const canPublish = Boolean(useAuthContext().user?.can_publish_jobs);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -39,6 +42,7 @@ const ManageJobs = () => {
     duration: "",
     openings: "",
     experience_level: "",
+    show_on_talent_page: false,
   });
 
   // Filter jobs based on search and status
@@ -77,6 +81,7 @@ const ManageJobs = () => {
       duration: String(job.duration ?? ""),
       openings: job.openings ? String(job.openings) : "",
       experience_level: job.experience_level || "",
+      show_on_talent_page: job.show_on_talent_page !== false,
     });
     setIsEditOpen(true);
   };
@@ -116,6 +121,8 @@ const ManageJobs = () => {
       duration: editForm.duration,
       openings: editForm.openings ? Number(editForm.openings) : undefined,
       experience_level: editForm.experience_level,
+      // Sent only when it changes, so editing other fields never needs the publish permission.
+      ...(canPublish && editForm.show_on_talent_page !== (editingJob.show_on_talent_page !== false) ? { show_on_talent_page: editForm.show_on_talent_page } : {}),
     };
 
     setEditLoading(true);
@@ -363,6 +370,8 @@ const ManageJobs = () => {
                 />
               </div>
             </div>
+
+            <PublicJobOption id="edit-job-public" checked={editForm.show_on_talent_page} onChange={(checked) => setEditForm((prev) => ({ ...prev, show_on_talent_page: checked }))} canPublish={canPublish} current={editingJob?.show_on_talent_page !== false} />
 
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={resetEditState}>

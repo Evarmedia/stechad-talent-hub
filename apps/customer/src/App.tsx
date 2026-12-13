@@ -37,11 +37,16 @@ function ProductSurface({ children }: { children: ReactNode }) {
 }
 
 const HRApplication = lazy(() => import('./hr/HRApplication'));
+// Organization talent pages are public and drawn in the organization's own theme, outside the STECHAD layout.
+const TalentPageScreen = lazy(() => import('./talentPage/TalentPageRoutes').then((module) => ({ default: module.TalentPageScreen })));
+const TalentJobScreen = lazy(() => import('./talentPage/TalentPageRoutes').then((module) => ({ default: module.TalentJobScreen })));
 const App = () => (
   <BrowserRouter><QueryClientProvider client={queryClient}><AuthProvider><OrganizationBoundary><ProductSurface>
     <TooltipProvider><Toaster /><Sonner /><Suspense fallback={<LoadingScreen label="Loading" detail="Getting your workspace ready…" />}>
 <Routes>
                   <Route path="/" element={<Index />} />
+                  <Route path="/talent/:slug" element={<TalentPageScreen />} />
+                  <Route path="/talent/:slug/jobs/:jobId" element={<TalentJobScreen />} />
                   <Route element={<PublicLayout />}>
                     <Route path="/get-started" element={<GetStarted />} />
                     <Route path="/talent-signup" element={<TalentSignup />} />

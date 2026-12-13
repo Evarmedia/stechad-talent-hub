@@ -1,4 +1,5 @@
 import { toast } from "@stechad/ui/hooks/use-toast";
+import { Button } from "@stechad/ui/button";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { useDataContext } from "../../../hooks/useDataContext";
 import { useEffect, useRef, useState } from "react";
@@ -22,7 +23,10 @@ const TalentJobs = () => {
     refreshAllTalents
   } = useDataContext();
 
-  const { user } = useAuthContext();
+  const { user, organizations, activeOrganizationId } = useAuthContext();
+  // The role someone picked on the organization's talent page before joining waits here until they apply.
+  const interestedId = (organizations as { organization_id: string; talent_pool?: { interested_job_id: string | null } | null }[] | null)
+    ?.find((org) => org.organization_id === activeOrganizationId)?.talent_pool?.interested_job_id;
   const getApplicationsRef = useRef(getTalentsApplication);
   const getJobsRef = useRef(getJobs);
   getApplicationsRef.current = getTalentsApplication;
@@ -112,6 +116,8 @@ const TalentJobs = () => {
     );
 
   const isLoading = loading;
+  const interested = interestedId ? jobs.find((job) => (job.jobs_id || job.id) === interestedId && job.status === "active") : undefined;
+  const showInterested = interested && !userApplications.some((application) => application.job_id === interested.jobs_id);
 
   return (
     <div className="p-8">
@@ -119,6 +125,11 @@ const TalentJobs = () => {
         search={search}
         onSearchChange={setSearch}
       />
+
+      {showInterested && <section aria-labelledby="interested-job" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
+        <div><h2 id="interested-job" className="font-semibold">The role you came for</h2><p className="text-sm text-text-muted">{interested.title} is still open. Apply now so the team sees your interest.</p></div>
+        <Button onClick={() => void handleApply(interested.jobs_id)} disabled={applying === interested.jobs_id}>{applying === interested.jobs_id ? "Applying…" : "Apply now"}</Button>
+      </section>}
       
       <JobsGrid
         jobs={filteredJobs}

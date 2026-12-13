@@ -1,0 +1,35 @@
+import apiService from "@stechad/platform-client/apiService";
+
+export type SectionType = "hero" | "about" | "why" | "roles" | "how" | "faq" | "text_image" | "signup";
+export type PageItem = { title: string; text: string };
+export type PageSection = { id: string; type: SectionType; title: string; body?: string; items?: PageItem[]; image_url?: string | null; image_side?: "left" | "right" };
+export type PageRole = { job_id: string; title: string; location?: string | null; job_type?: string | null; remote: boolean };
+export type PublicPage = {
+  organization: { name: string; slug: string };
+  content: { theme: string; accent: string; logo_url: string | null; sections: PageSection[] };
+  roles: PageRole[]; hide_from_search: boolean; published_at: string;
+};
+export type PublicJob = {
+  job_id: string; title: string; company?: string | null; location?: string | null; description?: string | null; job_type?: string | null;
+  employment_type?: string | null; salary?: string | null; duration?: string | null; openings?: number | null; experience_level?: string | null;
+  skills_required?: string[] | null; responsibilities?: string[] | null; requirements?: string[] | null; remote: boolean; deadline?: string | null;
+};
+export type PoolStatus = "pending" | "approved" | "declined";
+export type JoinResult = { organization: { organization_id: string; name: string; slug: string }; pool_status: PoolStatus; interested_job_id: string | null };
+
+const path = (slug: string) => `public/talent-pages/${encodeURIComponent(slug)}`;
+export const loadPage = async (slug: string): Promise<PublicPage> => (await apiService.get(path(slug))).data;
+export const loadJob = async (slug: string, jobId: string): Promise<{ organization: { name: string; slug: string }; job: PublicJob }> => (await apiService.get(`${path(slug)}/jobs/${encodeURIComponent(jobId)}`)).data;
+export async function joinPool(slug: string, input: { specialization: string; city: string; country: string; job_id?: string | null; cv?: File | null }): Promise<JoinResult> {
+  const form = new FormData();
+  form.append("consent", "true");
+  form.append("specialization", input.specialization.trim());
+  if (input.city.trim()) form.append("city", input.city.trim());
+  if (input.country.trim()) form.append("country", input.country.trim());
+  if (input.job_id) form.append("job_id", input.job_id);
+  if (input.cv) form.append("cv", input.cv);
+  return (await apiService.post(`${path(slug)}/join`, form, true)).data;
+}
+export const isNotFound = (error: unknown) => Boolean(error && typeof error === "object" && "status" in error && (error as { status?: number }).status === 404);
+export const roleMeta = (role: { location?: string | null; job_type?: string | null; employment_type?: string | null; remote?: boolean }) =>
+  [...new Set([role.location, role.remote ? "Remote" : null, role.employment_type || role.job_type].filter(Boolean).map((part) => String(part).replace(/^./, (letter) => letter.toUpperCase())))].join(" · ");

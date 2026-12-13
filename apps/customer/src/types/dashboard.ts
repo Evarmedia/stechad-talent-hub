@@ -18,6 +18,8 @@ export interface DashboardJob {
   skills_required?: string[];
   description?: string;
   remote?: boolean;
+  /** Shown on the public talent page and job board; otherwise only approved talent see it. */
+  show_on_talent_page?: boolean;
   benefits?: string[];
   required_skills?: string[];
   experience_level?: string;

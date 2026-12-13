@@ -404,3 +404,19 @@ Business sign-up never leaves a person without an organization.
 - **Add another organization** (`?add=1`) keeps Create new / Join with a code. Create uses the same setup, so there is no separate "Turn on HR" step.
 - **Screenshots:** `docs/organizations/signup-company-name*.png`, `company-step*.png`, `setup-retry.png`.
 
+
+## Organization talent page (public)
+
+Each organization whose plan includes the talent page has a public page at `/talent/<slug>`, drawn in its own theme outside the STECHAD layout (`apps/customer/src/talentPage/`). The themes come from the prototype (branch `prototype/talent-page`).
+
+- **Themes:** Clean, Editorial, Bold, Warm and Dark. Each sets the ground, surface, ink, line, radius, hero layout and card style. Fonts are the self-hosted Inter and Montserrat or the system serif, so visitors' browsers make no third-party font requests. The organization's accent is darkened (light grounds) or lightened (dark grounds) until it reaches 4.5:1 contrast. Button text on the accent is near-black or white, whichever reads better.
+- **Sections:** hero, about, why, open roles, how it works, FAQ, text and image, sign-up, in the organization's order. Body text supports a small Markdown subset (paragraphs, `- ` lists, bold, italic, links), drawn as React elements. Only `https`, `http` and `mailto` links become links.
+- **Open roles:** only open public jobs. Each links to `/talent/<slug>/jobs/<id>`, where the role sits beside "Join the talent pool to apply". A closed role says "This role is no longer open" with a link to join.
+- **Joining** (the sign-up section): Continue with Google, or name, email, password and the Terms box; then the email code; then main skill, city, country, an optional PDF CV (up to 5 MB) and "I agree to share my profile and CV with <Org>". People already on STECHAD sign in and come back to the page. After joining, the section shows the status: "Waiting for <Org> to approve you", "You're in <Org>'s talent pool" with **Open your portal**, or that they weren't added.
+- **Waiting talent in the app:** anywhere outside the public pages and account settings, a person whose selected organization hasn't approved them sees "Waiting for <Org> to approve you", with a link back to the page, their other organizations and Sign out, not the organization picker.
+- **The role they came for:** approved talent see "The role you came for" with **Apply now** at the top of Jobs until they apply.
+- **Unavailable:** a page that isn't published, or whose plan lacks it, shows "This page isn't available".
+- **Search and previews:** title "Join <Org>'s talent pool". The description comes from the hero text. `noindex` is set when the organization hides the page from search. Open Graph tags are set in the browser until server previews arrive.
+- **`/talent-signup`** goes to `/talent/stechad` once STECHAD publishes its page. Referral links (`?referral=`) keep the old form.
+- **Public jobs:** people allowed to publish (owners, admins, HR administrators, roles given "Publish jobs publicly") see "Show on your public talent page and job board" when posting or editing a job. It is on by default. Everyone else is told only approved talent see their jobs. Jobs that aren't public carry a **Not public** badge in Manage jobs.
+- **Screenshots:** `docs/talent-page/theme-*.png`, `job-page.png`, `join-details.png`, `waiting-for-approval.png`, `unavailable.png`.

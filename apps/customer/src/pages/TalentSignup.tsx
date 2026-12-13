@@ -7,7 +7,9 @@ import { GoogleTermsNote, TermsAgreement } from "../components/TermsAgreement";
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { toast } from "@stechad/ui/hooks/use-toast";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import LoadingScreen from "@stechad/ui/LoadingScreen";
+import { loadPage } from "../talentPage/api";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthContext } from "../hooks/useAuthContext";
 
@@ -194,4 +196,18 @@ const TalentSignup = () => {
   );
 };
 
-export default TalentSignup;
+// Once STECHAD publishes its own talent page, that page is where talent join. Referral links keep this form,
+// because the talent page does not take referral codes yet.
+const TalentSignupOrPage = () => {
+  const navigate = useNavigate();
+  const referral = new URLSearchParams(window.location.search).get("referral");
+  const [showForm, setShowForm] = useState(Boolean(referral));
+  useEffect(() => {
+    if (referral) return;
+    let live = true;
+    loadPage("stechad").then(() => { if (live) navigate("/talent/stechad", { replace: true }); }).catch(() => { if (live) setShowForm(true); });
+    return () => { live = false; };
+  }, [navigate, referral]);
+  return showForm ? <TalentSignup /> : <LoadingScreen label="Loading" />;
+};
+export default TalentSignupOrPage;
