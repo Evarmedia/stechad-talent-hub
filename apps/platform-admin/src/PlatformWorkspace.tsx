@@ -87,7 +87,13 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
   useEffect(() => {
     const request = ++sequence.current;
     setItems([]); setLoading(true); setError('');
-    if (view === "products" || view === 'billing' || view === 'support' || view === 'sales') { setLoading(false); return; }
+    if (view === "products" || view === 'billing' || view === 'support' || view === 'sales') {
+      // These tabs load their own data; the chosen organization (?organization=) carries across them.
+      const params = new URLSearchParams({ view }), organization = new URLSearchParams(window.location.search).get('organization');
+      if (organization && view !== 'sales') params.set('organization', organization);
+      window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
+      setLoading(false); return;
+    }
     if (!definition) { setLoading(false); setError('This view is not available for your platform role.'); return; }
     document.title = `${definition.label} | STECHAD internal administration`;
     const params = new URLSearchParams({ view, page: String(page) });

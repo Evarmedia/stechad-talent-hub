@@ -17,7 +17,9 @@ import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { useServerState } from "../../../../hooks/useServerState";
 import { can } from "../../../lib/permissions";
 import apiService from "@stechad/platform-client/apiService";
-import { Hash, Loader2, ReceiptText } from "lucide-react";
+import { Loader2, ReceiptText, Wallet } from "lucide-react";
+import CurrencyTotals from "../../../components/CurrencyTotals";
+import { totalsByCurrency } from "../../../lib/expenseTotals";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type ExpenseClaim = {
@@ -118,12 +120,7 @@ const StaffExpensesPage = () => {
     }
   };
 
-  const total = claims.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const approved = claims
-    .filter((item) =>
-      ["Approved", "Receipt Verified", "Paid"].includes(item.status),
-    )
-    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const totals = totalsByCurrency(claims);
 
   if (dataLoading || dataError) return <ServerDataState title="Expenses" error={dataError} onRetry={() => void loadExpenses()} />;
 
@@ -143,10 +140,10 @@ const StaffExpensesPage = () => {
                 Claim total
               </p>
               <p className='text-2xl font-bold text-primary mt-2'>
-                #{total.toLocaleString()}
+                <CurrencyTotals totals={totals} empty="No claims yet" />
               </p>
             </div>
-            <Hash className='w-5 h-5 text-primary' />
+            <Wallet className='w-5 h-5 text-primary' />
           </CardContent>
         </Card>
         <Card>
@@ -156,7 +153,7 @@ const StaffExpensesPage = () => {
                 Approved
               </p>
               <p className='text-2xl font-bold text-primary mt-2'>
-                #{approved.toLocaleString()}
+                <CurrencyTotals totals={totals} field="approved" empty={claims.length ? "Nothing approved yet" : "No claims yet"} />
               </p>
             </div>
             <ReceiptText className='w-5 h-5 text-emerald-700' />

@@ -8,6 +8,8 @@ import { getErrorMessage } from "@stechad/platform-client/errors";
 import { notify } from "@stechad/ui/sonner";
 import ReasonDialog from "@stechad/ui/ReasonDialog";
 import type { PlatformIdentity } from "./PlatformApp";
+import OrganizationPicker from "./OrganizationPicker";
+import { useOrganizationParam } from "./organizations";
 import { selectClass, type Product } from "@stechad/platform-client/contracts/products";
 type TemplateRole = {
   template_key: string;
@@ -35,7 +37,8 @@ export default function PlatformProducts({
   const [edit, setEdit] = useState<Product | null>(null);
   const [provision, setProvision] = useState(false);
   const [activationStatus, setActivationStatus] = useState("active");
-  const [organization, setOrganization] = useState("");
+  const [organization, setOrganization, resolving] = useOrganizationParam(onAuthorizationChanged);
+  const organizationId = organization?.organization_id || "";
   const [orgProducts, setOrgProducts] = useState<Product[] | null>(null);
   const [orgBusy, setOrgBusy] = useState(false);
   const [templates, setTemplates] = useState<{
@@ -90,21 +93,14 @@ export default function PlatformProducts({
   const canProvision = identity.permissions.includes(
     "platform.products.provision",
   );
-  const loadOrganization = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (orgBusy) return;
+  const loadOrganization = useCallback(async () => {
+    if (!organizationId) return;
     setError("");
-    setOrgProducts(null);
-    if (!organization.trim()) {
-      setError("Enter an organization ID.");
-      document.getElementById("product-organization")?.focus();
-      return;
-    }
     setOrgBusy(true);
     const request = sequence.current;
     try {
       const response = await api.get(
-        `platform/organizations/${encodeURIComponent(organization.trim())}/products`,
+        `platform/organizations/${encodeURIComponent(organizationId)}/products`,
       );
       if (request === sequence.current) setOrgProducts(response.data.products);
     } catch (cause) {
@@ -112,7 +108,11 @@ export default function PlatformProducts({
     } finally {
       if (request === sequence.current) setOrgBusy(false);
     }
-  };
+  }, [organizationId, fail]);
+  useEffect(() => {
+    setOrgProducts(null);
+    void loadOrganization();
+  }, [loadOrganization]);
   const loadTemplates = async (key: string) => {
     if (templateBusy) return;
     setTemplateBusy(true);
@@ -188,28 +188,14 @@ export default function PlatformProducts({
         {!loading && !error && !products.length && <p>No catalog products.</p>}
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Organization activation</h2>
-          <form
-            noValidate
-            onSubmit={(event) => void loadOrganization(event)}
-            className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end"
-          >
-            <div className="min-w-0 w-full space-y-2 sm:flex-1">
-              <Label htmlFor="product-organization">Organization ID</Label>
-              <Input
-                id="product-organization"
-                value={organization}
-                disabled={orgBusy}
-                onChange={(event) => {
-                  setOrganization(event.target.value);
-                  setOrgProducts(null);
-                }}
-              />
-            </div>
-            <Button disabled={orgBusy} aria-busy={orgBusy}>
-              Load organization products
-            </Button>
-          </form>
-          {orgBusy && <p role="status">Loading organization products…</p>}
+          <OrganizationPicker
+            id="product-organization"
+            value={organization}
+            onChange={setOrganization}
+            onAuthorizationChanged={onAuthorizationChanged}
+            disabled={orgBusy}
+          />
+          {(orgBusy || resolving) && <p role="status">Loading organization products…</p>}
           {orgProducts && (
             <>
               <div className="space-y-2">
@@ -279,17 +265,17 @@ export default function PlatformProducts({
         {provision && (
           <ReasonDialog
             title="Provision organization product"
-            description={`Change HR activation for organization ${organization.trim()}? Suspension stops its members' HR access. Activation creates roles without assigning any member.`}
+            description={`Change HR activation for ${organization?.name}? Suspension stops its members' HR access. Activation creates roles without assigning any member.`}
             action="Confirm provisioning"
             onClose={() => setProvision(false)}
             onConfirm={async (reason) => {
               try {
                 await api.request(
-                  `platform/organizations/${encodeURIComponent(organization.trim())}/products/hr`,
+                  `platform/organizations/${encodeURIComponent(organizationId)}/products/hr`,
                   { method: "PUT", data: { status: activationStatus, reason } },
                 );
-                setOrgProducts(null);
                 notify.success("Organization activation updated.");
+                void loadOrganization();
               } catch (cause) {
                 if (authorityChanged(cause)) onAuthorizationChanged();
                 throw cause;
