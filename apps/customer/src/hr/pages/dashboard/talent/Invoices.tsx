@@ -28,20 +28,11 @@ type Invoice = {
   feedback?: string | null;
 };
 
-type ReferralSummary = {
-  referral_code?: string;
-  total_rewards?: number;
-  pending_rewards?: number;
-  completed_referrals?: number;
-  referrals_made?: number;
-};
-
 const TalentInvoicesPage = () => {
   const { toast } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const { loading: dataLoading, error: dataError, start, resolve, reject } = useServerState();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [referrals, setReferrals] = useState<ReferralSummary>({});
   const [form, setForm] = useState({
     period: "",
     amount: "",
@@ -51,12 +42,8 @@ const TalentInvoicesPage = () => {
   const load = useCallback(async () => {
     start();
     try {
-      const [invoiceResponse, referralResponse] = await Promise.all([
-        apiService.get("staff/invoices"),
-        apiService.get("referrals/dashboard"),
-      ]);
+      const invoiceResponse = await apiService.get("staff/invoices");
       setInvoices(invoiceResponse?.data || invoiceResponse || []);
-      setReferrals(referralResponse?.data || referralResponse || {});
       resolve();
     } catch (error) {
       reject(error);
@@ -100,7 +87,7 @@ const TalentInvoicesPage = () => {
         </p>
         <h1 className='text-2xl font-bold text-primary'>Talent invoicing</h1>
       </div>
-      <div className='grid grid-cols-1 xl:grid-cols-[1.1fr_0.9fr] gap-6'>
+      <div className='max-w-2xl'>
         <Card>
           <CardHeader>
             <CardTitle>Raise invoice</CardTitle>
@@ -149,37 +136,6 @@ const TalentInvoicesPage = () => {
               />
               <Button className='w-full' disabled={submitting}>{submitting ? 'Submitting…' : 'Submit for review'}</Button>
             </form>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Referral earnings</CardTitle>
-          </CardHeader>
-          <CardContent className='space-y-3'>
-            <div className='rounded-lg border bg-red-50 p-3'>
-              <p className='text-sm text-muted-foreground'>Referral code</p>
-              <p className='text-xl font-bold text-primary'>
-                {referrals.referral_code || "—"}
-              </p>
-            </div>
-            <div className='grid grid-cols-2 gap-3'>
-              <div className='rounded-lg border p-3'>
-                <p className='text-sm text-muted-foreground'>Earned</p>
-                <p className='font-bold'>
-                  ${Number(referrals.total_rewards || 0).toLocaleString()}
-                </p>
-              </div>
-              <div className='rounded-lg border p-3'>
-                <p className='text-sm text-muted-foreground'>Pending</p>
-                <p className='font-bold'>
-                  ${Number(referrals.pending_rewards || 0).toLocaleString()}
-                </p>
-              </div>
-            </div>
-            <p className='text-sm text-muted-foreground'>
-              {referrals.completed_referrals || 0} of{" "}
-              {referrals.referrals_made || 0} referrals completed.
-            </p>
           </CardContent>
         </Card>
       </div>

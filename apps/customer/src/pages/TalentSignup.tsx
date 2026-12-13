@@ -15,10 +15,7 @@ import { useAuthContext } from "../hooks/useAuthContext";
 
 
 const TalentSignup = () => {
-  const params = new URLSearchParams(window.location.search);
-  const refQuery = params.get("referral")
-
-  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", password: "", confirm_password: "", googleSignIn: false, referral_code: refQuery ?? "", });
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", password: "", confirm_password: "", googleSignIn: false });
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -62,7 +59,6 @@ const TalentSignup = () => {
         email: form.email,
         password: form.password,
         confirm_password: form.confirm_password,
-        referral_code: form.referral_code,
         role: "talent",
         ...termsAcceptance(),
       });
@@ -145,15 +141,6 @@ const TalentSignup = () => {
           />
           <PasswordFeedback password={form.password} confirmation={form.confirm_password} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Input
-            type="text"
-            name="referral_code"
-            placeholder="Referral Code(Optional)"
-            value={form.referral_code}
-            onChange={handleChange}
-            className="p-3"
-            disabled={authLoading}
-          />
           {/* Social signup */}
           <div className="flex gap-3 justify-center pt-1">
             <button
@@ -196,18 +183,15 @@ const TalentSignup = () => {
   );
 };
 
-// Once STECHAD publishes its own talent page, that page is where talent join. Referral links keep this form,
-// because the talent page does not take referral codes yet.
+// Once STECHAD publishes its own talent page, that page is where talent join.
 const TalentSignupOrPage = () => {
   const navigate = useNavigate();
-  const referral = new URLSearchParams(window.location.search).get("referral");
-  const [showForm, setShowForm] = useState(Boolean(referral));
+  const [showForm, setShowForm] = useState(false);
   useEffect(() => {
-    if (referral) return;
     let live = true;
     loadPage("stechad").then(() => { if (live) navigate("/talent/stechad", { replace: true }); }).catch(() => { if (live) setShowForm(true); });
     return () => { live = false; };
-  }, [navigate, referral]);
+  }, [navigate]);
   return showForm ? <TalentSignup /> : <LoadingScreen label="Loading" />;
 };
 export default TalentSignupOrPage;

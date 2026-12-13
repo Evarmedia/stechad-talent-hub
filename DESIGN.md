@@ -417,7 +417,7 @@ Each organization whose plan includes the talent page has a public page at `/tal
 - **The role they came for:** approved talent see "The role you came for" with **Apply now** at the top of Jobs until they apply.
 - **Unavailable:** a page that isn't published, or whose plan lacks it, shows "This page isn't available".
 - **Search and previews:** title "Join <Org>'s talent pool". The description comes from the hero text. `noindex` is set when the organization hides the page from search. Open Graph tags are set in the browser until server previews arrive.
-- **`/talent-signup`** goes to `/talent/stechad` once STECHAD publishes its page. Referral links (`?referral=`) keep the old form.
+- **`/talent-signup`** goes to `/talent/stechad` once STECHAD publishes its page. The form has no referral code field (HR referrals were removed; a platform-wide program comes later).
 - **Public jobs:** people allowed to publish (owners, admins, HR administrators, roles given "Publish jobs publicly") see "Show on your public talent page and job board" when posting or editing a job. It is on by default. Everyone else is told only approved talent see their jobs. Jobs that aren't public carry a **Not public** badge in Manage jobs.
 - **Screenshots:** `docs/talent-page/theme-*.png`, `job-page.png`, `join-details.png`, `waiting-for-approval.png`, `unavailable.png`.
 
