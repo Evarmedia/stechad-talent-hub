@@ -427,7 +427,7 @@ Owners, admins and HR roles with "Manage the public talent page and its sign-ups
 
 - **Toolbar:** the status (Not published, Live, or Live · changes not published) with the page address, the layout switch, **View live page** (new tab), **Take offline** (asks first), **Save draft**, and **Publish** or **Publish changes**. Publishing saves unsaved changes first.
 - **Layouts**, a choice each person makes once, remembered in their browser:
-  - **Three panes:** parts (Design, Settings, Versions and the section list), the fields of what's picked, and the preview. Picking a section scrolls the preview to it.
+  - **Three panes:** parts (Design, Settings, Versions and the section list), the fields of what's picked, and the preview. Picking a section scrolls the preview to it. The editor fills the window below the top bar and each pane scrolls on its own, so the page never scrolls and the console sidebar reaches the bottom.
   - **Click to edit:** the preview fills the space. Clicking a section outlines it, labels it, and opens its fields in a side panel; "All sections" in the panel keeps every section reachable by keyboard.
   - The preview is the real page drawn at 1280px and scaled to fit. Its links don't navigate, and the sign-up form is a still picture of the real one.
 - **Sections:** move up or down, hide (struck through, left out of the page), and delete. Hero and sign-up are always there. Controls show on the picked row and on hover or keyboard focus. **Add section** offers About us, Why work with us, Open roles, How it works, Questions, and Text and image, placed before sign-up.

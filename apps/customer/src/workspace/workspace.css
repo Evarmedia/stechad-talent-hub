@@ -73,7 +73,8 @@
 
 /* Organization console: products and organization pages in one dark sidebar that matches HR's console rail.
    Open, it shows headings and labels; folded, it is the 4rem rail. */
-.console { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: calc(100vh - 81px); border-top: 1px solid #e5e7eb; }
+/* Fills the window below the 86px top bar; the 1px border is inside the height. */
+.console { display: grid; grid-template-columns: auto minmax(0, 1fr); min-height: calc(100svh - var(--workspace-header-height, 86px)); border-top: 1px solid #e5e7eb; }
 .console-sidebar { width: 15rem; overflow: clip; background: #111827; transition: width 200ms ease-out; }
 /* The dark column stretches the whole page height; only its contents stick, so scrolling never shows a gap
    (the header above scrolls away). overflow: clip, not hidden, so the sticky contents still stick. */
