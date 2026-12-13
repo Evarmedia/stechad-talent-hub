@@ -13,21 +13,21 @@ import { emailError, passwordError } from "../lib/authValidation";
 import { TERMS_REQUIRED, termsAcceptance } from "../lib/terms";
 import { GoogleTermsNote, TermsAgreement } from "../components/TermsAgreement";
 
-// Business sign-up for a product: account → email check → organization → turn on HR.
+// Business sign-up for a product: account (with the company name) → email check → the organization
+// is set up with HR on and the founder as administrator → the plan's trial, checkout or the workspace.
 // Joining with a code ends at a pending request; an owner or admin approves it.
 const destination = "/get-started?product=hr";
-const slugify = (name: string) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100);
+const slugify = (name: string) => name.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100);
+const companyError = (name: string) => name.trim().length < 2 ? "Enter your company name" : name.trim().length > 200 ? "Use 200 characters or fewer for the company name" : "";
 type JoinRequest = { request_id: string; status: string; organization?: { name?: string } | null };
-type Created = { organization_id: string; name: string; membership_id: string };
-// Switching organization remounts this page (OrganizationBoundary), so the step after
-// creating an organization lives in the tab, not in component state.
-const stepKey = "stechad_get_started";
-const readCreated = (userId: string): Created | null => {
-  try { const saved = JSON.parse(sessionStorage.getItem(stepKey) || "null"); return saved?.user_id === userId ? saved.created : null; }
-  catch { return null; }
+type SetupResult = { organization: { organization_id: string; name: string }; trial_started: boolean };
+// Selecting the new organization remounts this page (OrganizationBoundary) before it can leave,
+// so the tab remembers that setup is finishing; the remounted page waits instead of showing a form again.
+const finishingKey = "stechad_get_started_finishing";
+const isFinishing = (userId: string) => {
+  try { const saved = JSON.parse(sessionStorage.getItem(finishingKey) || "null"); return saved?.user_id === userId && Date.now() - saved.at < 30_000; }
+  catch { return false; }
 };
-const saveCreated = (userId: string, created: Created) => sessionStorage.setItem(stepKey, JSON.stringify({ user_id: userId, created }));
-const clearCreated = () => sessionStorage.removeItem(stepKey);
 // A paid plan chosen on the pricing page (?plan=…&seats=…) rides along through sign-up in this tab,
 // so a Google sign-in or a page reload keeps it. Setup ends on Billing with that checkout open.
 type ChosenPlan = { plan_id: string; seats: number; name?: string; trial_days?: number };
@@ -42,6 +42,21 @@ function capturePlan(search: string): ChosenPlan | null {
 }
 const clearPlan = () => sessionStorage.removeItem(planKey);
 const checkoutPath = (organizationId: string, plan: ChosenPlan) => `/organization/billing?organization=${encodeURIComponent(organizationId)}&plan=${encodeURIComponent(plan.plan_id)}&seats=${plan.seats}`;
+// Ends setup: the trial already started, or checkout for the chosen plan, or the workspace.
+function useFinishSetup(plan: ChosenPlan | null) {
+  const { user, selectOrganization } = useAuthContext();
+  const navigate = useNavigate();
+  return async ({ organization, trial_started }: SetupResult) => {
+    sessionStorage.setItem(finishingKey, JSON.stringify({ user_id: user?.user_id, at: Date.now() }));
+    try {
+      await selectOrganization(organization.organization_id);
+      clearPlan();
+      navigate(plan && !trial_started ? checkoutPath(organization.organization_id, plan) : "/workspace", { replace: true });
+    } finally { sessionStorage.removeItem(finishingKey); }
+  };
+}
+const setupOrganization = async (input: { name: string; slug?: string }, plan: ChosenPlan | null): Promise<SetupResult> =>
+  (await apiService.post("organizations/setup", { ...input, ...(plan ? { plan_id: plan.plan_id, seats: plan.seats } : {}) })).data;
 function useChosenPlan() {
   const { search } = useLocation();
   const [plan, setPlan] = useState<ChosenPlan | null>(() => capturePlan(search));
@@ -70,8 +85,10 @@ function useTrialUsed() {
 function PlanSummary({ plan }: { plan: ChosenPlan | null }) {
   const trialUsed = useTrialUsed();
   if (!plan) return null;
-  const trial = trialUsed && plan.trial_days ? "You've already used your free trial, so this plan starts paid." : "Plans with a free trial let you start it there instead.";
-  return <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span className="font-semibold">{plan.name || "Your chosen plan"} · {plan.seats} {plan.seats === 1 ? "person" : "people"}.</span> After setup, you confirm the price and pay. {trial}</p>;
+  const next = !plan.trial_days ? "After setup, you confirm the price and pay."
+    : trialUsed ? "You've already used your free trial, so this plan starts paid. After setup, you confirm the price and pay."
+    : `Your ${plan.trial_days}-day free trial starts as soon as your organization is set up. No payment needed now.`;
+  return <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span className="font-semibold">{plan.name || "Your chosen plan"} · {plan.seats} {plan.seats === 1 ? "person" : "people"}.</span> {next}</p>;
 }
 
 function Panel({ title, lead, plan, children }: { title: string; lead?: string; plan?: ChosenPlan | null; children: ReactNode }) {
@@ -89,18 +106,18 @@ const Alert = ({ message }: { message: string }) => message ? <p role="alert" cl
 
 function AccountStep({ plan }: { plan: ChosenPlan | null }) {
   const { signup, authLoading } = useAuthContext();
-  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", password: "", confirm_password: "" });
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company_name: "", password: "", confirm_password: "" });
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [termsError, setTermsError] = useState("");
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => { setError(""); setForm((current) => ({ ...current, [key]: event.target.value })); };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const problem = !form.first_name.trim() ? "Enter your first name" : emailError(form.email) || passwordError(form.password) || (form.password !== form.confirm_password ? "Passwords do not match" : "");
+    const problem = !form.first_name.trim() ? "Enter your first name" : emailError(form.email) || companyError(form.company_name) || passwordError(form.password) || (form.password !== form.confirm_password ? "Passwords do not match" : "");
     if (problem) { setError(problem); return; }
     if (!accepted) { setTermsError(TERMS_REQUIRED); document.getElementById("accept-terms")?.focus(); return; }
     try {
-      await signup({ ...form, ...termsAcceptance(), first_name: form.first_name.trim(), last_name: form.last_name.trim(), role: "account" });
+      await signup({ ...form, ...termsAcceptance(), first_name: form.first_name.trim(), last_name: form.last_name.trim(), company_name: form.company_name.trim(), role: "account" });
       await apiService.post("auth/send-otp", { email: form.email.trim().toLowerCase(), purpose: "email_verification" }).catch(() => undefined);
     } catch (cause) { setError(getErrorMessage(cause, "Could not create your account. Try again.")); }
   };
@@ -115,6 +132,7 @@ function AccountStep({ plan }: { plan: ChosenPlan | null }) {
         <div className="space-y-1"><Label htmlFor="last-name">Last name</Label><Input id="last-name" autoComplete="family-name" value={form.last_name} onChange={set("last_name")} /></div>
       </div>
       <div className="space-y-1"><Label htmlFor="email">Work email</Label><Input id="email" type="email" autoComplete="email" value={form.email} onChange={set("email")} /></div>
+      <div className="space-y-1"><Label htmlFor="company-name">Company name</Label><Input id="company-name" autoComplete="organization" maxLength={200} value={form.company_name} onChange={set("company_name")} /></div>
       <div className="space-y-1"><Label htmlFor="password">Password</Label><PasswordInput id="password" autoComplete="new-password" value={form.password} onChange={set("password")} /></div>
       <div className="space-y-1"><Label htmlFor="confirm-password">Confirm password</Label><PasswordInput id="confirm-password" revealLabel="confirmation password" autoComplete="new-password" value={form.confirm_password} onChange={set("confirm_password")} /></div>
       <TermsAgreement checked={accepted} error={termsError} disabled={authLoading} onChange={(checked) => { setAccepted(checked); setTermsError(""); }} />
@@ -154,34 +172,102 @@ function VerifyStep({ email, plan }: { email: string; plan: ChosenPlan | null })
   </Panel>;
 }
 
-function OrganizationStep({ onCreated, plan }: { onCreated: (created: Created) => void; plan: ChosenPlan | null }) {
+// Join requests this person is waiting on, with a way to cancel each.
+function useJoinRequests() {
+  const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const load = () => apiService.get("organizations/join-requests").then((response) => setRequests((response?.data?.requests || []).filter((row: JoinRequest) => row.status === "pending"))).catch(() => undefined);
+  useEffect(() => { void load(); }, []);
+  return { requests, load };
+}
+function PendingRequests({ requests, onCancel }: { requests: JoinRequest[]; onCancel: (requestId: string) => void }) {
+  if (!requests.length) return null;
+  return <div className="space-y-2" aria-live="polite"><h2 className="text-sm font-semibold">Waiting for approval</h2>
+    <ul className="space-y-2">{requests.map((row) => <li key={row.request_id} className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"><span>{row.organization?.name || "Organization"}</span><Button type="button" size="sm" variant="ghost" onClick={() => onCancel(row.request_id)}>Cancel request</Button></li>)}</ul>
+    <p className="text-xs text-text-muted">You will see the organization in your workspace after it is approved.</p></div>;
+}
+
+// After email verification: the company name from sign-up becomes the organization, without asking again.
+function SetupStep({ name: saved, plan }: { name: string; plan: ChosenPlan | null }) {
+  const finish = useFinishSetup(plan);
+  const [name, setName] = useState(saved);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(true);
+  const started = useRef(false);
+  const run = async (value: string) => {
+    const problem = companyError(value);
+    if (problem) { setError(problem); return; }
+    setBusy(true); setError("");
+    try { await finish(await setupOrganization({ name: value.trim() }, plan)); }
+    catch (cause) { setError(getErrorMessage(cause, "Could not set up your organization. Try again.")); setBusy(false); }
+  };
+  // Sets up once, with the name saved at sign-up; later attempts come from the form.
+  const latestRun = useRef(run);
+  latestRun.current = run;
+  useEffect(() => { if (!started.current) { started.current = true; void latestRun.current(saved); } }, [saved]);
+  if (busy && !error) return <LoadingScreen label={`Setting up ${saved}`} />;
+  return <Panel title="Finish setting up your organization" lead="We couldn't create it yet. Check the name and try again." plan={plan}>
+    <form noValidate onSubmit={(event) => { event.preventDefault(); void run(name); }} className="space-y-4">
+      <div className="space-y-1"><Label htmlFor="company-name">Company name</Label><Input id="company-name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); }} /></div>
+      <Alert message={error} />
+      <Button type="submit" className="w-full" disabled={busy && !error}>Try again</Button>
+    </form>
+  </Panel>;
+}
+
+// No organization yet (Google sign-up, or an older account): one question, then the same setup.
+function CompanyStep({ plan, onJoin }: { plan: ChosenPlan | null; onJoin: () => void }) {
+  const finish = useFinishSetup(plan);
+  const { requests, load } = useJoinRequests();
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const problem = companyError(name);
+    if (problem) { setError(problem); return; }
+    setBusy(true); setError("");
+    try { await finish(await setupOrganization({ name: name.trim() }, plan)); }
+    catch (cause) { setError(getErrorMessage(cause, "Could not set up your organization. Try again.")); setBusy(false); }
+  };
+  const cancel = async (requestId: string) => {
+    try { await apiService.delete("organizations/join-requests", requestId); await load(); }
+    catch (cause) { setError(getErrorMessage(cause)); }
+  };
+  return <Panel title="What's your company called?" lead="We'll create your organization with HR turned on, and you'll be its administrator." plan={plan}>
+    <form noValidate onSubmit={submit} className="space-y-4">
+      <div className="space-y-1"><Label htmlFor="company-name">Company name</Label><Input id="company-name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); }} /></div>
+      <Alert message={error} />
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Setting up…" : plan ? "Create organization and continue" : "Create organization"}</Button>
+    </form>
+    <p className="text-sm text-text-muted">Is your company already on STECHAD? <button type="button" className="font-semibold text-primary underline" onClick={onJoin}>Join with a code</button></p>
+    <PendingRequests requests={requests} onCancel={(id) => void cancel(id)} />
+  </Panel>;
+}
+
+function OrganizationStep({ plan, joining }: { plan: ChosenPlan | null; joining: boolean }) {
   const { organizations, selectOrganization } = useAuthContext();
   const navigate = useNavigate();
   const { search } = useLocation();
+  const finish = useFinishSetup(plan);
   // ?add=1 is set by the in-app links to create or join an organization: open straight on the form.
-  const [adding, setAdding] = useState(() => new URLSearchParams(search).get("add") === "1");
-  const [mode, setMode] = useState<"create" | "join">("create");
+  const [adding, setAdding] = useState(() => joining || new URLSearchParams(search).get("add") === "1");
+  const [mode, setMode] = useState<"create" | "join">(joining ? "join" : "create");
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [requests, setRequests] = useState<JoinRequest[]>([]);
-  const loadRequests = () => apiService.get("organizations/join-requests").then((response) => setRequests((response?.data?.requests || []).filter((row: JoinRequest) => row.status === "pending"))).catch(() => undefined);
-  useEffect(() => { void loadRequests(); }, []);
+  const { requests, load: loadRequests } = useJoinRequests();
   const create = async (event: FormEvent) => {
     event.preventDefault();
     const finalSlug = slug || slugify(name);
-    if (!name.trim()) { setError("Enter your organization's name"); return; }
+    const problem = companyError(name);
+    if (problem) { setError(problem); return; }
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(finalSlug)) { setError("Use lowercase letters, numbers and single hyphens in the web address"); return; }
     setBusy(true); setError("");
-    try {
-      const response = await apiService.post("organizations", { name: name.trim(), slug: finalSlug });
-      const { organization, membership } = response.data;
-      onCreated({ organization_id: organization.organization_id, name: organization.name, membership_id: membership.membership_id });
-    } catch (cause) { setError(getErrorMessage(cause, "Could not create the organization. Try another web address.")); }
-    finally { setBusy(false); }
+    try { await finish(await setupOrganization({ name: name.trim(), slug: finalSlug }, plan)); }
+    catch (cause) { setError(getErrorMessage(cause, "Could not create the organization. Try another web address.")); setBusy(false); }
   };
   const join = async (event: FormEvent) => {
     event.preventDefault();
@@ -206,67 +292,31 @@ function OrganizationStep({ onCreated, plan }: { onCreated: (created: Created) =
       {(["create", "join"] as const).map((value) => <Button key={value} type="button" role="radio" aria-checked={mode === value} variant={mode === value ? "default" : "outline"} onClick={() => { setMode(value); setError(""); }}>{value === "create" ? "Create new" : "Join with a code"}</Button>)}
     </div>
     {mode === "create" ? <form noValidate onSubmit={create} className="space-y-4">
-      <div className="space-y-1"><Label htmlFor="organization-name">Organization name</Label><Input id="organization-name" autoComplete="organization" value={name} onChange={(event) => { setError(""); setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} /></div>
+      <div className="space-y-1"><Label htmlFor="organization-name">Organization name</Label><Input id="organization-name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} /></div>
       <div className="space-y-1"><Label htmlFor="organization-slug">Web address</Label><Input id="organization-slug" value={slug} aria-describedby="organization-slug-help" onChange={(event) => { setError(""); setSlugEdited(true); setSlug(event.target.value.toLowerCase()); }} /><p id="organization-slug-help" className="text-xs text-text-muted">Lowercase letters, numbers and hyphens. You can change the name later.</p></div>
       <Alert message={error} />
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Creating…" : "Create organization"}</Button>
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Creating…" : plan ? "Create organization and continue" : "Create organization"}</Button>
+      <p className="text-xs text-text-muted">HR is turned on for it, and you become its administrator.</p>
     </form> : <form noValidate onSubmit={join} className="space-y-4">
       <div className="space-y-1"><Label htmlFor="join-code">Join code</Label><Input id="join-code" autoComplete="off" placeholder="ABCDE-12345" value={code} onChange={(event) => { setError(""); setCode(event.target.value.toUpperCase()); }} /><p className="text-xs text-text-muted">Ask an owner or admin of your organization for the code. They approve your request before you get access.</p></div>
       <Alert message={error} />
       <Button type="submit" className="w-full" disabled={busy}>{busy ? "Sending…" : "Request to join"}</Button>
     </form>}</>}
-    {requests.length > 0 && <div className="space-y-2" aria-live="polite"><h2 className="text-sm font-semibold">Waiting for approval</h2>
-      <ul className="space-y-2">{requests.map((row) => <li key={row.request_id} className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"><span>{row.organization?.name || "Organization"}</span><Button type="button" size="sm" variant="ghost" onClick={() => void cancel(row.request_id)}>Cancel request</Button></li>)}</ul>
-      <p className="text-xs text-text-muted">You will see the organization in your workspace after it is approved.</p></div>}
-  </Panel>;
-}
-
-function ProductStep({ created, plan }: { created: Created; plan: ChosenPlan | null }) {
-  const { selectOrganization } = useAuthContext();
-  const navigate = useNavigate();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  // Selecting the organization remounts this page, so it happens last, right before leaving.
-  const openWorkspace = async (checkout = false) => {
-    await selectOrganization(created.organization_id);
-    clearCreated(); clearPlan();
-    navigate(checkout && plan ? checkoutPath(created.organization_id, plan) : "/workspace", { replace: true });
-  };
-  const enable = async () => {
-    setBusy(true); setError("");
-    // Product routes take the organization from the URL; the header only has to agree with it.
-    const previous = apiService.getOrganization();
-    apiService.setOrganization(created.organization_id);
-    try {
-      const base = `organizations/${encodeURIComponent(created.organization_id)}/products/hr`;
-      const activated = await apiService.post(`${base}/activate`, {});
-      const admin = (activated?.data?.roles || []).find((role: { role_key: string }) => role.role_key === "super_admin");
-      if (!admin) throw new Error("HR is on, but the administrator role is missing. Assign yourself a role from Products.");
-      await apiService.put(`${base}/assignments`, created.membership_id, { role_id: admin.role_id });
-    } catch (cause) {
-      apiService.setOrganization(previous);
-      setError(getErrorMessage(cause, "Could not turn on HR. Try again from Products."));
-      setBusy(false);
-      return;
-    }
-    await openWorkspace(true);
-  };
-  return <Panel title={`Turn on HR for ${created.name}`} lead={plan ? "You become the HR administrator, then confirm your plan and pay." : "You start on the free plan, and you become the HR administrator. You decide who else gets access."} plan={plan}>
-    <Alert message={error} />
-    <Button type="button" className="w-full" disabled={busy} onClick={() => void enable()}>{busy ? "Turning on HR…" : plan ? "Turn on HR and continue to checkout" : "Turn on HR"}</Button>
-    <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={() => { setBusy(true); void openWorkspace(); }}>Not now</Button>
+    <PendingRequests requests={requests} onCancel={(id) => void cancel(id)} />
   </Panel>;
 }
 
 export default function GetStarted() {
-  const { user, loading } = useAuthContext();
-  const [, setStepSaved] = useState(0);
+  const { user, organizations, loading } = useAuthContext();
+  const { search } = useLocation();
+  const [joining, setJoining] = useState(false);
   const plan = useChosenPlan();
   useEffect(() => { document.title = "Get started | STECHAD HR"; }, []);
   if (loading) return <LoadingScreen label="Loading your account" />;
   if (!user) return <AccountStep plan={plan} />;
   if (!user.is_verified) return <VerifyStep email={user.email} plan={plan} />;
-  const created = readCreated(user.user_id);
-  if (created) return <ProductStep created={created} plan={plan} />;
-  return <OrganizationStep plan={plan} onCreated={(next) => { saveCreated(user.user_id, next); setStepSaved((count) => count + 1); }} />;
+  if (isFinishing(user.user_id)) return <LoadingScreen label="Opening your workspace" />;
+  if (user.pending_organization_name) return <SetupStep name={user.pending_organization_name} plan={plan} />;
+  if (!organizations?.length && !joining && new URLSearchParams(search).get("add") !== "1") return <CompanyStep plan={plan} onJoin={() => setJoining(true)} />;
+  return <OrganizationStep plan={plan} joining={joining} />;
 }

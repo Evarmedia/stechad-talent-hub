@@ -9,7 +9,7 @@ import OrganizationBoundary from "../components/OrganizationBoundary";
 import GetStarted from "./GetStarted";
 
 // A small in-memory backend for the business sign-up journey.
-let server: { trialUsed?: boolean; verified: boolean; failActivate?: boolean; organizations: { organization_id: string; name: string; membership_role?: string }[]; calls: { method: string; url: string; body: unknown; organization?: string }[]; joinRequests: { request_id: string; status: string; organization: { name: string } }[] };
+let server: { trialUsed?: boolean; trialStarts?: boolean; failSetup?: number; pending?: string | null; verified: boolean; organizations: { organization_id: string; name: string; membership_role?: string }[]; calls: { method: string; url: string; body: unknown; organization?: string }[]; joinRequests: { request_id: string; status: string; organization: { name: string } }[] };
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear(); api.clearTokens(); api.setOrganization(null);
   server = { verified: false, organizations: [], calls: [], joinRequests: [] };
@@ -19,7 +19,8 @@ beforeEach(() => {
     const body = config.data ? JSON.parse(config.data) : undefined;
     const organization = config.headers["X-Organization-Id"] as string | undefined;
     server.calls.push({ method, url, body, organization });
-    const user = { user_id: "founder", email: "ada@example.test", first_name: "Ada", is_verified: server.verified, role: organization && server.calls.some((call) => call.url.includes("/assignments/")) ? "super_admin" : null };
+    if (url === "auth/signup") server.pending = body.company_name || null;
+    const user = { user_id: "founder", email: "ada@example.test", first_name: "Ada", is_verified: server.verified, pending_organization_name: server.pending ?? null, role: null };
     let data: unknown = { user, organizations: server.organizations, active_organization_id: organization || null };
     if (url === "auth/signup") data = { ...(data as object), token: "fresh", refreshToken: "fresh-refresh" };
     if (url === "auth/verify-email") server.verified = true;
@@ -27,9 +28,8 @@ beforeEach(() => {
     if (url === "billing/account") data = { trial_used: Boolean(server.trialUsed) };
     if (url === "public/billing/plans") data = { plans: [{ plan_id: planId, name: "HR Growth", trial_days: 14 }] };
     if (url === "organizations/join-requests" && method === "POST") { server.joinRequests = [{ request_id: "r1", status: "pending", organization: { name: "Kora Studio" } }]; data = { request: server.joinRequests[0] }; }
-    if (url === "organizations" && method === "POST") { server.organizations = [{ organization_id: "org-1", name: body.name }]; data = { organization: { organization_id: "org-1", name: body.name }, membership: { membership_id: "m-1", membership_role: "owner" } }; }
-    if (url.endsWith("/products/hr/activate") && server.failActivate) return Promise.reject(Object.assign(new Error("HR could not be turned on"), { response: { status: 500, data: { success: false, message: "HR could not be turned on" } }, isAxiosError: true, config }));
-    if (url.endsWith("/products/hr/activate")) data = { roles: [{ role_id: "role-staff", role_key: "staff" }, { role_id: "role-admin", role_key: "super_admin" }] };
+    if (url === "organizations/setup" && server.failSetup) { server.failSetup -= 1; return Promise.reject(Object.assign(new Error("Setup failed"), { response: { status: 500, data: { success: false, message: "Organization request failed. Try again." } }, isAxiosError: true, config })); }
+    if (url === "organizations/setup") { server.pending = null; server.organizations = [...server.organizations, { organization_id: "org-1", name: body.name }]; data = { organization: { organization_id: "org-1", name: body.name }, membership_id: "m-1", trial_started: Boolean(server.trialStarts) }; }
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };
 });
@@ -40,12 +40,25 @@ function BillingProbe() { const location = useLocation(); return <h1>Billing {lo
 const planId = "0b9c1f4e-6a51-4d55-9b5b-0f3d6a2c7e11";
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-it("creates a business account, verifies email, creates an organization and turns on HR with the founder as administrator", async () => {
+const setupCalls = () => server.calls.filter((call) => call.url === "organizations/setup");
+// Records every page heading shown, so a heading that only flashes is still caught.
+const headingsSeen = () => {
+  const seen: string[] = [];
+  const observer = new MutationObserver(() => document.querySelectorAll("h1").forEach((h) => seen.push(h.textContent || "")));
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  return { seen, stop: () => observer.disconnect() };
+};
+const fillAccount = () => { type("First name", "Ada"); type("Work email", "Ada@Example.test"); type("Company name", "  Kora Studio "); type("Password", "secret-pass"); type("Confirm password", "secret-pass"); };
+
+it("creates a business account with its company, verifies email and lands in the new organization's workspace", async () => {
   show();
   await screen.findByRole("heading", { name: "Create your account" });
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Enter your first name");
   type("First name", "Ada"); type("Work email", "Ada@Example.test"); type("Password", "secret-pass"); type("Confirm password", "secret-pass");
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Enter your company name");
+  type("Company name", "  Kora Studio ");
   fireEvent.click(screen.getByRole("button", { name: "Show password" }));
   expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
   for (const link of screen.getAllByRole("link", { name: "Terms and Conditions" })) expect(link).toHaveAttribute("href", "/terms");
@@ -58,25 +71,44 @@ it("creates a business account, verifies email, creates an organization and turn
   fireEvent.click(agreement);
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   await screen.findByRole("heading", { name: "Check your email" });
-  expect(server.calls.find((call) => call.url === "auth/signup")?.body).toMatchObject({ role: "account", email: "ada@example.test", first_name: "Ada", accept_terms: true, terms_version: 1 });
+  expect(server.calls.find((call) => call.url === "auth/signup")?.body).toMatchObject({ role: "account", email: "ada@example.test", first_name: "Ada", company_name: "Kora Studio", accept_terms: true, terms_version: 1 });
   expect(server.calls.find((call) => call.url === "auth/send-otp")?.body).toEqual({ email: "ada@example.test", purpose: "email_verification" });
+  expect(setupCalls()).toHaveLength(0);
+  const watch = headingsSeen();
   type("Verification code", "123456"); fireEvent.click(screen.getByRole("button", { name: "Verify email" }));
-  await screen.findByRole("heading", { name: "Set up your organization" });
-  type("Organization name", "Kora Studio");
-  expect(screen.getByLabelText("Web address")).toHaveValue("kora-studio");
-  fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
-  await screen.findByRole("heading", { name: "Turn on HR for Kora Studio" });
-  fireEvent.click(screen.getByRole("button", { name: "Turn on HR" }));
   await screen.findByRole("heading", { name: "Workspace" });
-  const assignment = server.calls.find((call) => call.method === "PUT");
-  expect(assignment).toMatchObject({ url: "organizations/org-1/products/hr/assignments/m-1", body: { role_id: "role-admin" }, organization: "org-1" });
-  expect(server.calls.findIndex((call) => call.url.endsWith("/activate"))).toBeLessThan(server.calls.indexOf(assignment!));
+  watch.stop();
+  expect(setupCalls().map((call) => call.body)).toEqual([{ name: "Kora Studio" }]);
+  expect(watch.seen.filter((heading) => /organization|company/i.test(heading))).toEqual([]);
+  expect(server.calls.some((call) => call.url.includes("/products/"))).toBe(false);
+});
+
+it("asks a verified account with no organization for its company name, then sets it up", async () => {
+  api.setToken("existing"); server.verified = true; show();
+  await screen.findByRole("heading", { name: "What's your company called?" });
+  fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Enter your company name");
+  type("Company name", "Kora Studio"); fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
+  await screen.findByRole("heading", { name: "Workspace" });
+  expect(setupCalls().map((call) => call.body)).toEqual([{ name: "Kora Studio" }]);
+});
+
+it("lets the person fix the company name when automatic setup fails", async () => {
+  api.setToken("existing"); server.verified = true; server.pending = "Kora Studio"; server.failSetup = 1; show();
+  await screen.findByRole("heading", { name: "Finish setting up your organization" });
+  expect(screen.getByRole("alert")).toHaveTextContent("Organization request failed");
+  expect(screen.getByLabelText("Company name")).toHaveValue("Kora Studio");
+  type("Company name", "Kora Studio Ltd"); fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("heading", { name: "Workspace" });
+  expect(setupCalls().map((call) => call.body)).toEqual([{ name: "Kora Studio" }, { name: "Kora Studio Ltd" }]);
 });
 
 it("joins with a code as a pending request that grants nothing until approved", async () => {
   api.setToken("existing"); server.verified = true; show();
+  await screen.findByRole("heading", { name: "What's your company called?" });
+  fireEvent.click(screen.getByRole("button", { name: "Join with a code" }));
   await screen.findByRole("heading", { name: "Set up your organization" });
-  fireEvent.click(screen.getByRole("radio", { name: "Join with a code" }));
+  expect(screen.getByRole("radio", { name: "Join with a code" })).toHaveAttribute("aria-checked", "true");
   type("Join code", "abc");
   fireEvent.click(screen.getByRole("button", { name: "Request to join" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("10 letters and numbers");
@@ -88,60 +120,17 @@ it("joins with a code as a pending request that grants nothing until approved", 
   expect(server.calls.some((call) => call.url.includes("/products/"))).toBe(false);
 });
 
-// Records every page heading shown, so a heading that only flashes is still caught.
-const headingsSeen = () => {
-  const seen: string[] = [];
-  const observer = new MutationObserver(() => document.querySelectorAll("h1").forEach((h) => seen.push(h.textContent || "")));
-  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  return { seen, stop: () => observer.disconnect() };
-};
-const createOrganization = async (name: string) => {
-  await screen.findByRole("heading", { name: "Set up your organization" });
-  type("Organization name", name);
-  fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
-  await screen.findByRole("heading", { name: `Turn on HR for ${name}` });
-};
-const organizationsCreated = () => server.calls.filter((call) => call.url === "organizations" && call.method === "POST").length;
-
-it("does not show the organization form again after choosing Not now", async () => {
-  api.setToken("existing"); server.verified = true; show();
-  await createOrganization("Kora Studio");
-  const watch = headingsSeen();
-  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-  await screen.findByRole("heading", { name: "Workspace" });
-  watch.stop();
-  expect(watch.seen).not.toContain("Set up your organization");
-  expect(sessionStorage.getItem("stechad_get_started")).toBeNull();
-});
-
-it("keeps the Turn on HR step and its error when activation fails", async () => {
-  api.setToken("existing"); server.verified = true; server.failActivate = true; show();
-  await createOrganization("Kora Studio");
-  const watch = headingsSeen();
-  fireEvent.click(screen.getByRole("button", { name: "Turn on HR" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("HR could not be turned on");
-  watch.stop();
-  expect(screen.getByRole("heading", { name: "Turn on HR for Kora Studio" })).toBeInTheDocument();
-  expect(watch.seen).not.toContain("Set up your organization");
-  expect(organizationsCreated()).toBe(1);
-});
-
-it("resumes at Turn on HR after the page reloads", async () => {
-  api.setToken("existing"); server.verified = true;
-  const first = show();
-  await createOrganization("Kora Studio");
-  first.unmount();
-  show();
-  expect(await screen.findByRole("heading", { name: "Turn on HR for Kora Studio" })).toBeInTheDocument();
-});
-
 it("asks before creating another organization for someone who already has one", async () => {
   api.setToken("existing"); server.verified = true; server.organizations = [{ organization_id: "org-0", name: "Blaab", membership_role: "owner" }]; show();
   await screen.findByRole("heading", { name: "Set up your organization" });
   expect(screen.getByText(/You already belong to Blaab/)).toBeInTheDocument();
   expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Add another organization" }));
-  expect(screen.getByLabelText("Organization name")).toBeInTheDocument();
+  type("Organization name", "Ünïcode Çafé");
+  expect(screen.getByLabelText("Web address")).toHaveValue("unicode-cafe");
+  fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
+  await screen.findByRole("heading", { name: "Workspace" });
+  expect(setupCalls().map((call) => call.body)).toEqual([{ name: "Ünïcode Çafé", slug: "unicode-cafe" }]);
 });
 
 it("opens straight on the organization form when sent from inside the app", async () => {
@@ -155,23 +144,30 @@ it("says before checkout when this person has already used their free trial", as
   api.setToken("existing"); server.verified = true; server.trialUsed = true; server.organizations = [{ organization_id: "org-0", name: "Blaab", membership_role: "owner" }];
   show(`/get-started?product=hr&plan=${planId}&seats=6`);
   expect(await screen.findByText(/You've already used your free trial, so this plan starts paid\./)).toBeInTheDocument();
-  expect(screen.queryByText(/Plans with a free trial let you start it there/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/free trial starts as soon as/)).not.toBeInTheDocument();
   expect(server.calls.find((call) => call.url === "billing/account")?.method).toBe("GET");
 });
 
-it("carries a plan chosen on the pricing page through sign-up and ends on its checkout", async () => {
+it("carries a plan chosen on the pricing page through sign-up and ends on its checkout when no trial starts", async () => {
   show(`/get-started?product=hr&plan=${planId}&seats=8`);
   await screen.findByRole("heading", { name: "Create your account" });
   expect(screen.getByText(/8 people\./)).toBeInTheDocument();
-  type("First name", "Ada"); type("Work email", "ada@example.test"); type("Password", "secret-pass"); type("Confirm password", "secret-pass");
+  expect(await screen.findByText("Your 14-day free trial starts as soon as your organization is set up. No payment needed now.")).toBeInTheDocument();
+  fillAccount();
   fireEvent.click(screen.getByRole("checkbox", { name: /I agree to the Terms/ }));
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   await screen.findByRole("heading", { name: "Check your email" });
   type("Verification code", "123456"); fireEvent.click(screen.getByRole("button", { name: "Verify email" }));
-  await screen.findByRole("heading", { name: "Set up your organization" });
-  type("Organization name", "Kora Studio"); fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Turn on HR and continue to checkout" }));
   expect(await screen.findByRole("heading", { name: `Billing ?organization=org-1&plan=${planId}&seats=8` })).toBeInTheDocument();
+  expect(setupCalls().map((call) => call.body)).toEqual([{ name: "Kora Studio", plan_id: planId, seats: 8 }]);
+  expect(sessionStorage.getItem("stechad_get_started_plan")).toBeNull();
+});
+
+it("goes straight to the workspace when the chosen plan's free trial started", async () => {
+  api.setToken("existing"); server.verified = true; server.pending = "Kora Studio"; server.trialStarts = true;
+  show(`/get-started?product=hr&plan=${planId}&seats=8`);
+  await screen.findByRole("heading", { name: "Workspace" });
+  expect(setupCalls().map((call) => call.body)).toEqual([{ name: "Kora Studio", plan_id: planId, seats: 8 }]);
   expect(sessionStorage.getItem("stechad_get_started_plan")).toBeNull();
 });
 
