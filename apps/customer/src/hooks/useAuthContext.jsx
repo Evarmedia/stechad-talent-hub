@@ -12,6 +12,8 @@ export const AuthProvider = ({ children }) => {
   const [authLoading, setAuthLoading] = useState(false);
 
   const [organizations, setOrganizations] = useState(null);
+  // The selected organization's plan features (hr.talent_page, …); anything not listed is hidden.
+  const [features, setFeatures] = useState([]);
   const [activeOrganizationId, setActiveOrganizationId] = useState(null);
   const [organizationLoading, setOrganizationLoading] = useState(false);
   const [organizationError, setOrganizationError] = useState("");
@@ -22,6 +24,7 @@ export const AuthProvider = ({ children }) => {
     const next = data.user || data;
     if (Array.isArray(data.organizations)) {
       setOrganizations(data.organizations);
+      setFeatures(Array.isArray(data.features) ? data.features : []);
       setActiveOrganizationId(data.active_organization_id || null);
       apiService.setOrganization(data.active_organization_id || null);
     }
@@ -203,7 +206,7 @@ export const AuthProvider = ({ children }) => {
     const signedOut = () => {
       sessionRequest.current += 1;
       websocketService.disconnect();
-      setUser(null); setOrganizations(null); setActiveOrganizationId(null);
+      setUser(null); setOrganizations(null); setFeatures([]); setActiveOrganizationId(null);
       setOrganizationLoading(false); setTenantVersion((version) => version + 1);
     };
     const storage = (event) => {
@@ -211,7 +214,7 @@ export const AuthProvider = ({ children }) => {
       if (event.key === "stechad_identity_revision") {
         sessionRequest.current += 1;
         websocketService.disconnect();
-        setUser(null); setOrganizations(null); setActiveOrganizationId(null);
+        setUser(null); setOrganizations(null); setFeatures([]); setActiveOrganizationId(null);
         setTenantVersion((version) => version + 1);
         if (apiService.getToken()) void selectOrganization(null);
       }
@@ -334,6 +337,7 @@ export const AuthProvider = ({ children }) => {
   const value = {
     user,
     organizations,
+    features,
     activeOrganizationId,
     organizationLoading,
     organizationError,

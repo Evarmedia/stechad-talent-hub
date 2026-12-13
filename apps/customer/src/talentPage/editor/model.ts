@@ -1,0 +1,70 @@
+import apiService from "@stechad/platform-client/apiService";
+import type { PageRole, PublicPage, SectionType } from "../api";
+import type { ThemeKey } from "../themes";
+
+// The draft as the server stores it: images are media file ids, and every section says whether it is shown.
+export type DraftItem = { title: string; text: string };
+export type DraftSection = { id: string; type: SectionType; enabled: boolean; title: string; body?: string; items?: DraftItem[]; image_file_id?: string | null; image_side?: "left" | "right" };
+export type Draft = { theme: ThemeKey; accent: string; logo_file_id: string | null; sections: DraftSection[] };
+export type Version = { version_id: string; published_at: string; published_by: string | null };
+export type EditorState = {
+  organization: { organization_id: string; name: string; slug: string };
+  draft: Draft; revision: number; published: boolean; published_at: string | null; has_unpublished_changes: boolean;
+  settings: { approval_required: boolean; hide_from_search: boolean }; versions: Version[];
+};
+export type MediaFile = { file_id: string; url: string; created_at: string };
+
+export const SECTION_LABELS: Record<SectionType, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up" };
+// Hero and sign-up appear exactly once; the rest can be added, repeated and removed.
+export const ADDABLE: SectionType[] = ["about", "why", "roles", "how", "faq", "text_image"];
+export const LIMITS = { sections: 30, title: 200, body: 5000, items: 12, itemTitle: 120, itemText: 600 };
+const shortId = () => Math.random().toString(36).slice(2, 8);
+export function newSection(type: SectionType): DraftSection {
+  const id = `${type.replace("_", "-")}-${shortId()}`;
+  const item = (title: string) => [{ title, text: "" }];
+  switch (type) {
+    case "why": return { id, type, enabled: true, title: "Why work with us", items: item("A reason to join") };
+    case "how": return { id, type, enabled: true, title: "How it works", items: item("First step") };
+    case "faq": return { id, type, enabled: true, title: "Questions", items: item("A question people ask") };
+    case "text_image": return { id, type, enabled: true, title: "A heading", body: "", image_file_id: null, image_side: "right" };
+    case "roles": return { id, type, enabled: true, title: "Open roles" };
+    default: return { id, type, enabled: true, title: "About us", body: "" };
+  }
+}
+export const move = <T,>(list: T[], from: number, to: number) => { if (to < 0 || to >= list.length) return list; const next = [...list]; const [row] = next.splice(from, 1); next.splice(to, 0, row); return next; };
+
+// What the preview draws: the draft with image ids turned into the library's URLs and hidden sections left out.
+export function toPreview(state: EditorState, draft: Draft, media: MediaFile[], roles: PageRole[]): PublicPage {
+  const url = (id?: string | null) => (id ? media.find((file) => file.file_id === id)?.url ?? null : null);
+  return {
+    organization: { name: state.organization.name, slug: state.organization.slug }, roles, hide_from_search: state.settings.hide_from_search, published_at: state.published_at || "",
+    content: {
+      theme: draft.theme, accent: draft.accent, logo_url: url(draft.logo_file_id),
+      sections: draft.sections.filter((section) => section.enabled).map(({ image_file_id, enabled: _enabled, ...section }) => (image_file_id !== undefined ? { ...section, image_url: url(image_file_id) } : section)),
+    },
+  };
+}
+// Mirrors the server's checks so most mistakes show beside the field before saving.
+export function draftProblem(draft: Draft): string {
+  for (const [index, section] of draft.sections.entries()) {
+    const name = `${SECTION_LABELS[section.type]} (section ${index + 1})`;
+    if (!section.title.trim()) return `${name} needs a heading`;
+    if (section.items && !section.items.length) return `${name} needs at least one item`;
+    if (section.items?.some((item) => !item.title.trim())) return `Every item in ${name} needs a title`;
+  }
+  if (!/^#[0-9a-f]{6}$/i.test(draft.accent)) return "The accent colour must look like #2563eb";
+  return "";
+}
+
+const base = (organizationId: string) => `organizations/${organizationId}/talent-page`;
+export const pageApi = {
+  load: async (org: string): Promise<EditorState> => (await apiService.get(base(org))).data,
+  save: async (org: string, content: Draft, revision: number): Promise<EditorState> => (await apiService.put(base(org), "draft", { content, revision })).data,
+  publish: async (org: string, revision: number): Promise<EditorState> => (await apiService.post(`${base(org)}/publish`, { revision })).data,
+  unpublish: async (org: string): Promise<EditorState> => (await apiService.post(`${base(org)}/unpublish`, {})).data,
+  restore: async (org: string, versionId: string): Promise<EditorState> => (await apiService.post(`${base(org)}/versions/${versionId}/restore`, {})).data,
+  settings: async (org: string, values: Partial<{ approval_required: boolean; hide_from_search: boolean; slug: string }>): Promise<EditorState> => (await apiService.patch(base(org), "settings", values)).data,
+  media: async (org: string): Promise<MediaFile[]> => (await apiService.get(`${base(org)}/media`)).data.files,
+  upload: async (org: string, file: File): Promise<MediaFile> => { const form = new FormData(); form.append("file", file); return (await apiService.post(`${base(org)}/media`, form, true)).data.file; },
+  removeMedia: async (org: string, fileId: string) => { await apiService.delete(`${base(org)}/media`, fileId); },
+};

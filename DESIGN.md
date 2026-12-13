@@ -420,3 +420,21 @@ Each organization whose plan includes the talent page has a public page at `/tal
 - **`/talent-signup`** goes to `/talent/stechad` once STECHAD publishes its page. Referral links (`?referral=`) keep the old form.
 - **Public jobs:** people allowed to publish (owners, admins, HR administrators, roles given "Publish jobs publicly") see "Show on your public talent page and job board" when posting or editing a job. It is on by default. Everyone else is told only approved talent see their jobs. Jobs that aren't public carry a **Not public** badge in Manage jobs.
 - **Screenshots:** `docs/talent-page/theme-*.png`, `job-page.png`, `join-details.png`, `waiting-for-approval.png`, `unavailable.png`.
+
+### Talent page editor
+
+Owners, admins and HR roles with "Manage the public talent page and its sign-ups" edit the page at `/organization/talent-page` (`apps/customer/src/talentPage/editor/`). The **Talent page** link in the console sidebar, icon rail and HR phone menu appears only when the plan includes the talent page and the person may edit it. Anyone else who opens the address goes to the workspace.
+
+- **Toolbar:** the status (Not published, Live, or Live · changes not published) with the page address, the layout switch, **View live page** (new tab), **Take offline** (asks first), **Save draft**, and **Publish** or **Publish changes**. Publishing saves unsaved changes first.
+- **Layouts**, a choice each person makes once, remembered in their browser:
+  - **Three panes:** parts (Design, Settings, Versions and the section list), the fields of what's picked, and the preview. Picking a section scrolls the preview to it.
+  - **Click to edit:** the preview fills the space. Clicking a section outlines it, labels it, and opens its fields in a side panel; "All sections" in the panel keeps every section reachable by keyboard.
+  - The preview is the real page drawn at 1280px and scaled to fit. Its links don't navigate, and the sign-up form is a still picture of the real one.
+- **Sections:** move up or down, hide (struck through, left out of the page), and delete. Hero and sign-up are always there. Controls show on the picked row and on hover or keyboard focus. **Add section** offers About us, Why work with us, Open roles, How it works, Questions, and Text and image, placed before sign-up.
+- **Design:** the five themes as swatches, the accent colour (picker or hex; a note when it was adjusted for contrast), and the logo.
+- **Images** come from the organization's media library: PNG, JPEG or WebP up to 5 MB. An image a page uses can't be deleted.
+- **Settings** save at once: approval before joining, hiding from search engines, and the page address (with a warning that old links stop working).
+- **Versions:** the last 10 published versions. **Restore as draft** asks first and doesn't change the live page.
+- **Saving:** a missing heading or item title is caught before saving. If someone else saved first, the editor says so and offers **Reload**. Leaving with unsaved changes asks first.
+- **Phones:** the editor says it works on a tablet or computer and links to the page.
+- **Screenshots:** `docs/talent-page/editor-three-panes.png`, `editor-design.png`, `editor-click-to-edit.png`, `editor-take-offline.png`.

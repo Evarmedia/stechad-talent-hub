@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { BookUser, BriefcaseBusiness, Coins, CreditCard, Handshake, Settings, UsersRound, type LucideIcon } from 'lucide-react';
+import { BookUser, BriefcaseBusiness, Coins, CreditCard, Globe, Handshake, Settings, UsersRound, type LucideIcon } from 'lucide-react';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import type { Product } from '@stechad/platform-client/contracts/products';
@@ -8,7 +8,7 @@ import { useAuthContext } from '../hooks/useAuthContext';
 // Shared by the organization console and the product pages it renders.
 export const productIcons: Record<string, LucideIcon> = { hr: UsersRound, crm: Handshake, finance: Coins, projects: BriefcaseBusiness };
 export type Catalog = { products: Product[]; can_manage: boolean };
-export type ConsoleState = { catalog: Catalog | null; loading: boolean; error: string; reload: () => void; pendingJoins: number };
+export type ConsoleState = { catalog: Catalog | null; loading: boolean; error: string; reload: () => void; pendingJoins: number; talentPage: boolean };
 export const ConsoleContext = createContext<ConsoleState | null>(null);
 // Null outside the console or HR shell (for example in isolated component tests).
 export const useOptionalConsole = () => useContext(ConsoleContext);
@@ -16,7 +16,9 @@ export const useConsole = () => { const value = useContext(ConsoleContext); if (
 
 // Loads the selected organization's product catalog, and for managers the pending join-request count.
 export function useCatalog(): ConsoleState {
-  const { activeOrganizationId } = useAuthContext();
+  const { activeOrganizationId, organizations, features, user } = useAuthContext();
+  const role = organizations?.find((row: { organization_id: string }) => row.organization_id === activeOrganizationId)?.membership_role;
+  const talentPage = canEditTalentPage(features, role, user?.effective_permissions);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [pendingJoins, setPendingJoins] = useState(0);
   const [version, setVersion] = useState(0);
@@ -38,18 +40,25 @@ export function useCatalog(): ConsoleState {
     return () => { sequence.current = request + 1; };
   }, [activeOrganizationId, version]);
   const reload = useCallback(() => setVersion(value => value + 1), []);
-  return { catalog, loading, error, reload, pendingJoins };
+  return { catalog, loading, error, reload, pendingJoins, talentPage };
 }
 
 export type ConsoleLink = { to: string; label: string; fullLabel?: string; icon: LucideIcon; product?: string; note?: 'Soon' | 'Unavailable'; count?: number };
 // One list for the console sidebar, the HR icon rail and HR's phone menu, so they never disagree.
 // fullLabel is used outside the console sidebar, where a bare "Settings" would clash with HR's own.
+// The public talent page is the HR plan feature hr.talent_page. Owners and admins edit it, and so do HR roles
+// given "Manage the public talent page"; the server checks the same rule.
+export function canEditTalentPage(features: string[] | undefined, membershipRole: string | undefined, permissions: string[] | undefined) {
+  return Boolean(features?.includes('hr.talent_page') && (['owner', 'admin'].includes(membershipRole || '') || permissions?.includes('hr.talent_page.manage')));
+}
 export function consoleLinks(state: ConsoleState, fallbackManager = false): { products: ConsoleLink[]; organization: ConsoleLink[] } {
   const manager = state.catalog ? state.catalog.can_manage : fallbackManager;
   return {
     products: (state.catalog?.products || []).map(product => ({ to: `/organization/products/${product.product_key}`, label: product.name, icon: productIcons[product.product_key] || BriefcaseBusiness, product: product.product_key, note: product.status === 'coming_soon' ? 'Soon' as const : product.status !== 'available' ? 'Unavailable' as const : undefined })),
     organization: [
       ...(manager ? [{ to: '/organization/members', label: 'Members', icon: BookUser, count: state.pendingJoins }, { to: '/organization/billing', label: 'Billing', icon: CreditCard }] : []),
+      // Only when the plan includes it and this person may edit it (see canEditTalentPage).
+      ...(state.talentPage ? [{ to: '/organization/talent-page', label: 'Talent page', icon: Globe }] : []),
       { to: '/organization/settings', label: 'Settings', fullLabel: 'Organization settings', icon: Settings },
     ],
   };

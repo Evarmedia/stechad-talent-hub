@@ -10,6 +10,7 @@ import OrganizationSettings from './OrganizationSettings';
 import { productPath } from './navigation';
 import { useAuthContext } from '../hooks/useAuthContext';
 import { ConsoleContext, consoleLinks, useCatalog, type ConsoleLink, type ConsoleState } from './console';
+import TalentPageEditor from '../talentPage/editor/TalentPageEditor';
 
 // The organization console: one sidebar (products, then organization pages) and one page at a time.
 // It replaces the old Workspace and Products tabs, which listed the same products twice.
@@ -83,6 +84,7 @@ export default function OrganizationConsole() {
     : path === '/organization/members' ? <OrganizationSettings section="members" />
     : path === '/organization/settings' ? <OrganizationSettings section="settings" />
     : path === '/organization/billing' ? <OrganizationBilling embedded />
+    : path === '/organization/talent-page' ? <TalentPageEditor />
     : <main id="workspace-main" tabIndex={-1} className="console-main"><AccountSettings /></main>;
   return <ConsoleContext.Provider value={state}><div className="console"><Sidebar state={state} /><div className="console-page">{page}</div></div></ConsoleContext.Provider>;
 }
