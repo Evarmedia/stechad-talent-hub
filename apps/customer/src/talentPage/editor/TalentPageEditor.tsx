@@ -128,7 +128,7 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
   const tab = (key: Pick, label: string) => <button type="button" aria-pressed={picked === key} onClick={() => { setPicked(key); setDrawer(true); }} className={`rounded-md border-0 px-3 py-1.5 text-sm ${picked === key ? "bg-primary/10 font-semibold text-primary" : "bg-transparent text-text-muted hover:bg-muted"}`}>{label}</button>;
   const preview = (interactive: boolean) => <Scaled interactive={interactive}><PublicTalentPage page={page} signup={<SignupPreview />} onPick={interactive ? (id) => { setPicked(id); setDrawer(true); } : undefined} picked={interactive ? picked : undefined} /></Scaled>;
 
-  return <main id="workspace-main" tabIndex={-1} className="flex h-[calc(100svh-var(--workspace-header-height,86px))] min-h-[560px] flex-col">
+  return <main id="workspace-main" tabIndex={-1} className="flex h-[calc(100svh-var(--workspace-header-height,86px)-1px)] min-h-[560px] flex-col">
     <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
       <div className="mr-auto min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
         <p className="text-xs text-text-muted"><span className={state.published ? "text-emerald-700" : ""}>{status}</span> · /talent/{state.organization.slug}{dirty ? " · Unsaved changes" : ""}</p></div>
@@ -144,14 +144,14 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
     {(error || notice) && <div className={`flex items-center gap-3 border-b px-4 py-2 text-sm ${error ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`} role={error ? "alert" : "status"}>
       <span>{error || notice}</span>{conflict && <Button size="sm" variant="outline" onClick={() => void load()}>Reload</Button>}</div>}
     <p className="p-6 text-sm text-text-muted md:hidden">The talent page editor works on a tablet or computer. <a className="text-primary underline" href={`/talent/${state.organization.slug}`}>See your page</a>.</p>
-    {layout === "panes" ? <div className="hidden min-h-0 flex-1 md:grid md:grid-cols-[220px_320px_minmax(0,1fr)] lg:grid-cols-[240px_340px_minmax(0,1fr)]">
+    {layout === "panes" ? <div className="hidden min-h-0 flex-1 md:grid md:grid-cols-[220px_320px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] lg:grid-cols-[240px_340px_minmax(0,1fr)]">
       <nav aria-label="Talent page parts" className="space-y-4 overflow-y-auto border-r border-border bg-background p-3">
         <div className="flex flex-wrap gap-1">{tab("design", "Design")}{tab("settings", "Settings")}{tab("versions", "Versions")}</div>
         <div><h2 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Sections</h2>
           <SectionList sections={draft.sections} picked={picked} pick={setPicked} onChange={(sections) => edit({ ...draft, sections })} /></div>
       </nav>
       <div className="overflow-y-auto border-r border-border bg-background p-4">{fields}</div>
-      <div className="min-w-0 bg-muted p-4"><div ref={frame} className="h-full overflow-hidden rounded-md border border-border shadow-sm">{preview(false)}</div></div>
+      <div className="min-h-0 min-w-0 bg-muted p-4"><div ref={frame} className="h-full overflow-hidden rounded-md border border-border shadow-sm">{preview(false)}</div></div>
     </div> : <div className="relative hidden min-h-0 flex-1 md:flex">
       <div className="min-w-0 flex-1 bg-muted p-4">
         <div className="mb-2 flex flex-wrap items-center gap-1">{tab("design", "Design")}{tab("settings", "Settings")}{tab("versions", "Versions")}<span className="ml-2 text-xs text-text-muted">Click a section in the page to edit it.</span></div>
