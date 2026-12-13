@@ -1,0 +1,130 @@
+import { beforeEach, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { InternalAxiosRequestConfig } from "axios";
+import api from "@stechad/platform-client/apiService";
+import { AuthProvider } from "../hooks/useAuthContext";
+import OrganizationBoundary from "../components/OrganizationBoundary";
+import { TalentJobScreen, TalentPageScreen } from "./TalentPageRoutes";
+import RichText from "./RichText";
+import { readableAccent } from "./themes";
+
+// A small in-memory backend: one published page, its open role, and a person who may join.
+type Org = { organization_id: string; name: string; slug: string; membership_role: string; talent_pool: { status: string; interested_job_id: string | null } | null };
+let server: { published: boolean; verified: boolean; organizations: Org[]; approval: boolean; calls: { method: string; url: string; organization?: string; form?: Record<string, string> }[] };
+const page = (theme = "dark") => ({
+  organization: { name: "Kora Studio", slug: "kora" }, hide_from_search: true, published_at: "2026-12-13T10:00:00Z",
+  content: { theme, accent: "#2dd4bf", logo_url: null, sections: [
+    { id: "hero", type: "hero", title: "Work with Kora Studio", body: "Join our **talent pool**.", image_url: null },
+    { id: "roles", type: "roles", title: "Open roles" },
+    { id: "signup", type: "signup", title: "Join our talent pool", body: "It takes two minutes." },
+  ] },
+  roles: [{ job_id: "job-1", title: "Site engineer", location: "Lagos", job_type: null, remote: true }],
+});
+beforeEach(() => {
+  localStorage.clear(); sessionStorage.clear(); api.clearTokens(); api.setOrganization(null);
+  server = { published: true, verified: true, organizations: [], approval: true, calls: [] };
+  api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    const url = String(config.url).replace(/^.*\/api\//, "").replace(/^\/+/, "");
+    const method = String(config.method).toUpperCase();
+    const form = config.data instanceof FormData ? Object.fromEntries([...config.data.entries()].map(([key, value]) => [key, typeof value === "string" ? value : "file"])) : undefined;
+    server.calls.push({ method, url, organization: config.headers["X-Organization-Id"] as string | undefined, form });
+    const notFound = () => Promise.reject(Object.assign(new Error("Not found"), { config, response: { status: 404, data: { code: "TALENT_PAGE_NOT_FOUND", message: "This page isn't available" } } }));
+    let data: unknown;
+    if (url === "public/talent-pages/kora") { if (!server.published) return notFound(); data = page(); }
+    else if (url === "public/talent-pages/kora/jobs/job-1") data = { organization: { name: "Kora Studio", slug: "kora" }, job: { job_id: "job-1", title: "Site engineer", description: "Build things.", remote: true, location: "Lagos", skills_required: ["AutoCAD"] } };
+    else if (url === "public/talent-pages/kora/join") {
+      const status = server.approval ? "pending" : "approved";
+      server.organizations = [{ organization_id: "org-kora", name: "Kora Studio", slug: "kora", membership_role: "member", talent_pool: { status, interested_job_id: form?.job_id ?? null } }];
+      data = { organization: { organization_id: "org-kora", name: "Kora Studio", slug: "kora" }, pool_status: status, interested_job_id: form?.job_id ?? null };
+    } else {
+      const active = config.headers["X-Organization-Id"] as string | undefined;
+      const role = server.organizations.find((org) => org.organization_id === active)?.talent_pool?.status === "approved" ? "talent" : null;
+      data = { user: { user_id: "u1", email: "tal@example.test", first_name: "Tal", is_verified: server.verified, role }, organizations: server.organizations, active_organization_id: active || null };
+    }
+    return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
+  };
+});
+const show = (entry = "/talent/kora") => render(<MemoryRouter initialEntries={[entry]}><QueryClientProvider client={new QueryClient()}><AuthProvider><OrganizationBoundary><Routes>
+  <Route path="/talent/:slug" element={<TalentPageScreen />} /><Route path="/talent/:slug/jobs/:jobId" element={<TalentJobScreen />} /><Route path="/dashboard" element={<h1>Portal</h1>} />
+</Routes></OrganizationBoundary></AuthProvider></QueryClientProvider></MemoryRouter>);
+
+it("shows the organization's published page in its theme, with its open roles, and keeps hidden pages out of search", async () => {
+  show();
+  expect(await screen.findByRole("heading", { level: 1, name: "Work with Kora Studio" })).toBeInTheDocument();
+  expect(screen.getByText("talent pool", { selector: "strong" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Site engineer/ })).toHaveAttribute("href", "/talent/kora/jobs/job-1");
+  expect(screen.getByText("Lagos · Remote")).toBeInTheDocument();
+  expect(document.title).toBe("Join Kora Studio's talent pool");
+  expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+  expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
+  expect(server.calls.find((call) => call.url === "public/talent-pages/kora")?.organization).toBeUndefined();
+});
+
+it("says a page that isn't published isn't available", async () => {
+  server.published = false;
+  show();
+  expect(await screen.findByRole("heading", { name: "This page isn't available" })).toBeInTheDocument();
+});
+
+it("a signed-in person joins with consent and then waits for approval", async () => {
+  api.setToken("existing"); show();
+  const join = await screen.findByRole("button", { name: "Join Kora Studio's talent pool" });
+  fireEvent.change(screen.getByLabelText("Main skill or role"), { target: { value: "Welding" } });
+  fireEvent.click(join);
+  expect(await screen.findByText("Tick the box to share your details with Kora Studio")).toBeInTheDocument();
+  expect(server.calls.some((call) => call.url.endsWith("/join"))).toBe(false);
+  fireEvent.click(screen.getByLabelText(/I agree to share my profile and CV with/));
+  fireEvent.change(screen.getByLabelText("City (optional)"), { target: { value: "Ibadan" } });
+  fireEvent.click(join);
+  expect(await screen.findByText("Waiting for Kora Studio to approve you")).toBeInTheDocument();
+  expect(server.calls.find((call) => call.url.endsWith("/join"))?.form).toEqual({ consent: "true", specialization: "Welding", city: "Ibadan" });
+});
+
+it("a CV must be a PDF of up to 5 MB", async () => {
+  api.setToken("existing"); show();
+  const input = await screen.findByLabelText("CV (optional)");
+  fireEvent.change(input, { target: { files: [new File(["x"], "cv.docx")] } });
+  expect(screen.getByRole("alert")).toHaveTextContent("Upload your CV as a PDF");
+});
+
+it("someone who hasn't verified their email is asked for the code first", async () => {
+  server.verified = false; api.setToken("existing"); show();
+  expect(await screen.findByLabelText("Verification code")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Main skill or role")).not.toBeInTheDocument();
+});
+
+it("the job page asks people to join to apply, and remembers the role", async () => {
+  server.approval = false; api.setToken("existing"); show("/talent/kora/jobs/job-1");
+  expect(await screen.findByRole("heading", { level: 1, name: "Site engineer" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Join the talent pool to apply" })).toBeInTheDocument();
+  expect(screen.getByText("AutoCAD")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Main skill or role"), { target: { value: "Civil engineer" } });
+  fireEvent.click(screen.getByLabelText(/I agree to share my profile and CV with/));
+  fireEvent.click(screen.getByRole("button", { name: "Join Kora Studio's talent pool" }));
+  expect(await screen.findByText("You're in Kora Studio's talent pool")).toBeInTheDocument();
+  expect(server.calls.find((call) => call.url.endsWith("/join"))?.form?.job_id).toBe("job-1");
+});
+
+it("pending talent elsewhere in the app see that they are waiting, not an organization picker", async () => {
+  server.organizations = [{ organization_id: "org-kora", name: "Kora Studio", slug: "kora", membership_role: "member", talent_pool: { status: "pending", interested_job_id: null } }];
+  api.setToken("existing"); api.setOrganization("org-kora");
+  render(<MemoryRouter initialEntries={["/dashboard"]}><QueryClientProvider client={new QueryClient()}><AuthProvider><OrganizationBoundary><Routes><Route path="/dashboard" element={<h1>Portal</h1>} /></Routes></OrganizationBoundary></AuthProvider></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByRole("heading", { name: "Waiting for Kora Studio to approve you" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Portal" })).not.toBeInTheDocument();
+  await waitFor(() => expect(document.title).toBe("Waiting for approval | STECHAD"));
+});
+
+it("page text is shown as text: only https, http and mailto links become links", () => {
+  render(<RichText text={"<b>hi</b> [ok](https://example.test) [bad](javascript:alert(1))\n\n- one\n- two"} />);
+  expect(screen.getByText(/<b>hi<\/b>/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "ok" })).toHaveAttribute("href", "https://example.test");
+  expect(screen.queryByRole("link", { name: "bad" })).not.toBeInTheDocument();
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+});
+
+it("an accent that is hard to read on the theme's ground is adjusted until it reads", () => {
+  expect(readableAccent("#fde047", "#ffffff").adjusted).toBe(true);
+  expect(readableAccent("#2563eb", "#ffffff")).toEqual({ value: "#2563eb", adjusted: false });
+});
