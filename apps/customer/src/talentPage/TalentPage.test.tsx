@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { InternalAxiosRequestConfig } from "axios";
@@ -11,7 +11,7 @@ import RichText from "./RichText";
 import { readableAccent } from "./themes";
 
 // A small in-memory backend: one published page, its open role, and a person who may join.
-type Org = { organization_id: string; name: string; slug: string; membership_role: string; talent_pool: { status: string; interested_job_id: string | null } | null };
+type Org = { organization_id: string; name: string; slug: string; membership_role: string; talent_pool: { status: string; interested_job_id: string | null; can_leave?: boolean } | null };
 let server: { published: boolean; verified: boolean; organizations: Org[]; approval: boolean; calls: { method: string; url: string; organization?: string; form?: Record<string, string> }[] };
 const page = (theme = "dark") => ({
   organization: { name: "Kora Studio", slug: "kora" }, hide_from_search: true, published_at: "2026-12-13T10:00:00Z",
@@ -38,7 +38,8 @@ beforeEach(() => {
       const status = server.approval ? "pending" : "approved";
       server.organizations = [{ organization_id: "org-kora", name: "Kora Studio", slug: "kora", membership_role: "member", talent_pool: { status, interested_job_id: form?.job_id ?? null } }];
       data = { organization: { organization_id: "org-kora", name: "Kora Studio", slug: "kora" }, pool_status: status, interested_job_id: form?.job_id ?? null };
-    } else {
+    } else if (url === "organizations/org-kora/talent-pool/leave") { server.organizations = []; data = { organization_id: "org-kora", left: true }; }
+    else {
       const active = config.headers["X-Organization-Id"] as string | undefined;
       const role = server.organizations.find((org) => org.organization_id === active)?.talent_pool?.status === "approved" ? "talent" : null;
       data = { user: { user_id: "u1", email: "tal@example.test", first_name: "Tal", is_verified: server.verified, role }, organizations: server.organizations, active_organization_id: active || null };
@@ -114,6 +115,19 @@ it("pending talent elsewhere in the app see that they are waiting, not an organi
   expect(await screen.findByRole("heading", { name: "Waiting for Kora Studio to approve you" })).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Portal" })).not.toBeInTheDocument();
   await waitFor(() => expect(document.title).toBe("Waiting for approval | STECHAD"));
+});
+
+it("waiting talent can leave the pool after confirming, and the organization goes away", async () => {
+  server.organizations = [{ organization_id: "org-kora", name: "Kora Studio", slug: "kora", membership_role: "member", talent_pool: { status: "pending", interested_job_id: null, can_leave: true } }];
+  api.setToken("existing"); api.setOrganization("org-kora");
+  render(<MemoryRouter initialEntries={["/dashboard"]}><QueryClientProvider client={new QueryClient()}><AuthProvider><OrganizationBoundary><Routes><Route path="/dashboard" element={<h1>Portal</h1>} /></Routes></OrganizationBoundary></AuthProvider></QueryClientProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Kora Studio's talent pool" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog).toHaveTextContent("your CV is deleted");
+  expect(server.calls.some((call) => call.url.endsWith("/leave"))).toBe(false);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Leave talent pool" }));
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Waiting for Kora Studio to approve you" })).not.toBeInTheDocument());
+  expect(server.calls.find((call) => call.url.endsWith("/leave"))).toMatchObject({ method: "POST", url: "organizations/org-kora/talent-pool/leave" });
 });
 
 it("page text is shown as text: only https, http and mailto links become links", () => {

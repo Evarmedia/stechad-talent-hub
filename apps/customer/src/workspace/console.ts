@@ -8,7 +8,9 @@ import { useAuthContext } from '../hooks/useAuthContext';
 // Shared by the organization console and the product pages it renders.
 export const productIcons: Record<string, LucideIcon> = { hr: UsersRound, crm: Handshake, finance: Coins, projects: BriefcaseBusiness };
 export type Catalog = { products: Product[]; can_manage: boolean };
-export type ConsoleState = { catalog: Catalog | null; loading: boolean; error: string; reload: () => void; pendingJoins: number; talentPage: boolean };
+export type ConsoleState = { catalog: Catalog | null; loading: boolean; error: string; reload: () => void; pendingJoins: number; talentPage: boolean;
+  // Talent pool sign-ups waiting for a decision; the sign-ups screen updates it after each decision.
+  pendingSignups: number; setPendingSignups: (count: number) => void };
 export const ConsoleContext = createContext<ConsoleState | null>(null);
 // Null outside the console or HR shell (for example in isolated component tests).
 export const useOptionalConsole = () => useContext(ConsoleContext);
@@ -39,11 +41,19 @@ export function useCatalog(): ConsoleState {
       .finally(() => { if (request === sequence.current) setLoading(false); });
     return () => { sequence.current = request + 1; };
   }, [activeOrganizationId, version]);
+  const [pendingSignups, setPendingSignups] = useState(0);
+  useEffect(() => {
+    setPendingSignups(0);
+    if (!talentPage || !activeOrganizationId) return;
+    let current = true;
+    void api.get(`organizations/${encodeURIComponent(activeOrganizationId)}/talent-page/sign-ups/summary`).then(response => { if (current) setPendingSignups(response.data?.counts?.pending || 0); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [activeOrganizationId, talentPage, version]);
   const reload = useCallback(() => setVersion(value => value + 1), []);
-  return { catalog, loading, error, reload, pendingJoins, talentPage };
+  return { catalog, loading, error, reload, pendingJoins, talentPage, pendingSignups, setPendingSignups };
 }
 
-export type ConsoleLink = { to: string; label: string; fullLabel?: string; icon: LucideIcon; product?: string; note?: 'Soon' | 'Unavailable'; count?: number };
+export type ConsoleLink = { to: string; label: string; fullLabel?: string; icon: LucideIcon; product?: string; note?: 'Soon' | 'Unavailable'; count?: number; countLabel?: string };
 // One list for the console sidebar, the HR icon rail and HR's phone menu, so they never disagree.
 // fullLabel is used outside the console sidebar, where a bare "Settings" would clash with HR's own.
 // The public talent page is the HR plan feature hr.talent_page. Owners and admins edit it, and so do HR roles
@@ -56,9 +66,9 @@ export function consoleLinks(state: ConsoleState, fallbackManager = false): { pr
   return {
     products: (state.catalog?.products || []).map(product => ({ to: `/organization/products/${product.product_key}`, label: product.name, icon: productIcons[product.product_key] || BriefcaseBusiness, product: product.product_key, note: product.status === 'coming_soon' ? 'Soon' as const : product.status !== 'available' ? 'Unavailable' as const : undefined })),
     organization: [
-      ...(manager ? [{ to: '/organization/members', label: 'Members', icon: BookUser, count: state.pendingJoins }, { to: '/organization/billing', label: 'Billing', icon: CreditCard }] : []),
+      ...(manager ? [{ to: '/organization/members', label: 'Members', icon: BookUser, count: state.pendingJoins, countLabel: 'waiting to join' }, { to: '/organization/billing', label: 'Billing', icon: CreditCard }] : []),
       // Only when the plan includes it and this person may edit it (see canEditTalentPage).
-      ...(state.talentPage ? [{ to: '/organization/talent-page', label: 'Talent page', icon: Globe }] : []),
+      ...(state.talentPage ? [{ to: '/organization/talent-page', label: 'Talent page', icon: Globe, count: state.pendingSignups, countLabel: 'waiting for approval' }] : []),
       { to: '/organization/settings', label: 'Settings', fullLabel: 'Organization settings', icon: Settings },
     ],
   };

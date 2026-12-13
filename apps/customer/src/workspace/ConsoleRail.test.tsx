@@ -8,7 +8,7 @@ import { ConsoleContext, type ConsoleState } from './console';
 
 const state = (canManage: boolean, pendingJoins = 0, talentPage = false): ConsoleState => ({
   catalog: { can_manage: canManage, products: [{ product_key: 'hr', name: 'HR', status: 'available' }, { product_key: 'crm', name: 'CRM', status: 'coming_soon' }] as Product[] },
-  loading: false, error: '', reload: () => {}, pendingJoins, talentPage,
+  loading: false, error: '', reload: () => {}, pendingJoins, talentPage, pendingSignups: talentPage ? 4 : 0, setPendingSignups: () => {},
 });
 const renderRail = (value: ConsoleState) => render(<MemoryRouter initialEntries={['/dashboard/staff']}><TooltipProvider><ConsoleContext.Provider value={value}><ConsoleRail current="hr" /></ConsoleContext.Provider></TooltipProvider></MemoryRouter>);
 
@@ -27,7 +27,7 @@ it('marks the open product and links every item to its console page', () => {
 
 it('links the talent page only for people whose plan includes it and who may edit it', () => {
   renderRail(state(true, 0, true));
-  expect(screen.getByRole('link', { name: 'Talent page' })).toHaveAttribute('href', '/organization/talent-page');
+  expect(screen.getByRole('link', { name: 'Talent page, 4 waiting for approval' })).toHaveAttribute('href', '/organization/talent-page');
 });
 
 it('shows members only products and settings', () => {

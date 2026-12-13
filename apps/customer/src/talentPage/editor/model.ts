@@ -68,3 +68,18 @@ export const pageApi = {
   upload: async (org: string, file: File): Promise<MediaFile> => { const form = new FormData(); form.append("file", file); return (await apiService.post(`${base(org)}/media`, form, true)).data.file; },
   removeMedia: async (org: string, fileId: string) => { await apiService.delete(`${base(org)}/media`, fileId); },
 };
+
+// Talent pool sign-ups, decided by the same people who edit the page.
+export type SignupStatus = "pending" | "approved" | "declined";
+export type SignupCounts = Record<SignupStatus, number> & { joined_last_30_days: number };
+export type Signup = {
+  talent_id: string; status: SignupStatus; name: string | null; email: string | null; skill: string | null; city: string | null; country: string | null;
+  has_cv: boolean; joined_via: "talent_page" | "invitation" | "legacy"; joined_at: string; decided_at: string | null; decided_by: string | null;
+  interested_job: { job_id: string; title: string } | null;
+};
+export type SignupPage = { status: SignupStatus; counts: SignupCounts; signups: Signup[]; next_offset: number | null };
+export const signupApi = {
+  list: async (org: string, status: SignupStatus, offset = 0): Promise<SignupPage> => (await apiService.get(`${base(org)}/sign-ups`, { status, offset })).data,
+  cv: async (org: string, talentId: string): Promise<string> => (await apiService.get(`${base(org)}/sign-ups/${talentId}/cv`)).data.url,
+  decide: async (org: string, talentId: string, decision: "approve" | "decline"): Promise<{ signup: Signup; counts: SignupCounts }> => (await apiService.post(`${base(org)}/sign-ups/${talentId}/decision`, { decision })).data,
+};

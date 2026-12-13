@@ -10,6 +10,7 @@ import PublicTalentPage from "../PublicTalentPage";
 import { loadPage, type PageRole } from "../api";
 import { tpButton } from "../themes";
 import MediaLibrary from "./MediaLibrary";
+import TalentPageNav from "./TalentPageNav";
 import { DesignFields, SectionFields, SectionList, SettingsFields, VersionsList, type ChooseImage } from "./Panels";
 import { SECTION_LABELS, draftProblem, pageApi, toPreview, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
 
@@ -129,7 +130,7 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
 
   return <main id="workspace-main" tabIndex={-1} className="flex h-[calc(100svh-var(--workspace-header-height,86px))] min-h-[560px] flex-col">
     <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
-      <div className="mr-auto min-w-0"><h1 className="text-lg font-semibold">Talent page</h1>
+      <div className="mr-auto min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
         <p className="text-xs text-text-muted"><span className={state.published ? "text-emerald-700" : ""}>{status}</span> · /talent/{state.organization.slug}{dirty ? " · Unsaved changes" : ""}</p></div>
       <div role="group" aria-label="Editor layout" className="flex rounded-md border border-border p-0.5">
         <button type="button" aria-pressed={layout === "panes"} title="Three panes" onClick={() => setLayout("panes")} className={`flex items-center gap-1 rounded border-0 px-2 py-1 text-xs ${layout === "panes" ? "bg-muted font-semibold" : "bg-transparent text-text-muted"}`}><LayoutPanelLeft className="h-4 w-4" aria-hidden />Three panes</button>

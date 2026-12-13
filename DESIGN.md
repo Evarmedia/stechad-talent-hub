@@ -438,3 +438,20 @@ Owners, admins and HR roles with "Manage the public talent page and its sign-ups
 - **Saving:** a missing heading or item title is caught before saving. If someone else saved first, the editor says so and offers **Reload**. Leaving with unsaved changes asks first.
 - **Phones:** the editor says it works on a tablet or computer and links to the page.
 - **Screenshots:** `docs/talent-page/editor-three-panes.png`, `editor-design.png`, `editor-click-to-edit.png`, `editor-take-offline.png`.
+
+### Talent pool sign-ups and leaving
+
+- **Sign-ups** (`/organization/talent-page/sign-ups`) sit beside **Page** in the talent page header, for the same people who edit the page.
+  - The Sign-ups tab and the console's Talent page link show how many people are waiting; screen readers hear "waiting for approval".
+  - Count tiles: waiting for approval, in your pool, declined, and joined in the last 30 days. Page views aren't tracked.
+  - Three lists, Waiting, In your pool and Declined, with their counts. Waiting shows the oldest first.
+  - Each person: name, email, main skill, place, the role they came for, the join date and how they joined, plus who decided and when.
+  - **View CV** opens a short-lived link in a new tab.
+- **Approve** adds the person to the pool and tells them in the app and by email. **Decline** asks first, sends a fixed polite email (no reason is written), and deletes their CV.
+  - Declined people can't sign up again, but can still be approved from Declined.
+  - People who manage the page get an in-app notification for each new sign-up that waits for approval.
+  - Turning approval off doesn't approve anyone already waiting; the setting says so.
+- **Leaving:** people whose only role in an organization is talent see **Leave <Org>'s talent pool**: on the waiting screen, and under **Talent pools** in account settings.
+  - It asks first. The organization no longer sees them, their CV is deleted, and the applications they sent stay.
+  - They can join again from the page, starting over.
+- **Screenshots:** `docs/talent-page/signups.png`, `signups-decline.png`, `waiting-leave.png`, `leave-confirm.png`.

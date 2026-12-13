@@ -154,7 +154,7 @@ export function AppSidebar() {
                       <link.icon className="w-4 h-4" />
                       <span>{link.fullLabel || link.label}</span>
                       {link.note && <span className="ml-auto text-xs text-muted-foreground">{link.note}</span>}
-                      {link.count ? <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-white" aria-label={`${link.count} waiting to join`}>{link.count}</span> : null}
+                      {link.count ? <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-white" aria-label={`${link.count} ${link.countLabel}`}>{link.count}</span> : null}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

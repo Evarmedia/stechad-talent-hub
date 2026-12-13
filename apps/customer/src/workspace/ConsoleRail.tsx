@@ -6,7 +6,7 @@ import { consoleLinks, useConsole, type ConsoleLink } from './console';
 // The current product is highlighted; every item opens the matching console page.
 function RailLink({ link, current }: { link: ConsoleLink; current?: string }) {
   const Icon = link.icon;
-  const name = `${link.fullLabel || link.label}${link.note ? ` (${link.note === 'Soon' ? 'coming soon' : 'unavailable'})` : ''}${link.count ? `, ${link.count} waiting to join` : ''}`;
+  const name = `${link.fullLabel || link.label}${link.note ? ` (${link.note === 'Soon' ? 'coming soon' : 'unavailable'})` : ''}${link.count ? `, ${link.count} ${link.countLabel}` : ''}`;
   const { pathname } = useLocation();
   const here = Boolean(current && link.product === current) || pathname === link.to || pathname.startsWith(`${link.to}/`);
   return <Tooltip><TooltipTrigger asChild>

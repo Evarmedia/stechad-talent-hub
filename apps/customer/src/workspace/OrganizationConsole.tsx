@@ -11,6 +11,7 @@ import { productPath } from './navigation';
 import { useAuthContext } from '../hooks/useAuthContext';
 import { ConsoleContext, consoleLinks, useCatalog, type ConsoleLink, type ConsoleState } from './console';
 import TalentPageEditor from '../talentPage/editor/TalentPageEditor';
+import TalentSignups from '../talentPage/editor/TalentSignups';
 
 // The organization console: one sidebar (products, then organization pages) and one page at a time.
 // It replaces the old Workspace and Products tabs, which listed the same products twice.
@@ -22,10 +23,10 @@ function SidebarLink({ link, folded }: { link: ConsoleLink; folded: boolean }) {
   const Icon = link.icon;
   const { pathname } = useLocation();
   const here = pathname === link.to || pathname.startsWith(`${link.to}/`);
-  const name = `${link.fullLabel || link.label}${link.note ? ` (${link.note === 'Soon' ? 'coming soon' : 'unavailable'})` : ''}${link.count ? `, ${link.count} waiting to join` : ''}`;
+  const name = `${link.fullLabel || link.label}${link.note ? ` (${link.note === 'Soon' ? 'coming soon' : 'unavailable'})` : ''}${link.count ? `, ${link.count} ${link.countLabel}` : ''}`;
   const anchor = <Link to={link.to} aria-label={folded ? name : undefined} aria-current={here ? 'page' : undefined} className={`console-link${here ? ' active' : ''}${link.note ? ' muted' : ''}`}><Icon aria-hidden="true" /><span>{link.label}</span>
     {link.note && <small>{link.note}</small>}
-    {link.count ? <small className="console-count" aria-label={`${link.count} waiting to join`}>{link.count}</small> : null}
+    {link.count ? <small className="console-count" aria-label={`${link.count} ${link.countLabel}`}>{link.count}</small> : null}
   </Link>;
   return folded ? <Tooltip><TooltipTrigger asChild>{anchor}</TooltipTrigger><TooltipContent side="right">{name}</TooltipContent></Tooltip> : anchor;
 }
@@ -85,6 +86,7 @@ export default function OrganizationConsole() {
     : path === '/organization/settings' ? <OrganizationSettings section="settings" />
     : path === '/organization/billing' ? <OrganizationBilling embedded />
     : path === '/organization/talent-page' ? <TalentPageEditor />
+    : path === '/organization/talent-page/sign-ups' ? <TalentSignups />
     : <main id="workspace-main" tabIndex={-1} className="console-main"><AccountSettings /></main>;
   return <ConsoleContext.Provider value={state}><div className="console"><Sidebar state={state} /><div className="console-page">{page}</div></div></ConsoleContext.Provider>;
 }

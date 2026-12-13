@@ -6,8 +6,8 @@ import { useAuthContext } from "../hooks/useAuthContext";
 import { ADD_ORGANIZATION_PATH } from "../lib/organizationPaths";
 import { Button } from "@stechad/ui/button";
 import LoadingScreen from "@stechad/ui/LoadingScreen";
+import { LeavePoolButton, type PoolOrganization } from "../talentPage/LeavePool";
 
-type PoolOrganization = { organization_id: string; name: string; slug: string; talent_pool?: { status: "pending" | "approved" | "declined" } | null };
 function TalentPoolWait({ organization, others, onSelect, onSignOut }: { organization: PoolOrganization; others: PoolOrganization[]; onSelect: (id: string) => void; onSignOut: () => void }) {
   const pending = organization.talent_pool?.status === "pending";
   useEffect(() => { document.title = `${pending ? "Waiting for approval" : "Not added"} | STECHAD`; }, [pending]);
@@ -17,7 +17,7 @@ function TalentPoolWait({ organization, others, onSelect, onSignOut }: { organiz
         <p className="mt-2 text-sm text-text-muted">{pending ? `You joined ${organization.name}'s talent pool. They review every profile, and your portal opens as soon as they approve you.` : "You can still join other organizations' talent pools."}</p></div>
       {pending && <Link className="block text-sm font-semibold text-primary underline" to={`/talent/${organization.slug}`}>Back to {organization.name}'s page</Link>}
       {others.length > 0 && <div className="space-y-2"><h2 className="text-sm font-semibold">Your other organizations</h2><div className="flex flex-col gap-2">{others.map((org) => <Button key={org.organization_id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal text-left" onClick={() => onSelect(org.organization_id)}>{org.name}</Button>)}</div></div>}
-      <Button variant="ghost" onClick={onSignOut}>Sign out</Button>
+      <div className="flex flex-wrap gap-2">{organization.talent_pool?.can_leave && <LeavePoolButton organization={organization} variant="ghost" />}<Button variant="ghost" onClick={onSignOut}>Sign out</Button></div>
     </section>
   </main>;
 }

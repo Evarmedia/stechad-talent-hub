@@ -2,6 +2,7 @@ import SessionControls from "../components/SessionControls";
 import PasswordInput from "@stechad/ui/PasswordInput";
 import { Button } from "@stechad/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
+import { TalentPoolsCard } from "../talentPage/LeavePool";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import { Switch } from "@stechad/ui/switch";
@@ -231,6 +232,7 @@ export default function AccountSettings({
           )}
         </CardContent>
       </Card>
+      <TalentPoolsCard />
     </div>
   );
 }
