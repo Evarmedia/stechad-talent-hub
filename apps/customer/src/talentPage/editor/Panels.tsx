@@ -111,7 +111,7 @@ export function SettingsFields({ state, onSaved }: { state: EditorState; onSaved
     <input id={`setting-${key}`} type="checkbox" className="mt-0.5 h-5 w-5 accent-primary" checked={state.settings[key]} disabled={busy} onChange={(event) => void save({ [key]: event.target.checked })} />
     <div><label htmlFor={`setting-${key}`} className="text-sm font-medium">{label}</label><Help>{help}</Help></div></div>;
   return <Group title="Settings">
-    {toggle("approval_required", "Approve people before they join", "On: people who join wait until someone approves them. Off: they join your talent pool straight away.")}
+    {toggle("approval_required", "Approve people before they join", "On: people who join wait in Sign-ups until someone approves them. Off: they join your talent pool straight away; anyone already waiting still needs a decision.")}
     {toggle("hide_from_search", "Hide from search engines", "People with the link can still open the page.")}
     <form noValidate onSubmit={(event) => { event.preventDefault(); if (slug !== state.organization.slug) void save({ slug }); }}>
       <Label htmlFor="page-address">Page address</Label>
