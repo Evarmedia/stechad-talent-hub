@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useOptionalConsole } from "../../workspace/console";
 
-// Switches between the page editor and its sign-ups; the sign-ups tab shows how many are waiting.
+// Switches between the page editor, its sign-ups and sharing; the sign-ups tab shows how many are waiting.
 export default function TalentPageNav() {
   const { pathname } = useLocation();
   const pending = useOptionalConsole()?.pendingSignups || 0;
@@ -11,5 +11,5 @@ export default function TalentPageNav() {
       {label}{count > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white" aria-label={`, ${count} waiting for approval`}>{count}</span>}
     </Link>;
   };
-  return <nav aria-label="Talent page sections" className="flex gap-1">{tab("/organization/talent-page", "Page")}{tab("/organization/talent-page/sign-ups", "Sign-ups", pending)}</nav>;
+  return <nav aria-label="Talent page sections" className="flex gap-1">{tab("/organization/talent-page", "Page")}{tab("/organization/talent-page/sign-ups", "Sign-ups", pending)}{tab("/organization/talent-page/share", "Share")}</nav>;
 }

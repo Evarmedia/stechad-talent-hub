@@ -83,3 +83,17 @@ export const signupApi = {
   cv: async (org: string, talentId: string): Promise<string> => (await apiService.get(`${base(org)}/sign-ups/${talentId}/cv`)).data.url,
   decide: async (org: string, talentId: string, decision: "approve" | "decline"): Promise<{ signup: Signup; counts: SignupCounts }> => (await apiService.post(`${base(org)}/sign-ups/${talentId}/decision`, { decision })).data,
 };
+
+// Email invites to the talent pool: up to 20 addresses at a time and 100 emails a day, resends included.
+export type InviteStatus = "pending" | "accepted" | "revoked" | "expired";
+export type Invite = { invite_id: string; email: string; status: InviteStatus; sent_at: string; send_count: number; expires_at: string; responded_at: string | null; invited_by: string | null };
+export type InviteLimits = { per_send: number; per_day: number; sent_today: number; left_today: number };
+export type InviteOutcome = "sent" | "duplicate" | "invalid" | "already_invited" | "already_in_pool" | "already_member" | "declined";
+export const inviteApi = {
+  list: async (org: string, offset = 0): Promise<{ invites: Invite[]; next_offset: number | null; limits: InviteLimits }> => (await apiService.get(`${base(org)}/invites`, { offset })).data,
+  send: async (org: string, emails: string[]): Promise<{ results: { email: string; outcome: InviteOutcome }[]; limits: InviteLimits }> => (await apiService.post(`${base(org)}/invites`, { emails })).data,
+  resend: async (org: string, inviteId: string): Promise<{ invite: Invite; limits: InviteLimits }> => (await apiService.post(`${base(org)}/invites/${inviteId}/resend`, {})).data,
+  revoke: async (org: string, inviteId: string): Promise<{ invite: Invite }> => (await apiService.post(`${base(org)}/invites/${inviteId}/revoke`, {})).data,
+};
+// Addresses typed or pasted in any mix of commas, semicolons, spaces and new lines.
+export const splitEmails = (text: string) => text.split(/[\s,;]+/).map((part) => part.trim()).filter(Boolean);

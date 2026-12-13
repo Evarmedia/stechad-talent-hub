@@ -455,3 +455,15 @@ Owners, admins and HR roles with "Manage the public talent page and its sign-ups
   - It asks first. The organization no longer sees them, their CV is deleted, and the applications they sent stay.
   - They can join again from the page, starting over.
 - **Screenshots:** `docs/talent-page/signups.png`, `signups-decline.png`, `waiting-leave.png`, `leave-confirm.png`.
+
+### Sharing the talent page
+
+- **Share** (`/organization/talent-page/share`) is the third tab in the talent page header, for the same people who edit the page. While the page is offline it only says to publish first.
+- **Link and QR code:** the page link with **Copy link**, and a QR code with **Download PNG** and **Download SVG**. The QR code library loads only on this tab.
+- **Invite by email:** type or paste up to 20 addresses at a time, separated by commas or new lines. The help line counts them and shows how many of the 100 daily invites are left; resends count too.
+  - Each person gets a personal link that works for 14 days. Joining with the invited address skips approval.
+  - After sending, a notice lists every address that was skipped and why: listed twice, not an email address, already invited, already in the pool or waiting, already a member, or declined earlier. Bad addresses stay in the box to fix.
+- **Invites list:** newest first, with Invited, Joined, Expired or Cancelled. **Resend** (live or expired) sends a new link and the old one stops working. **Cancel** (live only) asks first; that person can still join but waits for approval.
+- **On the public page,** an invite link shows "<Org> invited you" with a hint of the invited address. An expired or cancelled link says so and still lets the person join.
+- **Link previews:** chat apps and social sites get the page's title, description and image (the hero image, else the logo) from a Vercel edge function (`api/talent-preview.js`). People and search engines get the app as usual. Pages hidden from search stay `noindex`. The invite code is never part of the preview's address.
+- **Screenshots:** `docs/talent-page/share.png`, `share-sent.png`, `invited.png`.

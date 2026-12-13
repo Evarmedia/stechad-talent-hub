@@ -34,6 +34,7 @@ beforeEach(() => {
     let data: unknown;
     if (url === "public/talent-pages/kora") { if (!server.published) return notFound(); data = page(); }
     else if (url === "public/talent-pages/kora/jobs/job-1") data = { organization: { name: "Kora Studio", slug: "kora" }, job: { job_id: "job-1", title: "Site engineer", description: "Build things.", remote: true, location: "Lagos", skills_required: ["AutoCAD"] } };
+    else if (url.startsWith("public/talent-pages/kora/invites/")) { if (!url.endsWith("/good-code-0123456789")) return notFound(); data = { email_hint: "t•••@example.test", expires_at: "2026-12-27T10:00:00Z" }; }
     else if (url === "public/talent-pages/kora/join") {
       const status = server.approval ? "pending" : "approved";
       server.organizations = [{ organization_id: "org-kora", name: "Kora Studio", slug: "kora", membership_role: "member", talent_pool: { status, interested_job_id: form?.job_id ?? null } }];
@@ -141,4 +142,18 @@ it("page text is shown as text: only https, http and mailto links become links",
 it("an accent that is hard to read on the theme's ground is adjusted until it reads", () => {
   expect(readableAccent("#fde047", "#ffffff").adjusted).toBe(true);
   expect(readableAccent("#2563eb", "#ffffff")).toEqual({ value: "#2563eb", adjusted: false });
+});
+
+it("tells someone who opened an invite link which address joins straight away, and says when the link no longer works", async () => {
+  show("/talent/kora?invite=good-code-0123456789");
+  expect(await screen.findByText("Kora Studio invited you.")).toBeInTheDocument();
+  expect(screen.getByText(/t•••@example\.test/)).toBeInTheDocument();
+  expect(server.calls.some((call) => call.url === "public/talent-pages/kora/invites/good-code-0123456789")).toBe(true);
+  expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
+});
+
+it("says an expired or cancelled invite link no longer works, and still lets the person join", async () => {
+  show("/talent/kora?invite=old-code-0123456789");
+  expect(await screen.findByText(/This invite link has expired or was cancelled/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
 });
