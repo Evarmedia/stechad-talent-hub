@@ -98,7 +98,7 @@ function PlanCard({ plan, checked, current, trialUsed, disabled, tooSmall, onCho
     <span className="space-y-1 text-sm text-muted-foreground">
       <span className="block">{plan.included_seats} seats included</span>
       <span className="block">{plan.seat_amount_minor > 0 ? `${money(plan.seat_amount_minor, plan.currency)} per extra seat` : 'No extra seats'}{plan.max_seats !== null ? ` · up to ${plan.max_seats}` : ''}</span>
-      {plan.trial_days > 0 && !trialUsed && <span className="block text-primary">{plan.trial_days}-day free trial</span>}
+      {plan.trial_days > 0 && (trialUsed ? <span className="block text-text-muted">Free trial already used</span> : <span className="block text-primary">{plan.trial_days}-day free trial</span>)}
       {current && checked && <span className="block">Current plan</span>}
       {tooSmall !== undefined && <span className="block font-medium text-amber-800">Too small: {tooSmall} people use HR</span>}
     </span>
@@ -321,6 +321,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
         warning={subscription?.plan.plan_key === 'legacy' && quote.plan.plan_key !== 'legacy' ? "You're on Preserved legacy HR with unlimited seats. Choosing this plan replaces it, and you can't switch back yourself. Only STECHAD support can restore it." : undefined}
         needsPayment={!quote.effective_at && quote.amount_minor > 0} onClose={() => setQuote(null)}
         onPay={() => void action('products/hr/checkout', { plan_id: quote.plan.plan_id, seats: quote.seats, provider_key: provider, auto_renew: autoRenew }, '', { openCheckout: true })}>
+        {!quote.trial_available && quote.plan.trial_days > 0 && (subscription?.trial_used || data?.account.trial_used) && <p className="order-first basis-full text-sm text-text-muted">{subscription?.trial_used ? 'This organization has already had its free trial.' : "You've already used your free trial in another organization, so this plan starts paid."}</p>}
         {quote.trial_available && <Button disabled={busy} variant="outline" onClick={() => void action('products/hr/trial', { plan_id: quote.plan.plan_id, seats: quote.seats }, 'Trial started.')}>Start {quote.plan.trial_days}-day trial</Button>}
         {(quote.effective_at || quote.amount_minor === 0) && <Button disabled={busy} onClick={() => void action('products/hr/changes', { plan_id: quote.plan.plan_id, seats: quote.seats }, 'Plan selection saved.')}>{quote.effective_at ? 'Schedule change at renewal' : 'Use free plan'}</Button>}
       </CheckoutDialog>}

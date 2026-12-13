@@ -9,7 +9,7 @@ import OrganizationBoundary from "../components/OrganizationBoundary";
 import GetStarted from "./GetStarted";
 
 // A small in-memory backend for the business sign-up journey.
-let server: { verified: boolean; failActivate?: boolean; organizations: { organization_id: string; name: string; membership_role?: string }[]; calls: { method: string; url: string; body: unknown; organization?: string }[]; joinRequests: { request_id: string; status: string; organization: { name: string } }[] };
+let server: { trialUsed?: boolean; verified: boolean; failActivate?: boolean; organizations: { organization_id: string; name: string; membership_role?: string }[]; calls: { method: string; url: string; body: unknown; organization?: string }[]; joinRequests: { request_id: string; status: string; organization: { name: string } }[] };
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear(); api.clearTokens(); api.setOrganization(null);
   server = { verified: false, organizations: [], calls: [], joinRequests: [] };
@@ -24,6 +24,8 @@ beforeEach(() => {
     if (url === "auth/signup") data = { ...(data as object), token: "fresh", refreshToken: "fresh-refresh" };
     if (url === "auth/verify-email") server.verified = true;
     if (url === "organizations/join-requests" && method === "GET") data = { requests: server.joinRequests };
+    if (url === "billing/account") data = { trial_used: Boolean(server.trialUsed) };
+    if (url === "public/billing/plans") data = { plans: [{ plan_id: planId, name: "HR Growth", trial_days: 14 }] };
     if (url === "organizations/join-requests" && method === "POST") { server.joinRequests = [{ request_id: "r1", status: "pending", organization: { name: "Kora Studio" } }]; data = { request: server.joinRequests[0] }; }
     if (url === "organizations" && method === "POST") { server.organizations = [{ organization_id: "org-1", name: body.name }]; data = { organization: { organization_id: "org-1", name: body.name }, membership: { membership_id: "m-1", membership_role: "owner" } }; }
     if (url.endsWith("/products/hr/activate") && server.failActivate) return Promise.reject(Object.assign(new Error("HR could not be turned on"), { response: { status: 500, data: { success: false, message: "HR could not be turned on" } }, isAxiosError: true, config }));
@@ -140,6 +142,21 @@ it("asks before creating another organization for someone who already has one", 
   expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Add another organization" }));
   expect(screen.getByLabelText("Organization name")).toBeInTheDocument();
+});
+
+it("opens straight on the organization form when sent from inside the app", async () => {
+  api.setToken("existing"); server.verified = true; server.organizations = [{ organization_id: "org-0", name: "Blaab", membership_role: "owner" }];
+  show("/get-started?product=hr&add=1");
+  expect(await screen.findByLabelText("Organization name")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Join with a code" })).toBeInTheDocument();
+});
+
+it("says before checkout when this person has already used their free trial", async () => {
+  api.setToken("existing"); server.verified = true; server.trialUsed = true; server.organizations = [{ organization_id: "org-0", name: "Blaab", membership_role: "owner" }];
+  show(`/get-started?product=hr&plan=${planId}&seats=6`);
+  expect(await screen.findByText(/You've already used your free trial, so this plan starts paid\./)).toBeInTheDocument();
+  expect(screen.queryByText(/Plans with a free trial let you start it there/)).not.toBeInTheDocument();
+  expect(server.calls.find((call) => call.url === "billing/account")?.method).toBe("GET");
 });
 
 it("carries a plan chosen on the pricing page through sign-up and ends on its checkout", async () => {

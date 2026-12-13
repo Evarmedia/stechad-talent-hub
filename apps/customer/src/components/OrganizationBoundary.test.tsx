@@ -30,8 +30,10 @@ it("requires a choice for multiple memberships then switches role and clears mou
   show();
   expect(await screen.findByRole("heading", { name: "Choose an organization" })).toBeInTheDocument();
   expect(screen.queryByText("admin workspace")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Create or join another organization" })).toHaveAttribute("href", "/get-started?product=hr&add=1");
   fireEvent.click(screen.getByRole("button", { name: "Stechad" }));
   expect(await screen.findByRole("heading", { name: "admin workspace" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Create or join an organization" })).toHaveAttribute("href", "/get-started?product=hr&add=1");
   fireEvent.change(screen.getByLabelText("Tenant draft"), { target: { value: "A payroll" } });
   fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "b" } });
   expect(await screen.findByRole("heading", { name: "staff workspace" })).toBeInTheDocument();
