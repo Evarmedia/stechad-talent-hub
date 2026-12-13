@@ -67,6 +67,7 @@ it('keeps expired billing reachable and creates hosted checkout with explicit re
   expect(screen.queryByRole('checkbox', { name: /I agree to automatic monthly renewal/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   expect(await screen.findByText('Paystack')).toBeInTheDocument(); expect(screen.queryByLabelText('Payment provider')).not.toBeInTheDocument();
+  expect(screen.getByText('This organization has already had its free trial.')).toBeInTheDocument(); expect(screen.getAllByText('Free trial already used').length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('checkbox', { name: /I agree to automatic monthly renewal/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Pay .*1,200\.00 with Paystack$/ }));
   await waitFor(() => expect(redirected).toEqual(['https://checkout.paystack.com/example']));

@@ -30,7 +30,7 @@ const saveCreated = (userId: string, created: Created) => sessionStorage.setItem
 const clearCreated = () => sessionStorage.removeItem(stepKey);
 // A paid plan chosen on the pricing page (?plan=…&seats=…) rides along through sign-up in this tab,
 // so a Google sign-in or a page reload keeps it. Setup ends on Billing with that checkout open.
-type ChosenPlan = { plan_id: string; seats: number; name?: string };
+type ChosenPlan = { plan_id: string; seats: number; name?: string; trial_days?: number };
 const planKey = "stechad_get_started_plan";
 function capturePlan(search: string): ChosenPlan | null {
   const query = new URLSearchParams(search), id = query.get("plan"), seats = Number(query.get("seats"));
@@ -50,14 +50,28 @@ function useChosenPlan() {
     // Public plan list, only for the name in the summary; checkout re-prices everything on the server.
     apiService.get("public/billing/plans").then((response) => {
       const found = (response?.data?.plans || []).find((row: { plan_id: string }) => row.plan_id === plan.plan_id);
-      if (found) setPlan((current) => current && { ...current, name: found.name });
+      if (found) setPlan((current) => current && { ...current, name: found.name, trial_days: found.trial_days });
     }).catch(() => undefined);
   }, [plan]);
   return plan;
 }
+// Each person gets one free trial. Say so before checkout rather than letting the trial button quietly not appear.
+function useTrialUsed() {
+  const { user } = useAuthContext();
+  const [used, setUsed] = useState(false);
+  useEffect(() => {
+    if (!user?.user_id) { setUsed(false); return; }
+    let live = true;
+    apiService.get("billing/account").then((response) => { if (live) setUsed(Boolean(response?.data?.trial_used)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [user?.user_id]);
+  return used;
+}
 function PlanSummary({ plan }: { plan: ChosenPlan | null }) {
+  const trialUsed = useTrialUsed();
   if (!plan) return null;
-  return <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span className="font-semibold">{plan.name || "Your chosen plan"} · {plan.seats} {plan.seats === 1 ? "person" : "people"}.</span> After setup, you confirm the price and pay. Plans with a free trial let you start it there instead.</p>;
+  const trial = trialUsed && plan.trial_days ? "You've already used your free trial, so this plan starts paid." : "Plans with a free trial let you start it there instead.";
+  return <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span className="font-semibold">{plan.name || "Your chosen plan"} · {plan.seats} {plan.seats === 1 ? "person" : "people"}.</span> After setup, you confirm the price and pay. {trial}</p>;
 }
 
 function Panel({ title, lead, plan, children }: { title: string; lead?: string; plan?: ChosenPlan | null; children: ReactNode }) {
@@ -143,7 +157,9 @@ function VerifyStep({ email, plan }: { email: string; plan: ChosenPlan | null })
 function OrganizationStep({ onCreated, plan }: { onCreated: (created: Created) => void; plan: ChosenPlan | null }) {
   const { organizations, selectOrganization } = useAuthContext();
   const navigate = useNavigate();
-  const [adding, setAdding] = useState(false);
+  const { search } = useLocation();
+  // ?add=1 is set by the in-app links to create or join an organization: open straight on the form.
+  const [adding, setAdding] = useState(() => new URLSearchParams(search).get("add") === "1");
   const [mode, setMode] = useState<"create" | "join">("create");
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");

@@ -380,3 +380,11 @@ Billing, Products and Support access in platform admin choose an organization wi
 ## Expense totals
 
 Expense claims can be in different currencies, so totals are shown per currency and never added together: "₦200,750 · £120 · $45", most-used currency first. Each amount stays on one line and the list wraps between amounts, with the dot at the end of a line. Whole amounts have no decimals. The staff dashboard Expenses card uses `summary.expenseTotals` from the server (all claims, not only the five listed); the Expenses page totals its full claim list with the same rule (`apps/customer/src/hr/lib/expenseTotals.ts`). With no claims the cards read "No claims yet"; with nothing approved, Approved reads "Nothing approved yet". Icon: wallet. Screenshot: `docs/hr/expense-totals-per-currency.png`.
+
+## Adding an organization and the free-trial notice
+
+- **Create or join from inside the app:** a "+" button beside the organization switcher (labelled "Create or join an organization") and a "Create or join another organization" link on the Choose an organization screen. Both open `/get-started?product=hr&add=1`, which starts on Create new / Join with a code.
+- **Public header when signed in:** "Go to workspace · Sign out" instead of "Talent Signup · Login". The header links show on phones too; below `sm` only the logo mark shows.
+- **Free trial already used:** each person gets one free trial. Get started asks `GET /api/billing/account` and, when a chosen plan has a trial, says "You've already used your free trial, so this plan starts paid." On Organization billing the plan card reads "Free trial already used", and the checkout explains why there's no trial button: "This organization has already had its free trial." or "You've already used your free trial in another organization, so this plan starts paid."
+- Screenshots in `docs/organizations/` (dev server with a faked signed-in session).
+

@@ -1,30 +1,32 @@
 
 import React from "react";
-import { Link, useLocation, Outlet } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 import STECHADLogo from "@stechad/ui/STECHADLogo";
 import { siteHome } from "../lib/hosts";
 import { useAuthContext } from "../hooks/useAuthContext";
 
 const PublicLayout: React.FC = () => {
-  const location = useLocation();
-  const { token, logout } = useAuthContext();
+  const { user, logout } = useAuthContext();
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <header className="w-full shadow-sm bg-white">
         <div className="container flex items-center justify-between py-3 px-2 md:px-8">
-          <a href={siteHome()} className="flex items-center gap-2">
+          <a href={siteHome()} aria-label="STECHAD home" className="flex shrink-0 items-center gap-2">
             <STECHADLogo size={36} />
-            <span className="font-inter font-bold text-2xl text-primary ml-2 tracking-wide">STECHAD</span>
+            <span className="ml-2 hidden font-inter text-2xl font-bold tracking-wide text-primary sm:inline">STECHAD</span>
           </a>
           
-          {token ? (<nav className="hidden md:flex gap-6">
-            <Link to="/talent-signup" className="font-medium hover:underline text-primary">Talent Signup</Link>
-            <button onClick={logout} className="font-medium hover:underline text-text-main">Logout</button>
-          </nav>) : (<nav className="hidden md:flex gap-6">
-            <Link to="/talent-signup" className="font-medium hover:underline text-primary">Talent Signup</Link>
-            <Link to="/login" className="font-medium hover:underline text-text-main">Login</Link>
-          </nav>)}
+          {/* Signed in: the way back into the app and out of the account; signed out: sign-up and sign-in. */}
+          <nav aria-label="Account" className="flex items-center gap-4 whitespace-nowrap text-sm sm:gap-6 sm:text-base">
+            {user ? <>
+              <Link to="/workspace" className="flex min-h-11 items-center font-medium text-primary hover:underline">Go to workspace</Link>
+              <button type="button" onClick={() => void logout()} className="min-h-11 border-0 bg-transparent p-0 font-medium text-text-main shadow-none hover:underline">Sign out</button>
+            </> : <>
+              <Link to="/talent-signup" className="flex min-h-11 items-center font-medium text-primary hover:underline">Talent Signup</Link>
+              <Link to="/login" className="flex min-h-11 items-center font-medium text-text-main hover:underline">Login</Link>
+            </>}
+          </nav>
 
         </div>
       </header>

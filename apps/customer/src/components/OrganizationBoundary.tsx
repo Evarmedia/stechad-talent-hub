@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthContext } from "../hooks/useAuthContext";
+import { ADD_ORGANIZATION_PATH } from "../lib/organizationPaths";
 import { Button } from "@stechad/ui/button";
 import LoadingScreen from "@stechad/ui/LoadingScreen";
 
@@ -44,6 +45,7 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
       {organizationError && <p role="alert" className="text-sm text-destructive">{organizationError}</p>}
       {organizations.length ? <div className="flex flex-col gap-3">{organizations.map((org) => <Button key={org.organization_id} variant="outline" className="h-auto min-h-11 cursor-pointer active:bg-accent justify-start whitespace-normal text-left" onClick={() => void selectOrganization(org.organization_id)}>{org.name}</Button>)}</div>
         : <div className="space-y-2 text-sm text-text-muted"><p>You do not belong to an organization yet. Create one for your company, or join yours with the code an administrator shares.</p><Link className="font-semibold text-primary underline" to="/get-started?product=hr">Create or join an organization</Link></div>}
+      {organizations.length > 0 && <Link className="block text-primary underline" to={ADD_ORGANIZATION_PATH}>Create or join another organization</Link>}
       {activeOrganizationId && <Link className="block text-primary underline" to="/workspace">Return to workspace</Link>}
       {activeOrganizationId && <Link className="block text-primary underline" to="/organization/products">Organization products</Link>}
       {activeOrganizationId && <Link className="block text-primary underline" to="/organization/billing">Organization billing</Link>}
