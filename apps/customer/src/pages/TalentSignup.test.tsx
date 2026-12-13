@@ -27,6 +27,7 @@ const type = (placeholder: string, value: string) => fireEvent.change(screen.get
 it("asks talent to agree to the Terms and Privacy Policy before creating the account", async () => {
   show();
   await screen.findByPlaceholderText("First Name");
+  expect(screen.queryByPlaceholderText(/Referral/)).not.toBeInTheDocument();
   type("First Name", "Tal"); type("Last Name", "Ent"); type("Email Address", "tal@example.test"); type("Password", "secret-pass"); type("Confirm Password", "secret-pass");
   expect(screen.getByText(/By continuing with Google you agree to the/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Show confirmation password" }));
@@ -38,15 +39,14 @@ it("asks talent to agree to the Terms and Privacy Policy before creating the acc
   fireEvent.click(screen.getByRole("button", { name: "Sign Up" }));
   await screen.findByRole("heading", { name: "Onboarding" });
   expect(signups[0]).toMatchObject({ role: "talent", email: "tal@example.test", accept_terms: true, terms_version: 1 });
+  expect(signups[0]).not.toHaveProperty("referral_code");
 });
 
-it("sends talent to STECHAD's own talent page once it is published, but keeps the form for referral links", async () => {
+it("sends talent to STECHAD's own talent page once it is published, old referral links included", async () => {
   stechadPublished = true;
   const { unmount } = show();
   expect(await screen.findByRole("heading", { name: "STECHAD talent page" })).toBeInTheDocument();
   unmount();
-  window.history.replaceState({}, "", "/talent-signup?referral=ABC123");
   show("/talent-signup?referral=ABC123");
-  expect(await screen.findByPlaceholderText("First Name")).toBeInTheDocument();
-  window.history.replaceState({}, "", "/");
+  expect(await screen.findByRole("heading", { name: "STECHAD talent page" })).toBeInTheDocument();
 });

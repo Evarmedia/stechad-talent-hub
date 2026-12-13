@@ -32,7 +32,7 @@ The STECHAD Talent Hub is the responsive React web application for the STECHAD w
 - Admin talent vetting, project management, users, roles, audit logs, notifications, and workforce operations
 - Custom role permissions and delegated management workflows
 - Direct and group messaging with search, history, replies, drafts, edits, deletions, presence, and read receipts
-- Notifications, analytics, referrals, rewards, exports, and account settings
+- Notifications, analytics, exports, and account settings
 
 ## Technology Stack
 
@@ -310,7 +310,6 @@ Important state providers include:
 - `ProjectManagersContext`
 - `ProjectsContext`
 - `NotificationsContext`
-- `ReferralsContext`
 
 Server state is also coordinated through TanStack React Query and remote-data hooks.
 

@@ -117,13 +117,6 @@ Registered uploaded avatars are shared with colleagues only within their owning 
 - ✅ PUT /read-all - Mark all as read
 - ✅ Unread count tracking
 
-### Referrals (`/api/referrals`)
-- ✅ GET /dashboard - Get referral dashboard
-- ✅ GET /rewards - Get user rewards
-- ✅ GET /rewards/claim - Claim rewards
-- ✅ GET /leaderboard - Get leaderboard (admin)
-- ✅ GET /analytics - Get analytics (admin)
-
 ### Chat (`/api/chat` + WebSocket)
 - ✅ GET / - List user chats
 - ✅ POST / - Create new chat
@@ -183,7 +176,6 @@ Registered uploaded avatars are shared with colleagues only within their owning 
 - ✅ `ProjectManagersContext.jsx` - PM data
 - ✅ `ProjectsContext.jsx` - Projects management
 - ✅ `NotificationsContext.jsx` - Notifications with unread count
-- ✅ `ReferralsContext.jsx` - Referral system
 - ✅ `ChatContext.jsx` - Chat with WebSocket integration
 
 ## 🔄 Data Flow Updates
@@ -280,7 +272,6 @@ markAsRead(chatId, [messageId1, messageId2]);
 - ✅ Pagination on all list endpoints
 - ✅ Advanced filtering and search
 - ✅ Notification system with unread tracking
-- ✅ Referral system with rewards
 - ✅ Analytics and export functionality
 - ✅ Error handling with user-friendly messages
 - ✅ Loading states throughout the app
