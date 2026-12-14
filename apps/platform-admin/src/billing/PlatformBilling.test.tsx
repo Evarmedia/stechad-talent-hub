@@ -106,6 +106,34 @@ it('corrects or deletes a version nothing has used', async () => {
   expect(requests[1]).toEqual({ method: 'delete', url: 'platform/billing/plans/p-pro', data: { reason: 'Never used' } });
 });
 
+it('previews a plan move, schedules it with a reason, and cancels it', async () => {
+  api.setToken('billing-operator');
+  const requests: { method?: string; url?: string; data?: Record<string, unknown> }[] = [];
+  const v1 = { ...plan, plan_id: 'p-free-1', available: false, in_use: true }, v2 = { ...plan, plan_id: 'p-free-2', version: 2, in_use: true, moving_here: 1 };
+  const preview = { notice_days: 30, not_before: '2027-01-13T00:00:00Z', scheduled: 0, moving: [{ organization_id: 'o1', organization_name: 'Acme', from_version: 1, seats: 5, price_from: 0, price_to: 0 }], skipped: [{ organization_id: 'o2', organization_name: 'Beta', from_version: 1, reason: 'own_change' }] };
+  api.api.defaults.adapter = async config => {
+    if (config.method !== 'get') requests.push({ method: config.method, url: config.url, data: config.data ? JSON.parse(config.data) : undefined });
+    const data = config.url?.endsWith('/move') && config.method === 'get' ? preview : config.url?.endsWith('/move') && config.method === 'post' ? { scheduled: 1 } : { plans: [v2, v1], providers: [] };
+    return { config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} };
+  };
+  render(<><Toaster /><PlatformBilling identity={identity(['platform.billing.read', 'platform.billing.manage'])} onAuthorizationChanged={() => {}} /></>);
+  fireEvent.click(await screen.findByRole('button', { name: /v2 · 2 versions/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move subscribers to HR Free version 2' }));
+  expect(await screen.findByText(/1 organization moves at their first renewal on or after Jan 13, 2027 \(30 days’ notice\)/)).toBeInTheDocument();
+  expect(screen.getByText('Has its own scheduled plan change')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Retire version 1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule plan move' }));
+  await waitFor(() => expect(requests).toHaveLength(1));
+  expect(requests[0]).toEqual({ method: 'post', url: expect.stringMatching(/platform\/billing\/plans\/p-free-2\/move$/), data: { reason: 'Retire version 1' } });
+  expect(await screen.findByText('1 organization will move at renewal.')).toBeInTheDocument();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel the move to HR Free version 2' }));
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Changed our mind' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel plan move' }));
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toEqual({ method: 'delete', url: 'platform/billing/plans/p-free-2/move', data: { reason: 'Changed our mind' } });
+});
+
 it('puts an organization on Preserved legacy HR with a reason and toasts the result', async () => {
   const organizationId = '11111111-2222-4333-8444-555555555555', puts: { url?: string; data: unknown }[] = [];
   const legacy = { ...plan, plan_id: 'p-legacy', plan_key: 'legacy', name: 'Preserved legacy HR', visibility: 'internal', max_seats: null };

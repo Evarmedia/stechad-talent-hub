@@ -24,7 +24,7 @@ it('groups versions into one plan, current being the newest available version', 
 
 it('shows one row per plan, folds versions away and hides retired plans until asked', () => {
   const onNewVersion = vi.fn(), onAvailability = vi.fn();
-  render(<PlanCatalog plans={plans} canManage onNewVersion={onNewVersion} onAvailability={onAvailability} onEdit={() => {}} onDelete={() => {}} />);
+  render(<PlanCatalog plans={plans} canManage onNewVersion={onNewVersion} onAvailability={onAvailability} onEdit={() => {}} onDelete={() => {}} onMove={() => {}} onCancelMove={() => {}} />);
   expect(screen.getByText('4 plans · 6 versions. Each row shows the newest available version.')).toBeInTheDocument();
   expect(screen.getAllByRole('row')).toHaveLength(4); // header + three available plans
   expect(screen.queryByText('Old Pro')).not.toBeInTheDocument();
@@ -46,8 +46,23 @@ it('shows one row per plan, folds versions away and hides retired plans until as
 });
 
 it('keeps viewers read-only', () => {
-  render(<PlanCatalog plans={plans} canManage={false} onNewVersion={() => {}} onAvailability={() => {}} onEdit={() => {}} onDelete={() => {}} />);
+  render(<PlanCatalog plans={plans} canManage={false} onNewVersion={() => {}} onAvailability={() => {}} onEdit={() => {}} onDelete={() => {}} onMove={() => {}} onCancelMove={() => {}} />);
   expect(screen.queryByRole('button', { name: /New version of|Retire|Make available/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /v3 · 3 versions/ }));
-  expect(screen.queryByRole('button', { name: /Retire|Make available|Edit|Delete/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Retire|Make available|Edit|Delete|Move|Cancel/ })).not.toBeInTheDocument();
+});
+
+it('offers a plan move from the current version and a way to cancel one that is scheduled', () => {
+  const onMove = vi.fn(), onCancelMove = vi.fn();
+  const moving = plans.map((row) => row.plan_id === 'st-3' ? { ...row, moving_here: 2 } : row);
+  render(<PlanCatalog plans={moving} canManage onNewVersion={() => {}} onAvailability={() => {}} onEdit={() => {}} onDelete={() => {}} onMove={onMove} onCancelMove={onCancelMove} />);
+  expect(screen.getByText('· 2 moving at renewal')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /v3 · 3 versions/ }));
+  const list = screen.getByRole('list', { name: 'Standard versions' });
+  expect(within(list).getAllByRole('button', { name: /^Move subscribers/ })).toHaveLength(1);
+  fireEvent.click(within(list).getByRole('button', { name: 'Move subscribers to Standard version 3' }));
+  expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ plan_id: 'st-3' }));
+  expect(within(list).getByText('2 moving here at renewal')).toBeInTheDocument();
+  fireEvent.click(within(list).getByRole('button', { name: 'Cancel the move to Standard version 3' }));
+  expect(onCancelMove).toHaveBeenCalledWith(expect.objectContaining({ plan_id: 'st-3' }));
 });
