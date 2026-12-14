@@ -189,7 +189,7 @@ it("shows product catalog to viewers without provisioning controls or tenant hea
   render(<PlatformApp />);
   expect(await screen.findByText("Human resources")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Provision product" }),
+    screen.queryByRole("button", { name: "Change HR activation" }),
   ).not.toBeInTheDocument();
 });
 it("publishes explicit template additions with known permissions and an audit reason", async () => {
