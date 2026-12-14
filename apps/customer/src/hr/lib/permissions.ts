@@ -9,13 +9,19 @@ export const workforcePermissions = [...managementPermissions, ...approvalPermis
 export const approvalPermission = (type: string, action: string) => type === "leave" ? "approve_leave" : type === "invoice" ? "approve_invoices" : ["receipt_verified", "paid"].includes(action) ? "verify_receipts" : "approve_expenses";
 
 export const isAdmin = (user: PermissionUser) => Boolean(user && ["admin", "super_admin"].includes(user.role || ""));
+// Admins clock in and claim expenses like other employees; only the Super Admin has no personal attendance or expenses.
+export const hasPersonalWorkforce = (user: PermissionUser) => Boolean(user && user.role !== "super_admin");
 export const approvalDestination = (user: PermissionUser) => isAdmin(user) ? "/admin/workforce?tab=approvals" : "/workforce/manage?tab=approvals";
 export const adminRedirectForPath = (user: PermissionUser, pathname: string, search = "") => {
   if (!isAdmin(user) || (managedPermissions(user) && !can(user, "hr.admin"))) return null;
   if (pathname === "/settings") return "/admin/settings";
   if (pathname === "/workforce/manage") return `/admin/workforce${search}`;
   if (["/approvals", "/dashboard/staff/approvals", "/dashboard/pm/approvals"].includes(pathname)) return "/admin/workforce?tab=approvals";
-  if (["/attendance", "/expenses", "/dashboard/staff/attendance", "/dashboard/pm/attendance", "/dashboard/staff/expenses", "/dashboard/pm/expenses"].includes(pathname)) return "/admin";
+  const attendance = ["/attendance", "/dashboard/staff/attendance", "/dashboard/pm/attendance"].includes(pathname);
+  const expenses = ["/expenses", "/dashboard/staff/expenses", "/dashboard/pm/expenses"].includes(pathname);
+  if ((attendance || expenses) && !hasPersonalWorkforce(user)) return "/admin";
+  if (attendance && pathname !== "/attendance") return "/attendance";
+  if (expenses && pathname !== "/expenses") return "/expenses";
   return null;
 };
 

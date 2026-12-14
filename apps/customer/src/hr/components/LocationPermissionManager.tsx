@@ -1,4 +1,4 @@
-import { isAdmin } from "../lib/permissions";
+import { hasPersonalWorkforce } from "../lib/permissions";
 import { useAuthContext } from "../../hooks/useAuthContext";
 import apiService from "@stechad/platform-client/apiService";
 import { useEffect } from "react";
@@ -7,7 +7,7 @@ import { useEffect } from "react";
 export default function LocationPermissionManager() {
   const { user } = useAuthContext();
   useEffect(() => {
-    if (isAdmin(user) || !user?.location_sharing_enabled || user.location_permission_status !== "granted" || !navigator.geolocation) return;
+    if (!hasPersonalWorkforce(user) || !user?.location_sharing_enabled || user.location_permission_status !== "granted" || !navigator.geolocation) return;
     let alive = true;
     let pending = false;
     const controller = new AbortController();

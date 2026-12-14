@@ -231,7 +231,7 @@ export default function AdminUsers() {
                       </TableCell>
                       <TableCell>
                         <div className='flex gap-2'>
-                          {/* If a user is an admin do not display permissions and attendance hostory button only, delete button should show */}
+                          {/* Admins have no Permissions button; the Super Admin has no attendance either. */}
 
                           {!person.deleted_at &&
                             person.role !== "super_admin" && person.role !== "admin" && (
@@ -247,7 +247,7 @@ export default function AdminUsers() {
                                 Permissions
                               </Button>
                             )}
-                            {person.role !== "admin" &&(
+                            {person.role !== "super_admin" && (
                               <Button asChild size='sm' variant='outline'>
                             <Link
                               to={`/admin/users/${person.user_id}/attendance`}

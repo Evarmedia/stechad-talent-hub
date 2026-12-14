@@ -1,4 +1,4 @@
-import { can, canAny, isAdmin, workforcePermissions, isCustomEmployee, roleName, managedPermissions, canUseHRSurface, canVisitHRPath } from "../lib/permissions";
+import { can, canAny, isAdmin, hasPersonalWorkforce, workforcePermissions, isCustomEmployee, roleName, managedPermissions, canUseHRSurface, canVisitHRPath } from "../lib/permissions";
 
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@stechad/ui/sidebar";
 import { consoleLinks, useOptionalConsole } from "../../workspace/console";
@@ -95,8 +95,12 @@ export function AppSidebar() {
   );
   if (!isAdmin(user) && canAny(user, workforcePermissions)) menu.push({ icon: ClipboardList, label: "Manage workforce", to: "/workforce/manage" });
   if (can(user, "create_projects") && !["admin", "super_admin", "project_manager"].includes(user?.role)) menu.push({ icon: FolderKanban, label: "Create projects", to: "/projects" });
-  if (!isAdmin(user) && !menu.some((item) => item.label === "Attendance")) menu.push({ icon: Clock3, label: "Attendance", to: "/attendance" });
-  if (!isAdmin(user) && can(user, "submit_expenses") && !menu.some((item) => item.label === "Expenses")) menu.push({ icon: ReceiptText, label: "Expenses", to: "/expenses" });
+  const personal: MenuItem[] = [];
+  if (hasPersonalWorkforce(user) && !menu.some((item) => item.label === "Attendance")) personal.push({ icon: Clock3, label: "Attendance", to: "/attendance" });
+  if (hasPersonalWorkforce(user) && can(user, "submit_expenses") && !menu.some((item) => item.label === "Expenses")) personal.push({ icon: ReceiptText, label: "Expenses", to: "/expenses" });
+  // Admins see their own attendance and expenses next to Workforce rather than at the end of a long menu.
+  const workforceAt = isAdmin(user) ? menu.findIndex((item) => item.to === "/admin/workforce") : -1;
+  menu.splice(workforceAt >= 0 ? workforceAt + 1 : menu.length, 0, ...personal);
   if (!isAdmin(user)) menu.push({ icon: Settings, label: "Settings", to: "/settings" });
   if (managedPermissions(user) && !isAdmin(user)) {
     adminMenu.filter(item => canVisitHRPath(user, item.to) && canUseHRSurface(user, item.superAdminOnly ? ["super_admin"] : ["admin", "super_admin"]) && !["Messages", "Admin Profile", "Settings"].includes(item.label)).forEach(item => menu.push(item));
