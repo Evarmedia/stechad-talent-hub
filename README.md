@@ -221,6 +221,7 @@ npm test
 - Talent vetting and talent management
 - Project managers and projects
 - Users and user attendance
+- Own attendance and expenses (Admin only; the Super Admin has neither)
 - Custom roles
 - Workforce management
 - Jobs and applications

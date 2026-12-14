@@ -14,7 +14,18 @@ it.each(["admin", "super_admin"])("shows one Workforce and Settings destination 
   render(<MemoryRouter initialEntries={["/admin"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
   expect(screen.getAllByRole("link", { name: "Workforce" })).toHaveLength(1);
   expect(screen.getAllByRole("link", { name: "Settings" })).toHaveLength(1);
-  for (const name of ["Manage workforce", "Attendance", "Approvals", "Expenses", "My settings"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+  for (const name of ["Manage workforce", "Approvals", "My settings"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+});
+it("gives admins their own Attendance and Expenses right after Workforce, and the Super Admin neither", () => {
+  state.user = { role: "admin", effective_permissions: ["*"] };
+  const view = render(<MemoryRouter initialEntries={["/admin"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
+  const labels = screen.getAllByRole("link").map((link) => link.textContent?.trim());
+  const at = labels.indexOf("Workforce");
+  expect(labels.slice(at, at + 3)).toEqual(["Workforce", "Attendance", "Expenses"]);
+  view.unmount();
+  state.user = { role: "super_admin", effective_permissions: ["*"] };
+  render(<MemoryRouter initialEntries={["/admin"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
+  for (const name of ["Attendance", "Expenses"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
 });
 it("keeps delegated workforce and personal workflows for staff", () => {
   state.user = { role: "staff", effective_permissions: ["manage_staff", "approve_leave", "submit_expenses"] };

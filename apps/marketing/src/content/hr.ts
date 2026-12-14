@@ -54,7 +54,7 @@ export const hrModules: HRModule[] = [
     points: [
       { title: 'One-tap clock in and out', body: 'A running timer shows how long the current shift has lasted.' },
       { title: 'Location with consent', body: 'Location is recorded only when the employee agrees, and they can turn it off.' },
-      { title: 'Automatic clock-out', body: 'Set a time for forgotten shifts to close on their own.' },
+      { title: 'Daily work summary', body: 'Each clock-out saves a short note of what was done that day.' },
       { title: 'History per person', body: 'Admins open any employee’s attendance record to check hours and patterns.' },
     ],
     roles: [{ who: 'Employees', does: 'clock in and out' }, { who: 'HR admins', does: 'review attendance by person' }],

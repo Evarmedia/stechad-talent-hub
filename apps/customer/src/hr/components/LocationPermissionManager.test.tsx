@@ -20,8 +20,14 @@ it("ignores a pending browser callback after consent is disabled", async () => {
   expect(state.request).not.toHaveBeenCalled();
 });
 
-it.each(["admin", "super_admin"])("does not poll personal attendance for %s", async (role) => {
-  state.user = { ...state.user, role, location_sharing_enabled: true, location_permission_status: "granted" };
+it("does not poll personal attendance for the Super Admin", async () => {
+  state.user = { ...state.user, role: "super_admin", location_sharing_enabled: true, location_permission_status: "granted" };
   render(<LocationPermissionManager />); await act(async () => {});
   expect(state.get).not.toHaveBeenCalled(); expect(state.capture).not.toHaveBeenCalled();
+});
+it("records an admin's location during their open attendance, like any employee's", async () => {
+  state.user = { ...state.user, role: "admin", location_sharing_enabled: true, location_permission_status: "granted" };
+  state.get.mockResolvedValue({ data: { summary: { today: { isOpen: true } } } });
+  render(<LocationPermissionManager />); await act(async () => {});
+  expect(state.get).toHaveBeenCalledWith("staff/attendance"); expect(state.capture).toHaveBeenCalledOnce();
 });

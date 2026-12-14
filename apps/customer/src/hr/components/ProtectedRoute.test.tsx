@@ -20,9 +20,12 @@ it("allows personal settings before talent onboarding", () => {
   expect(screen.getByRole("heading", { name: "My settings" })).toBeInTheDocument();
 });
 function Destination() { const location = useLocation(); return <p>{location.pathname}{location.search}</p>; }
-it.each(["admin", "super_admin"])("redirects obsolete personal and duplicate routes for %s", (role) => {
+it.each([
+  ["admin", [["/dashboard/staff/attendance", "/attendance"], ["/dashboard/pm/expenses", "/expenses"]]],
+  ["super_admin", [["/attendance", "/admin"], ["/expenses", "/admin"], ["/dashboard/staff/attendance", "/admin"]]],
+])("redirects obsolete personal and duplicate routes for %s", (role, personal) => {
   state.user = { role, effective_permissions: [], talent: undefined };
-  const paths = [["/settings", "/admin/settings"], ["/workforce/manage", "/admin/workforce"], ["/approvals", "/admin/workforce?tab=approvals"], ["/attendance", "/admin"], ["/expenses", "/admin"]];
+  const paths = [["/settings", "/admin/settings"], ["/workforce/manage", "/admin/workforce"], ["/approvals", "/admin/workforce?tab=approvals"], ...personal];
   for (const [path, destination] of paths) {
     const view = render(<MemoryRouter initialEntries={[path]}><Routes><Route path={path} element={<ProtectedRoute requiredPermission="not_granted"><p>Obsolete form</p></ProtectedRoute>} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter>);
     expect(screen.getByText(destination)).toBeInTheDocument(); expect(screen.queryByText("Obsolete form")).not.toBeInTheDocument(); view.unmount();

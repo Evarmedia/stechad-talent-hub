@@ -123,8 +123,8 @@ export default function AccountSettings({
           <CardTitle>Preferences</CardTitle>
         </CardHeader>
         <CardContent className='space-y-6'>
-          {/* to be uncommented back on later */}
-          {/* {!isAdmin(user) && (
+          {/* To restore automatic clock-out: uncomment, and import hasPersonalWorkforce from "../hr/lib/permissions". */}
+          {/* {hasPersonalWorkforce(user) && (
             <div className='flex items-start justify-between gap-4'>
               <div>
                 <Label htmlFor='automatic-clock-out'>Automatic clock-out</Label>

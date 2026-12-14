@@ -360,6 +360,8 @@ One app (`apps/marketing`, react-router) serves two sites. The **suite site** (`
 
 Verification, 2026-12-12: captured from the composed build against the local API at 1440 and 390 px. See [suite home](docs/marketing/suite-home-desktop.png), [HR home](docs/marketing/hr-home-desktop.png), [HR home mobile](docs/marketing/hr-home-mobile.png), [HR pricing](docs/marketing/hr-pricing-desktop.png), [HR pricing mobile](docs/marketing/hr-pricing-mobile.png), [leave module](docs/marketing/hr-module-leave-desktop.png) and [request a demo](docs/marketing/hr-demo-desktop.png). No page scrolls sideways at either width. Prices load live from the plans endpoint.
 
+Attendance module, 2026-12-14: "Daily work summary" replaces the "Automatic clock-out" card while stakeholders decide on that feature (its setting stays commented out in Account settings). See [attendance module](docs/marketing/hr-module-attendance-desktop.png).
+
 ## Sign-up agreement and password fields
 
 - **Agreement** (`apps/customer/src/components/TermsAgreement.tsx`): business sign-up (`/get-started`) and talent sign-up show a required checkbox, "I agree to the Terms and Conditions and Privacy Policy", above the submit button, with both documents linked in a new tab so the form is kept. Submitting without it shows "Tick the box to agree to the Terms and Conditions and Privacy Policy." under the box, moves focus to it, and sends nothing. Sign-up sends `accept_terms: true` and `terms_version`; the server refuses anything else. Under "Continue with Google": "By continuing with Google you agree to the Terms and Conditions and Privacy Policy." Invited people (accept invite) are covered by their organization and see no box.
