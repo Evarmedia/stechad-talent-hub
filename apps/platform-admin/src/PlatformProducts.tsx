@@ -213,7 +213,7 @@ export default function PlatformProducts({
                     setProvision(true);
                   }}
                 >
-                  Provision product
+                  Change HR activation
                 </Button>
               )}
             </>
