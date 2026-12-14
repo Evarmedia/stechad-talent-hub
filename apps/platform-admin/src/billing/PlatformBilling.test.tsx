@@ -56,7 +56,7 @@ it('keeps the existing key when publishing a new version, even if the name chang
   const posts: unknown[] = []; showPlans(posts);
   fireEvent.click(await screen.findByRole('button', { name: 'New version of HR Free' }));
   fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'HR Starter' } });
-  expect(screen.getByText('free')).toBeInTheDocument();
+  expect(document.getElementById('plan-key')).toHaveTextContent('free');
   fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Rename the free plan' } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' }));
   await waitFor(() => expect(posts).toHaveLength(1));
