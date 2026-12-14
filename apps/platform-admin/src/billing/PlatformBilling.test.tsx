@@ -62,6 +62,50 @@ it('keeps the existing key when publishing a new version, even if the name chang
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0]).toMatchObject({ plan_key: 'free', name: 'HR Starter', version: 2 });
 });
+const editable = (requests: { method?: string; url?: string; data?: Record<string, unknown> }[]) => {
+  api.setToken('billing-operator');
+  const pro = { ...plan, plan_id: 'p-pro', plan_key: 'pro', name: 'Pro', base_amount_minor: 300000, in_use: false };
+  api.api.defaults.adapter = async config => {
+    if (config.method !== 'get') requests.push({ method: config.method, url: config.url, data: config.data ? JSON.parse(config.data) : undefined });
+    return { config, data: { success: true, data: { plans: [{ ...plan, in_use: true }, pro], providers: [] } }, status: 200, statusText: 'OK', headers: {} };
+  };
+  render(<PlatformBilling identity={identity(['platform.billing.read', 'platform.billing.manage'])} onAuthorizationChanged={() => {}} />);
+};
+
+it('renames a version in use without sending any other term', async () => {
+  const requests: { method?: string; url?: string; data?: Record<string, unknown> }[] = []; editable(requests);
+  for (const button of await screen.findAllByRole('button', { name: /v1 · 1 version/ })) fireEvent.click(button);
+  expect(screen.queryByRole('button', { name: 'Delete HR Free version 1' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit HR Free version 1' }));
+  expect(screen.getByText(/only its name can change/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Monthly base price (kobo)')).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'HR Starter' } });
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Clearer name' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save plan version' }));
+  await waitFor(() => expect(requests).toHaveLength(1));
+  expect(requests[0]).toEqual({ method: 'put', url: 'platform/billing/plans/p-free', data: { name: 'HR Starter', reason: 'Clearer name' } });
+});
+
+it('corrects or deletes a version nothing has used', async () => {
+  const requests: { method?: string; url?: string; data?: Record<string, unknown> }[] = []; editable(requests);
+  for (const button of await screen.findAllByRole('button', { name: /v1 · 1 version/ })) fireEvent.click(button);
+  expect(screen.getByText('Not used yet')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Pro version 1' }));
+  expect(screen.getByLabelText('Version')).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Monthly base price (kobo)'), { target: { value: '350000' } });
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Fix the price' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save plan version' }));
+  await waitFor(() => expect(requests).toHaveLength(1));
+  expect(requests[0]).toMatchObject({ method: 'put', url: 'platform/billing/plans/p-pro', data: { base_amount_minor: 350000, name: 'Pro', reason: 'Fix the price' } });
+  expect(requests[0].data).not.toHaveProperty('plan_key'); expect(requests[0].data).not.toHaveProperty('version');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Pro version 1' }));
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Never used' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete plan version' }));
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toEqual({ method: 'delete', url: 'platform/billing/plans/p-pro', data: { reason: 'Never used' } });
+});
+
 it('puts an organization on Preserved legacy HR with a reason and toasts the result', async () => {
   const organizationId = '11111111-2222-4333-8444-555555555555', puts: { url?: string; data: unknown }[] = [];
   const legacy = { ...plan, plan_id: 'p-legacy', plan_key: 'legacy', name: 'Preserved legacy HR', visibility: 'internal', max_seats: null };

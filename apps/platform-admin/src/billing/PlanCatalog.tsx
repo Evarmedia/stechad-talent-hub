@@ -13,8 +13,9 @@ const terms = (plan: Plan) => <span className="tabular-nums">{plan.trial_days} d
 
 // One row per plan, showing its current version; older versions fold away under it,
 // so publishing versions never grows the page by a card each.
-type Props = { plans: Plan[]; canManage: boolean; onNewVersion: (plan: Plan) => void; onAvailability: (plan: Plan) => void };
-export default function PlanCatalog({ plans, canManage, onNewVersion, onAvailability }: Props) {
+// A version nothing has used yet can still be corrected or deleted; a used one only renamed or retired.
+type Props = { plans: Plan[]; canManage: boolean; onNewVersion: (plan: Plan) => void; onAvailability: (plan: Plan) => void; onEdit: (plan: Plan) => void; onDelete: (plan: Plan) => void };
+export default function PlanCatalog({ plans, canManage, onNewVersion, onAvailability, onEdit, onDelete }: Props) {
   const [open, setOpen] = useState<string[]>([]), [showRetired, setShowRetired] = useState(false);
   const all = planFamilies(plans), retired = all.filter((family) => !family.available).length;
   const shown = showRetired ? all : all.filter((family) => family.available);
@@ -46,8 +47,12 @@ export default function PlanCatalog({ plans, canManage, onNewVersion, onAvailabi
               <ol id={historyId} aria-label={`${current.name} versions`} className="divide-y rounded-md border bg-background">
                 {versions.map((plan) => <li key={plan.plan_id} className="grid items-center gap-x-4 gap-y-1 px-3 py-2 text-sm sm:grid-cols-[6rem_1fr_auto]">
                   <span className="flex items-center gap-2 font-medium tabular-nums">Version {plan.version}{plan.plan_id === current.plan_id && <span className="sr-only">(current)</span>}</span>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground"><span className="tabular-nums">{money(plan.base_amount_minor)} / month</span><span className="tabular-nums">{plan.included_seats} seats{plan.max_seats === null ? '' : `, up to ${plan.max_seats}`}</span><span className="tabular-nums">{money(plan.seat_amount_minor)} extra seat</span><span className="tabular-nums">{plan.trial_days} d trial · {plan.grace_days} d grace</span>{plan.name !== current.name && <span>Named {plan.name}</span>}<RetiredBadge plan={plan} />{plan.plan_id === current.plan_id && <Badge variant="outline" className="font-normal">Current</Badge>}</span>
-                  {editable(plan) ? <Button variant="ghost" size="sm" className={plan.available ? 'text-red-700 hover:bg-red-50 hover:text-red-800' : ''} aria-label={`${plan.available ? 'Retire' : 'Make available'} ${plan.name} version ${plan.version}`} onClick={() => onAvailability(plan)}>{plan.available ? 'Retire' : 'Make available'}</Button> : <span />}
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground"><span className="tabular-nums">{money(plan.base_amount_minor)} / month</span><span className="tabular-nums">{plan.included_seats} seats{plan.max_seats === null ? '' : `, up to ${plan.max_seats}`}</span><span className="tabular-nums">{money(plan.seat_amount_minor)} extra seat</span><span className="tabular-nums">{plan.trial_days} d trial · {plan.grace_days} d grace</span>{plan.name !== current.name && <span>Named {plan.name}</span>}<RetiredBadge plan={plan} />{plan.plan_id === current.plan_id && <Badge variant="outline" className="font-normal">Current</Badge>}{plan.in_use === false && <span className="text-xs">Not used yet</span>}</span>
+                  {editable(plan) ? <span className="flex flex-wrap justify-end gap-1">
+                    <Button variant="ghost" size="sm" aria-label={`Edit ${plan.name} version ${plan.version}`} onClick={() => onEdit(plan)}>Edit</Button>
+                    <Button variant="ghost" size="sm" className={plan.available ? 'text-red-700 hover:bg-red-50 hover:text-red-800' : ''} aria-label={`${plan.available ? 'Retire' : 'Make available'} ${plan.name} version ${plan.version}`} onClick={() => onAvailability(plan)}>{plan.available ? 'Retire' : 'Make available'}</Button>
+                    {plan.in_use === false && <Button variant="ghost" size="sm" className="text-red-700 hover:bg-red-50 hover:text-red-800" aria-label={`Delete ${plan.name} version ${plan.version}`} onClick={() => onDelete(plan)}>Delete</Button>}
+                  </span> : <span />}
                 </li>)}
               </ol>
             </TableCell></TableRow>}
