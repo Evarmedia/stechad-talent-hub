@@ -275,7 +275,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const acceptInvites = async (token, payload) => {
-    const response = await apiService.post(`/auth/accept-invite/${token}`, payload);
+    const response = await apiService.post(`auth/accept-invite/${token}`, payload);
     if (!response.success) throw new Error(response.message || "Failed to accept invitation");
     return response;
   };

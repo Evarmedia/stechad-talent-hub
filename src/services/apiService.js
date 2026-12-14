@@ -16,6 +16,12 @@ class ApiService {
     // 🔰 Inject token before every request
     this.api.interceptors.request.use(
       async (config) => {
+        // A path starting with "//" is protocol-relative to axios, which then
+        // skips baseURL and sends the request to a host named after the path.
+        if (typeof config.url === "string" && config.url.startsWith("//")) {
+          config.url = `/${config.url.replace(/^\/+/, "")}`;
+        }
+
         let token = this.getToken();
 
         // If no token, try refreshing
@@ -93,8 +99,7 @@ class ApiService {
         // Non-JSON error fallback
         if (!error.response) {
           return Promise.reject({
-            message:
-              "Couldn't reach the server. If this keeps happening, try a private window or turn off browser extensions.",
+            message: "Couldn't reach the server. Please try again in a moment.",
           });
         }
 
