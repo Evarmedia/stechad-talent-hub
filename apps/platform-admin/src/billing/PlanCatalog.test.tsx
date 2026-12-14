@@ -24,7 +24,7 @@ it('groups versions into one plan, current being the newest available version', 
 
 it('shows one row per plan, folds versions away and hides retired plans until asked', () => {
   const onNewVersion = vi.fn(), onAvailability = vi.fn();
-  render(<PlanCatalog plans={plans} canManage onNewVersion={onNewVersion} onAvailability={onAvailability} />);
+  render(<PlanCatalog plans={plans} canManage onNewVersion={onNewVersion} onAvailability={onAvailability} onEdit={() => {}} onDelete={() => {}} />);
   expect(screen.getByText('4 plans · 6 versions. Each row shows the newest available version.')).toBeInTheDocument();
   expect(screen.getAllByRole('row')).toHaveLength(4); // header + three available plans
   expect(screen.queryByText('Old Pro')).not.toBeInTheDocument();
@@ -46,8 +46,8 @@ it('shows one row per plan, folds versions away and hides retired plans until as
 });
 
 it('keeps viewers read-only', () => {
-  render(<PlanCatalog plans={plans} canManage={false} onNewVersion={() => {}} onAvailability={() => {}} />);
+  render(<PlanCatalog plans={plans} canManage={false} onNewVersion={() => {}} onAvailability={() => {}} onEdit={() => {}} onDelete={() => {}} />);
   expect(screen.queryByRole('button', { name: /New version of|Retire|Make available/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /v3 · 3 versions/ }));
-  expect(screen.queryByRole('button', { name: /Retire|Make available/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Retire|Make available|Edit|Delete/ })).not.toBeInTheDocument();
 });
