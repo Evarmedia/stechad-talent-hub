@@ -245,6 +245,15 @@ it('warns a legacy organization that a new plan replaces Preserved legacy HR, an
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   expect(await screen.findByRole('note')).toHaveTextContent("You're on Preserved legacy HR with unlimited seats. Choosing this plan replaces it, and you can't switch back yourself. Only STECHAD support can restore it.");
 });
+it('announces a plan move with its date and new price, without offering to remove it', async () => {
+  const old = { ...paid, plan_id: 'paid-1', available: false }, next = { ...paid, plan_id: 'paid-2', version: 2, base_amount_minor: 150000 };
+  transport(url => { expect(url).toBe('/organizations/a/billing'); const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: old, seat_quantity: 4, pending_plan: next, pending_seat_quantity: 4, pending_effective_at: '2027-02-01T00:00:00Z', plan_move: true }; return result; });
+  render(<App />);
+  expect(await screen.findByText('Your plan moves to the current HR Professional on Feb 1, 2027: ₦1,600.00 a month for 4 seats.')).toBeInTheDocument();
+  expect(screen.getByText(/You can choose another plan below or cancel before then\. The higher price is charged automatically only if you turn automatic renewal on\./)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Remove scheduled change' })).not.toBeInTheDocument();
+});
+
 it('explains a support-scheduled end of Preserved legacy HR without offering to remove it', async () => {
   const legacy = { ...free, plan_id: 'legacy-plan', plan_key: 'legacy', name: 'Preserved legacy HR', included_seats: 0, max_seats: null };
   transport(url => { expect(url).toBe('/organizations/a/billing'); const result = summary(); result.subscriptions[0] = { ...result.subscriptions[0], plan: legacy, seat_quantity: null, pending_plan: free, pending_seat_quantity: 5 }; return result; });

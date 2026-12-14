@@ -44,7 +44,7 @@ function SubscriptionCard({ row, props }: { row: Subscription; props: Props }) {
       <Fact label={trial ? 'Trial ends' : 'Period ends'}><p className="font-medium">{day(row.trial_end && trial ? row.trial_end : row.period_end)}</p>
         {trial && <p className={`text-sm ${trial.urgent ? 'font-medium text-amber-800' : 'text-muted-foreground'}`}>{trial.label}</p>}</Fact>
       <Fact label="Renewal"><p className="font-medium">{row.auto_renew ? 'Automatic' : 'Manual'}</p>
-        {row.pending_plan && <p className="text-sm text-muted-foreground">{legacy ? 'Legacy ends;' : 'Moves to'} {row.pending_plan.name}{row.pending_seat_quantity ? ` with ${row.pending_seat_quantity} seats` : ''} on {day(row.period_end)}</p>}</Fact>
+        {row.pending_plan && <p className="text-sm text-muted-foreground">{legacy ? 'Legacy ends;' : row.plan_move ? 'Plan move to' : 'Moves to'} {row.pending_plan.name}{row.pending_seat_quantity ? ` with ${row.pending_seat_quantity} seats` : ''} on {day(row.pending_effective_at ?? row.period_end)}</p>}</Fact>
     </CardContent>
     {rows.length > 0 && <div className="divide-y border-t bg-muted/30">{rows.map(action => <div key={action.key} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
       <p className="min-w-0 basis-full text-sm text-muted-foreground sm:basis-0 sm:flex-1">{action.detail}</p>
