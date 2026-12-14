@@ -6,6 +6,7 @@ import { Input } from '@stechad/ui/input';
 import { Label } from '@stechad/ui/label';
 import ReasonDialog from '@stechad/ui/ReasonDialog';
 import PaymentProviders from './PaymentProviders';
+import PlanCatalog from './PlanCatalog';
 import OrganizationBillingPanel from './OrganizationBillingPanel';
 import OrganizationPicker from '../OrganizationPicker';
 import { useOrganizationParam } from '../organizations';
@@ -46,9 +47,9 @@ export default function PlatformBilling({ identity, onAuthorizationChanged }: { 
   const updateFeature = (key: string, value: Partial<Feature>) => setDraft(current => current && ({ ...current, features: { ...current.features, [key]: { ...current.features[key], ...value } } }));
   return <Card><CardHeader><h1 className="text-2xl font-semibold">Platform billing</h1></CardHeader><CardContent className="space-y-6">
     {loading && <p role="status">Loading billing plans…</p>}{error && <p role="alert" className="text-destructive">{error}</p>}
-    <p className="text-sm text-muted-foreground">Plan versions and invoice prices are retained. Publishing a version changes no existing subscription. Billing controls grant no HR assignment or access.</p>
-    <div className="flex flex-wrap gap-3"><Button variant="outline" disabled={loading} onClick={() => setReload(value => value + 1)}>Refresh plans</Button>{canManage && <Button onClick={() => { setDraft(empty()); setInvalid(''); }}>Publish a new plan</Button>}</div>
-    <div className="grid gap-4 md:grid-cols-2">{plans.map(plan => <section className="space-y-3 rounded-md border p-4" key={plan.plan_id}><h2 className="font-semibold">{plan.name} · version {plan.version}</h2><p className="text-sm">{plan.product_key} / {plan.plan_key} · {plan.visibility} · {plan.available ? 'Available' : 'Retired'}</p><p>{money(plan.base_amount_minor)} / month · {plan.included_seats} included seats · {money(plan.seat_amount_minor)} per additional seat</p><p className="text-sm">Maximum seats: {plan.max_seats ?? 'unlimited'} · trial {plan.trial_days} days · grace {plan.grace_days} days</p>{canManage && plan.visibility === 'public' && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => { setDraft(draftOf(plan, plans)); setInvalid(''); }}>New version of {plan.name}</Button><Button variant="outline" onClick={() => setTarget(plan)}>{plan.available ? 'Retire' : 'Make available'} {plan.name}</Button></div>}</section>)}</div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><p className="max-w-2xl text-sm text-muted-foreground">Plan versions and invoice prices are retained. Publishing a version changes no existing subscription. Billing controls grant no HR assignment or access.</p>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={loading} onClick={() => setReload(value => value + 1)}>Refresh plans</Button>{canManage && <Button onClick={() => { setDraft(empty()); setInvalid(''); }}>Publish a new plan</Button>}</div></div>
+    {!loading && <PlanCatalog plans={plans} canManage={canManage} onNewVersion={plan => { setDraft(draftOf(plan, plans)); setInvalid(''); }} onAvailability={setTarget} />}
     <PaymentProviders canManage={canManage} onAuthorizationChanged={onAuthorizationChanged} />
     <section className="space-y-4" aria-labelledby="organization-billing"><h2 id="organization-billing" className="text-xl font-semibold">Organization billing</h2>
       <OrganizationPicker id="billing-organization" value={organization} onChange={setOrganization} onAuthorizationChanged={onAuthorizationChanged} disabled={busy} />
@@ -56,7 +57,7 @@ export default function PlatformBilling({ identity, onAuthorizationChanged }: { 
       {!organization && !resolving && <p className="text-sm text-muted-foreground">Choose an organization to see its subscriptions, invoices and access controls.</p>}
       {organizationData && <OrganizationBillingPanel data={organizationData} canProvision={canProvision} onLegacy={setLegacy} onStatus={setStatus} />}
     </section>
-    {target && <ReasonDialog title={`${target.available ? 'Retire' : 'Make available'} ${target.name}`} description="Existing subscriptions and historical prices are preserved. Availability controls new selections only." action="Confirm availability" onClose={() => setTarget(null)} onConfirm={async reason => { try { await api.request(`platform/billing/plans/${target.plan_id}`, { method: 'PATCH', data: { available: !target.available, reason } }); setReload(value => value + 1); } catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); throw cause; } }} />}
+    {target && <ReasonDialog title={`${target.available ? 'Retire' : 'Make available'} ${target.name} version ${target.version}`} description="Existing subscriptions and historical prices are preserved. Availability controls new selections only." action="Confirm availability" onClose={() => setTarget(null)} onConfirm={async reason => { try { await api.request(`platform/billing/plans/${target.plan_id}`, { method: 'PATCH', data: { available: !target.available, reason } }); setReload(value => value + 1); } catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); throw cause; } }} />}
     {legacy !== null && <ReasonDialog title={legacy ? 'Put on Preserved legacy HR' : 'End Preserved legacy HR'}
       description={legacy
         ? `${organizationName} moves to Preserved legacy HR now: unlimited seats and a new one-month period from today. Any trial, scheduled change or cancellation is cleared and automatic renewal turns off. Unpaid checkouts and renewal invoices are voided; usage invoices stay payable. Paid time left on the current plan is dropped with no automatic refund. Refused while a payment is in progress.`
