@@ -93,7 +93,8 @@ class ApiService {
         // Non-JSON error fallback
         if (!error.response) {
           return Promise.reject({
-            message: "Network error. Check your connection.",
+            message:
+              "Couldn't reach the server. If this keeps happening, try a private window or turn off browser extensions.",
           });
         }
 
