@@ -470,3 +470,17 @@ Owners, admins and HR roles with "Manage the public talent page and its sign-ups
 - **On the public page,** an invite link shows "<Org> invited you" with a hint of the invited address. An expired or cancelled link says so and still lets the person join.
 - **Link previews:** chat apps and social sites get the page's title, description and image (the hero image, else the logo) from the backend: the host's `.htaccess` redirects only those bots to the backend's `/talent/*` preview pages. People and search engines get the app as usual. Pages hidden from search stay `noindex`. The invite code is never part of the preview's address.
 - **Screenshots:** `docs/talent-page/share.png`, `share-sent.png`, `invited.png`.
+
+## Data export
+
+`apps/customer/src/components/DataExport.tsx` owns requesting, following and downloading an export. It appears in two places:
+- **Organization settings → Export organization data:** owners only. Admins and members don't see the section.
+- **My settings → Download my data:** everyone.
+
+How it behaves:
+- **Copy:** says what's included (and, for organizations, that chats aren't), that the file is prepared in the background, that an email follows, and that the download is available for 7 days.
+- **While preparing:** a status line, checked every 10 seconds. The person can leave the page.
+- **When ready:** a bordered row with the size, who asked and the last day. **Download ZIP** fetches a 5-minute signed link and starts the download, so no lasting link sits in the page.
+- **One a day:** the request button is disabled while an export from the last 24 hours counts, with the next available time beside it. A failed export doesn't count, and the panel says to request again.
+- **Results and errors:** request results and download errors go in toasts. A list that fails to load shows an inline error with Retry.
+- **Requests:** `account/` requests are identity-level and never carry the selected organization.
