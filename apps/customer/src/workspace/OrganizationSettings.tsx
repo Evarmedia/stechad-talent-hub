@@ -6,6 +6,7 @@ import ReasonDialog from '@stechad/ui/ReasonDialog';
 import JoinAccess from './JoinAccess';
 import SupportAccess from './SupportAccess';
 import DataExport from '../components/DataExport';
+import OrganizationDangerZone from '../dangerZone/OrganizationDangerZone';
 import { notify } from '@stechad/ui/sonner';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
@@ -86,6 +87,7 @@ export default function OrganizationSettings({ section = 'settings' }: { section
       {canManage && <SupportAccess base={base} />}
       {ownRole === 'owner' && <section className="workspace-section"><h2>Export organization data</h2><DataExport path={`${base}/exports`} scope="organization" /></section>}
       <section className="workspace-section"><h2>Leave organization</h2><p className="mb-4 max-w-prose text-sm text-text-muted">Leaving removes your access to this organization. Your global account and other memberships remain available. An organization must retain an active owner.</p><Button variant="outline" disabled={busy} onClick={() => setLeaving(true)}>Leave {organization.name}</Button></section>
+      {ownRole === 'owner' && <OrganizationDangerZone organization={organization} />}
     </>}
     {change && <ReasonDialog requireReason={false} title={change.label} description={`${change.member.user.email}: ${change.updates.membership_role ? `change organization role to ${change.updates.membership_role}` : `set membership to ${change.updates.status}`}. Existing records are retained. HR permissions are assigned separately.`} action="Confirm membership change" onClose={() => setChange(null)} onConfirm={async () => {
       const request = sequence.current;

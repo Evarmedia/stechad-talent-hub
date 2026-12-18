@@ -486,3 +486,30 @@ How it behaves:
 - **Busy states:** requesting shows "Requesting…" and downloading shows "Starting download…"; both buttons wait while either runs.
 - **Requests:** `account/` requests are identity-level and never carry the selected organization.
 - **Evidence, 2026-12-19** (mocked API, real component): [organization, ready](docs/data-export/org-ready.png), [organization, preparing](docs/data-export/org-preparing.png), [my settings](docs/data-export/account-ready.png), [390 px](docs/data-export/org-mobile.png). `DataExport.test.tsx` covers single submit, the download link, identity-level personal requests and error toasts.
+
+## Danger zone
+
+The last section of Organization settings, for owners only. It has a red border and a red heading (`destructive`, #E53E3E), with one row per action: what the action does, then an outline button in the danger colour. Slice 2 adds **Deactivate organization**; deleting comes later.
+
+**Typed confirmation** (`@stechad/ui/TypedConfirmDialog`), for actions that are hard to undo:
+- **Content:** the title names the target. The description gives its name and code. A bullet list gives the consequences in plain words.
+- **Phrase:** the dialog asks the owner to type a phrase such as `deactivate kora-studio`. Case and extra spaces are forgiven.
+- **Action button:** the danger button stays disabled until the phrase matches.
+- **Focus and errors:** Cancel has the initial focus. The dialog waits for the server and can't be closed meanwhile. Errors stay inside it.
+
+**Deactivated organization:** while an owner's selected organization is deactivated, `OrganizationBoundary` shows `DeactivatedOrganization` instead of the workspace.
+- **Page:** the deactivation date, what deactivation means, **Reactivate**, the data export, the owner's other organizations, My settings, and Sign out.
+- **Who sees it:** members don't see the organization at all. The organization chooser marks it "· Deactivated".
+- **Reactivate:** an ordinary confirmation, since it's easy to undo, that explains what happens to billing.
+  - After it, a toast says whether the plan continued or moved to HR Free, or that payment is needed. When payment is needed, the owner goes to Billing; otherwise to Organization settings.
+
+**Platform console:**
+- **Deactivated organizations:** these can still be suspended.
+- **Lift suspension:** for a suspended organization its owners had deactivated, the action reads "Lift suspension" and explains that it stays deactivated.
+- **Filter:** the status filter has "Deactivated by owners".
+
+**Evidence, 2026-12-19** (mocked API, real components):
+- **Screenshots:** [danger zone](docs/danger-zone/settings-danger-zone.png), [deactivate confirmation](docs/danger-zone/deactivate-confirm.png), [deactivated page](docs/danger-zone/deactivated-page.png), [reactivate confirmation](docs/danger-zone/reactivate-confirm.png), [390 px](docs/danger-zone/deactivated-mobile.png).
+- **Tests:**
+  - `TypedConfirmDialog.test.tsx`: focus, phrase matching, single submit, inline error.
+  - `DangerZone.test.tsx`: the full deactivate, deactivated page and reactivate flow; no danger zone for administrators.
