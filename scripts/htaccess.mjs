@@ -5,43 +5,43 @@
 
 // Chat and social bots don't run JavaScript, so their requests for a talent page go to the backend,
 // which answers with the page's title, description and image. Search engines and people get the app.
-export const BOTS = 'facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|WhatsApp|TelegramBot|Discordbot|redditbot|SkypeUriPreview|Pinterestbot|Embedly|Iframely|vkShare|Mastodon|Bluesky|Cardyb|Google-InspectionTool|Applebot';
+export const PREVIEW_BOT_AGENTS = 'facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|WhatsApp|TelegramBot|Discordbot|redditbot|SkypeUriPreview|Pinterestbot|Embedly|Iframely|vkShare|Mastodon|Bluesky|Cardyb|Google-InspectionTool|Applebot';
 
 // The marketing site's paths (apps/marketing/src/routes.ts), with an optional trailing slash.
-export const MARKETING = [
+export const MARKETING_PATTERNS = [
   '^(?:(?:products|pricing|security|about|contact|demo|careers|terms|privacy|crm|finance|projects)/?)?$',
   '^hr(?:/(?:features(?:/[a-z-]+)?|pricing|demo))?/?$',
 ];
 
 // Where bots are sent: TALENT_PREVIEW_ORIGIN, else the origin of an absolute VITE_BACKEND_URL.
 // A relative backend address (the default /api) means there is no separate backend host to send them to.
-export function previewOrigin(env = {}) {
+export function backendOriginFrom(env = {}) {
   for (const value of [env.TALENT_PREVIEW_ORIGIN, env.VITE_BACKEND_URL]) {
     try { if (value && /^https?:\/\//.test(value)) return new URL(value).origin; } catch { /* try the next one */ }
   }
   return null;
 }
 
-export function rules({ previewOrigin: origin = null } = {}) {
+export function rules({ backendOrigin = null } = {}) {
   return [
     { comment: 'The old landing page moved to the HR site.', pattern: '^landing/?$', redirect: '/hr', status: 301 },
-    ...(origin ? [{
-      comment: 'Link previews: chat and social bots get the talent page\'s Open Graph tags from the backend.',
-      userAgent: `(${BOTS})`, pattern: '^talent/([^/]+)(/jobs/[^/]+)?$', redirect: `${origin}/talent/$1$2`, status: 302,
+    ...(backendOrigin ? [{
+      comment: 'Link previews: chat and social bots get the talent page\'s Open Graph tags from the backend. The trailing ? drops the query, so invite codes stay behind.',
+      userAgent: `(${PREVIEW_BOT_AGENTS})`, pattern: '^talent/([^/]+)(/jobs/[^/]+)?/?$', redirect: `${backendOrigin}/talent/$1$2?`, status: 302,
     }] : []),
-    ...MARKETING.map((pattern, index) => ({ comment: index ? undefined : 'Public marketing pages.', pattern, rewrite: '/marketing.html' })),
+    ...MARKETING_PATTERNS.map((pattern, index) => ({ comment: index ? undefined : 'Public marketing pages.', pattern, rewrite: '/marketing.html' })),
   ];
 }
 
 // What the host does with a path: { status, location } for a redirect, else { file }.
 // isFile says whether a path names a file in the build (platform-admin.html, assets, images).
-export function routeFor(pathname, { userAgent = '', isFile = () => false, previewOrigin: origin = null } = {}) {
+export function routeFor(pathname, { userAgent = '', isFile = () => false, backendOrigin = null } = {}) {
   const path = pathname.replace(/^\/+/, '');
-  for (const rule of rules({ previewOrigin: origin })) {
+  for (const rule of rules({ backendOrigin })) {
     if (rule.userAgent && !new RegExp(rule.userAgent).test(userAgent)) continue;
     const match = path.match(new RegExp(rule.pattern));
     if (!match) continue;
-    if (rule.redirect) return { status: rule.status, location: rule.redirect.replace(/\$(\d)/g, (_, i) => match[i] ?? '') };
+    if (rule.redirect) return { status: rule.status, location: rule.redirect.replace(/\$(\d)/g, (_, i) => match[i] ?? '').replace(/\?$/, '').replace(/\?$/, '') };
     return { file: rule.rewrite };
   }
   return { file: path && isFile(path) ? `/${path}` : '/index.html' };
@@ -58,7 +58,7 @@ export function htaccess(options = {}) {
     'RewriteBase /',
     '',
   ];
-  if (!options.previewOrigin) lines.push('# No backend origin was set at build time, so link previews are off.', '');
+  if (!options.backendOrigin) lines.push('# No backend origin was set at build time, so link previews are off.', '');
   for (const rule of rules(options)) {
     if (rule.comment) lines.push(`# ${rule.comment}`);
     if (rule.userAgent) lines.push(`RewriteCond %{HTTP_USER_AGENT} ${rule.userAgent}`);

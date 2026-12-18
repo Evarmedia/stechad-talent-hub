@@ -1,18 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { htaccess, previewOrigin, routeFor } from '../scripts/htaccess.mjs';
+import { backendOriginFrom, htaccess, routeFor } from '../scripts/htaccess.mjs';
 
 const backend = 'https://api.example.test';
 const files = new Set(['platform-admin.html', 'assets/customer-abc123.js', 'marketing/hr-people.png', 'favicon.ico']);
 const isFile = (name) => files.has(name);
-const route = (path, userAgent = 'Mozilla/5.0 (Macintosh) Chrome/131') => routeFor(path, { userAgent, isFile, previewOrigin: backend });
+const route = (path, userAgent = 'Mozilla/5.0 (Macintosh) Chrome/131') => routeFor(path, { userAgent, isFile, backendOrigin: backend });
 
 test('only link-preview bots asking for a talent page are sent to the backend, without the invite code mattering', () => {
   const id = '6f1c2b8e-1d2a-4c3b-9a8e-0f1e2d3c4b5a';
   for (const agent of ['facebookexternalhit/1.1', 'WhatsApp/2.23', 'Slackbot-LinkExpanding 1.0', 'LinkedInBot/1.0', 'Twitterbot/1.0']) {
     assert.deepEqual(route('/talent/kora', agent), { status: 302, location: `${backend}/talent/kora` }, agent);
     assert.deepEqual(route(`/talent/kora/jobs/${id}`, agent), { status: 302, location: `${backend}/talent/kora/jobs/${id}` }, agent);
+    assert.deepEqual(route('/talent/kora/', agent), { status: 302, location: `${backend}/talent/kora` }, agent);
   }
   for (const agent of ['Mozilla/5.0 (Macintosh) Chrome/131', 'Mozilla/5.0 (compatible; Googlebot/2.1)']) assert.deepEqual(route('/talent/kora', agent), { file: '/index.html' }, agent);
   assert.deepEqual(route('/talent/kora/edit', 'WhatsApp/2.23'), { file: '/index.html' }, 'other talent paths stay in the app');
@@ -27,15 +28,15 @@ test('marketing pages, the landing redirect, real files and the app fallback', (
 });
 
 test('the backend origin comes from TALENT_PREVIEW_ORIGIN, else an absolute VITE_BACKEND_URL', () => {
-  assert.equal(previewOrigin({ VITE_BACKEND_URL: 'https://api.stechad.com/api' }), 'https://api.stechad.com');
-  assert.equal(previewOrigin({ TALENT_PREVIEW_ORIGIN: 'https://preview.example.test/x', VITE_BACKEND_URL: 'https://api.stechad.com/api' }), 'https://preview.example.test');
-  assert.equal(previewOrigin({ VITE_BACKEND_URL: '/api' }), null);
-  assert.equal(previewOrigin({}), null);
+  assert.equal(backendOriginFrom({ VITE_BACKEND_URL: 'https://api.stechad.com/api' }), 'https://api.stechad.com');
+  assert.equal(backendOriginFrom({ TALENT_PREVIEW_ORIGIN: 'https://preview.example.test/x', VITE_BACKEND_URL: 'https://api.stechad.com/api' }), 'https://preview.example.test');
+  assert.equal(backendOriginFrom({ VITE_BACKEND_URL: '/api' }), null);
+  assert.equal(backendOriginFrom({}), null);
 });
 
 test('the generated .htaccess carries the same rules in order, ending with the app fallback', () => {
-  const text = htaccess({ previewOrigin: backend });
-  const order = ['RewriteRule ^landing/?$ /hr [R=301,L]', 'RewriteCond %{HTTP_USER_AGENT} (facebookexternalhit|', `RewriteRule ^talent/([^/]+)(/jobs/[^/]+)?$ ${backend}/talent/$1$2 [R=302,L]`, 'marketing.html [L]', 'RewriteCond %{REQUEST_FILENAME} -f', 'RewriteRule ^ /index.html [L]'];
+  const text = htaccess({ backendOrigin: backend });
+  const order = ['RewriteRule ^landing/?$ /hr [R=301,L]', 'RewriteCond %{HTTP_USER_AGENT} (facebookexternalhit|', `RewriteRule ^talent/([^/]+)(/jobs/[^/]+)?/?$ ${backend}/talent/$1$2? [R=302,L]`, 'marketing.html [L]', 'RewriteCond %{REQUEST_FILENAME} -f', 'RewriteRule ^ /index.html [L]'];
   let at = -1;
   for (const line of order) { const next = text.indexOf(line, at + 1); assert.ok(next > at, `${line} in order`); at = next; }
   assert.match(text, /Header set Cache-Control "no-cache"/);
