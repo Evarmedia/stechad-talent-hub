@@ -131,7 +131,7 @@ Vite exposes variables prefixed with `VITE_`.
 | `VITE_APP_ORIGIN` | Optional | Signed-in app origin, such as `https://app.stechad.com`. App pages opened elsewhere move here |
 | `VITE_ADMIN_HOST` | Optional | Host that opens internal administration, such as `admin.stechad.com` |
 
-Leave the three hostname variables empty to serve the public site and the app from one origin by path (`/`, `/hr`, `/careers`, then `/login`, `/workspace` and the rest). With custom domains, point every hostname at the same Vercel project and set the backend `FRONTEND_URL` to the app origin.
+Leave the three hostname variables empty to serve the public site and the app from one origin by path (`/`, `/hr`, `/careers`, then `/login`, `/workspace` and the rest). With custom domains, serve the same build on every hostname and set the backend `FRONTEND_PROD_URL` to the app origin.
 
 `VITE_BACKEND_URL` must include `/api` when the backend is mounted at that path.
 
@@ -392,7 +392,18 @@ VITE_BACKEND_URL=https://api.example.com/api
 VITE_SOCKET_URL=https://api.example.com
 ```
 
-The repository includes `vercel.json` for platform configuration. Confirm host routing and HTTPS before deployment.
+### Static hosting (Apache or LiteSpeed, such as Hostinger web hosting)
+
+`npm run build` writes `dist/.htaccess` with the host's routing (from `scripts/htaccess.mjs`):
+
+- The marketing paths serve `marketing.html`, and `/landing` redirects to `/hr`.
+- Real files such as `platform-admin.html` and the assets are served as they are.
+- Every other path serves the app's `index.html`.
+- HTML pages are sent with `Cache-Control: no-cache`, so a new release replaces an open page's assets on its next load.
+
+Upload the contents of `dist/`, including the hidden `.htaccess`, to the site's document root (for example `public_html` for `app.stechad.com`).
+
+Link previews: when `VITE_BACKEND_URL` is an absolute address (or `TALENT_PREVIEW_ORIGIN` is set), chat and social bots asking for `/talent/:slug` or `/talent/:slug/jobs/:jobId` are redirected to the same path on the backend, which answers with the page's Open Graph tags. With the default relative `/api`, previews are off. `npm run preview` serves `dist/` with the same rules, without previews.
 
 Use HTTPS for the backend, frontend, and Socket.IO endpoints. Restrict backend CORS to the deployed frontend origin.
 
@@ -470,7 +481,7 @@ stechad-talent-hub/
 
 `npm run build` emits both the customer `index.html` application and the independent `platform-admin.html` entry. Visit `/platform-admin.html` directly for explicit platform roles and MFA. It shares same-origin identity credentials with the customer app but mounts no HR providers, sockets or organization boundary. Customer Account settings includes signed-in devices, session revocation and sign-out-all. See [API_ENDPOINTS.md](API_ENDPOINTS.md#managed-sessions-and-internal-administration-phase-2) for refresh/OAuth/security contracts.
 
-Serve the actual `/platform-admin.html` file before the customer SPA fallback; `vercel.json` includes this exception. Backend OAuth return paths must allow `/google-auth` and `/platform-admin.html`. Both entries use the configurable `VITE_BACKEND_URL` (default `/api`); production origins/CORS/HTTPS remain deployment configuration. Shared identity storage and cross-tab coordination require the same origin. Separate deployment domains need a separately designed identity handoff; this phase provisions no hosting or cookie/domain migration.
+Serve the actual `/platform-admin.html` file before the customer SPA fallback; the generated `.htaccess` does. Backend OAuth return paths must allow `/google-auth` and `/platform-admin.html`. Both entries use the configurable `VITE_BACKEND_URL` (default `/api`); production origins/CORS/HTTPS remain deployment configuration. Shared identity storage and cross-tab coordination require the same origin. Separate deployment domains need a separately designed identity handoff; this phase provisions no hosting or cookie/domain migration.
 
 The internal application requires the backend session/platform migrations, explicit platform grant bootstrap and `PLATFORM_MFA_ENCRYPTION_KEY` configuration described by the backend runbook. No HR administrator is automatically promoted. Run `npm test` for unit/rendered tests. For isolated browser checks, build against the same-origin fixture API so local `.env` endpoints cannot redirect fixture requests:
 
