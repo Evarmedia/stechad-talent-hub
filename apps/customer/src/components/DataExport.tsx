@@ -13,7 +13,6 @@ export type DataExportRow = {
   requested_by?: { email: string; first_name?: string; last_name?: string };
 };
 
-const DAY = 24 * 60 * 60 * 1000;
 const POLL_MS = 10000;
 const dateTime = (value: string) => new Date(value).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -30,14 +29,16 @@ const personName = (person: DataExportRow["requested_by"]) => person ? [person.f
 // `organizations/<id>/exports` for owners, or `account/exports` for the signed-in person.
 export default function DataExport({ path, scope }: { path: string; scope: "organization" | "personal" }) {
   const [rows, setRows] = useState<DataExportRow[] | null>(null);
+  const [nextAllowed, setNextAllowed] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<"request" | "download" | null>(null);
+  const busy = action !== null;
   const sequence = useRef(0);
   const load = useCallback(async () => {
     const request = ++sequence.current;
     try {
       const response = await api.get(path);
-      if (request === sequence.current) { setRows(response.data.exports); setError(""); }
+      if (request === sequence.current) { setRows(response.data.exports); setNextAllowed(response.data.next_request_at); setError(""); }
     } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause, "Could not load your exports. Try again.")); }
   }, [path]);
   useEffect(() => { setRows(null); void load(); return () => { sequence.current += 1; }; }, [load]);
@@ -51,28 +52,24 @@ export default function DataExport({ path, scope }: { path: string; scope: "orga
     return () => window.clearInterval(timer);
   }, [working, load]);
 
-  // One export a day; a failed one doesn't count.
-  const counted = rows?.find((row) => row.status !== "failed" && Date.now() - +new Date(row.created_at) < DAY);
-  const nextAllowed = counted ? new Date(+new Date(counted.created_at) + DAY).toISOString() : null;
-
   const requestExport = async () => {
     if (busy) return;
-    setBusy(true);
+    setAction("request");
     try {
       await api.post(path, {});
       notify.success("Export requested. We'll email you when it's ready.");
       await load();
     } catch (cause) { notify.error(getErrorMessage(cause, "Could not request the export. Try again.")); }
-    finally { setBusy(false); }
+    finally { setAction(null); }
   };
   const download = async (row: DataExportRow) => {
     if (busy) return;
-    setBusy(true);
+    setAction("download");
     try {
       const response = await api.get(`${path}/${row.export_id}/download`);
       window.location.assign(response.data.url);
     } catch (cause) { notify.error(getErrorMessage(cause, "Could not start the download. Try again.")); await load(); }
-    finally { setBusy(false); }
+    finally { setAction(null); }
   };
 
   const ready = latest?.status === "ready" && latest.expires_at && +new Date(latest.expires_at) > Date.now() ? latest : null;
@@ -89,13 +86,13 @@ export default function DataExport({ path, scope }: { path: string; scope: "orga
       {working && latest && <p role="status"><span className="font-medium">Preparing your export.</span> Requested {dateTime(latest.created_at)}. You can leave this page; we'll email you when it's ready.</p>}
       {ready && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
         <div><p className="font-medium">Export ready{ready.size_bytes ? ` · ${size(ready.size_bytes)}` : ""}</p><p className="text-xs text-text-muted">Requested {dateTime(ready.created_at)}{ready.requested_by ? ` by ${personName(ready.requested_by)}` : ""}. Available until {date(ready.expires_at!)}.</p></div>
-        <Button type="button" disabled={busy} onClick={() => void download(ready)}>Download ZIP</Button>
+        <Button type="button" disabled={busy} onClick={() => void download(ready)}>{action === "download" ? "Starting download…" : "Download ZIP"}</Button>
       </div>}
       {latest?.status === "failed" && <p>The last export couldn't be prepared. Request it again; if it keeps failing, contact support.</p>}
       {latest && !working && !ready && latest.status !== "failed" && <p>Your last export, from {dateTime(latest.created_at)}, has expired.</p>}
     </div>}
     {rows && <div className="flex flex-wrap items-center gap-3">
-      <Button type="button" variant="outline" disabled={busy || Boolean(nextAllowed)} onClick={() => void requestExport()}>{busy ? "Working…" : scope === "organization" ? "Export organization data" : "Download my data"}</Button>
+      <Button type="button" variant="outline" disabled={busy || Boolean(nextAllowed)} onClick={() => void requestExport()}>{action === "request" ? "Requesting…" : scope === "organization" ? "Export organization data" : "Download my data"}</Button>
       {nextAllowed && !working && <p className="text-xs text-text-muted">You can request one export a day. Next available {dateTime(nextAllowed)}.</p>}
     </div>}
   </div>;

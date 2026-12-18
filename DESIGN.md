@@ -481,6 +481,8 @@ How it behaves:
 - **Copy:** says what's included (and, for organizations, that chats aren't), that the file is prepared in the background, that an email follows, and that the download is available for 7 days.
 - **While preparing:** a status line, checked every 10 seconds. The person can leave the page.
 - **When ready:** a bordered row with the size, who asked and the last day. **Download ZIP** fetches a 5-minute signed link and starts the download, so no lasting link sits in the page.
-- **One a day:** the request button is disabled while an export from the last 24 hours counts, with the next available time beside it. A failed export doesn't count, and the panel says to request again.
+- **One a day:** the request button is disabled until the server's `next_request_at`, with that time beside it. A failed export doesn't count, and the panel says to request again.
 - **Results and errors:** request results and download errors go in toasts. A list that fails to load shows an inline error with Retry.
+- **Busy states:** requesting shows "Requesting…" and downloading shows "Starting download…"; both buttons wait while either runs.
 - **Requests:** `account/` requests are identity-level and never carry the selected organization.
+- **Evidence, 2026-12-19** (mocked API, real component): [organization, ready](docs/data-export/org-ready.png), [organization, preparing](docs/data-export/org-preparing.png), [my settings](docs/data-export/account-ready.png), [390 px](docs/data-export/org-mobile.png). `DataExport.test.tsx` covers single submit, the download link, identity-level personal requests and error toasts.

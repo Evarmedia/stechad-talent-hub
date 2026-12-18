@@ -26,7 +26,7 @@ it('requests an organization export once, then shows it being prepared', async (
   let exports: DataExportRow[] = [];
   const calls = serve(call => {
     if (call.method === 'post') { exports = [row({ status: 'pending', created_at: hoursAgo(0), expires_at: null, size_bytes: null })]; return { status: 202, data: { success: true, data: { export: exports[0] } } }; }
-    return { data: { success: true, data: { exports } } };
+    return { data: { success: true, data: { exports, next_request_at: exports.length ? inDays(1) : null } } };
   });
   render(<><DataExport path="organizations/org-a/exports" scope="organization" /><Toaster /></>);
   const button = await screen.findByRole('button', { name: 'Export organization data' });
@@ -43,7 +43,7 @@ it('downloads a ready export through a short-lived link', async () => {
   vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign });
   const calls = serve(call => call.url.endsWith('/download')
     ? { data: { success: true, data: { url: 'https://storage.example.test/export.zip', expires_in: 300 } } }
-    : { data: { success: true, data: { exports: [row({ requested_by: { email: 'ada@example.test', first_name: 'Ada' } })] } } });
+    : { data: { success: true, data: { exports: [row({ requested_by: { email: 'ada@example.test', first_name: 'Ada' } })], next_request_at: null } } });
   render(<><DataExport path="organizations/org-a/exports" scope="organization" /><Toaster /></>);
   expect(await screen.findByText('Export ready · 2.0 MB')).toBeInTheDocument();
   expect(screen.getByText(/by Ada\./)).toBeInTheDocument();
@@ -55,7 +55,7 @@ it('downloads a ready export through a short-lived link', async () => {
 
 it('personal exports belong to the account, not the selected organization, and say when the next one is allowed', async () => {
   api.setToken('identity'); api.setOrganization('org-a');
-  const calls = serve(() => ({ data: { success: true, data: { exports: [row({ status: 'failed', created_at: hoursAgo(1) }), row({ export_id: 'e0', status: 'expired', created_at: hoursAgo(2), expires_at: null })] } } }));
+  const calls = serve(() => ({ data: { success: true, data: { exports: [row({ status: 'failed', created_at: hoursAgo(1) }), row({ export_id: 'e0', status: 'expired', created_at: hoursAgo(2), expires_at: null })], next_request_at: inDays(0.9) } } }));
   render(<><DataExport path="account/exports" scope="personal" /><Toaster /></>);
   expect(await screen.findByText(/couldn't be prepared/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Download my data' })).toBeDisabled();
@@ -67,7 +67,7 @@ it('shows a failed request as an error and keeps the page usable', async () => {
   api.setToken('identity');
   serve(call => call.method === 'post'
     ? { status: 400, data: { success: false, message: 'Export requests are paused.', code: 'TEST' } }
-    : { data: { success: true, data: { exports: [] } } });
+    : { data: { success: true, data: { exports: [], next_request_at: null } } });
   render(<><DataExport path="account/exports" scope="personal" /><Toaster /></>);
   fireEvent.click(await screen.findByRole('button', { name: 'Download my data' }));
   expect(await screen.findByText('Export requests are paused.')).toBeInTheDocument();
