@@ -4,7 +4,7 @@ import { applicationConfig, repository } from './tooling/vite';
 import { isMarketingPath } from './apps/marketing/src/routes';
 
 // One development origin, three application owners. Production builds are separate;
-// vercel.json and the dev server both route by the marketing site's own path list (its test checks vercel.json).
+// The host's .htaccess (scripts/htaccess.mjs) and the dev server both route by the marketing site's own path list; its test checks they agree.
 const entryFor = (pathname: string) => pathname === '/platform-admin.html' ? 'platform-admin' : pathname === '/marketing.html' || isMarketingPath(pathname) ? 'marketing' : null;
 const config = applicationConfig('customer');
 config.plugins = [...(config.plugins || []), {

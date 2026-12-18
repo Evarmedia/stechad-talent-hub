@@ -1,6 +1,8 @@
 import { mkdir, readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadEnv } from 'vite';
+import { backendOriginFrom, htaccess } from './htaccess.mjs';
 const repository = fileURLToPath(new URL('..', import.meta.url));
 const output = path.join(repository, 'dist');
 await rm(output, { recursive: true, force: true });
@@ -27,4 +29,9 @@ for (const app of ['customer', 'platform-admin', 'marketing']) {
   }
   await copy(source);
 }
-console.log('Composed customer + platform-admin + marketing into dist; existing same-origin URLs preserved.');
+// Apache/LiteSpeed hosting (Hostinger) reads its routing from dist/.htaccess. The backend origin for link
+// previews comes from the same environment the apps were built with (.env files, then the shell).
+const mode = process.argv.includes('--mode') ? process.argv[process.argv.indexOf('--mode') + 1] : 'production';
+const origin = backendOriginFrom(loadEnv(mode, repository, ''));
+await writeFile(path.join(output, '.htaccess'), htaccess({ backendOrigin: origin }));
+console.log(`Composed customer + platform-admin + marketing into dist; existing same-origin URLs preserved. Link previews: ${origin ? `${origin}/talent/*` : 'off (no absolute VITE_BACKEND_URL)'}.`);

@@ -8,7 +8,7 @@ import RichText from "./RichText";
 import { isNotFound, loadJob, loadPage, roleMeta, type PublicJob, type PublicPage } from "./api";
 import { TP_RESET, themeFor, themeStyle } from "./themes";
 
-// The browser sets the title, description and image here; link-preview bots get them from api/talent-preview.js.
+// The browser sets the title, description and image here; link-preview bots get them from the backend (see scripts/htaccess.mjs).
 function setMeta(key: string, content: string | null, attribute: "name" | "property" = "name") {
   let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
   if (content === null) { tag?.remove(); return; }

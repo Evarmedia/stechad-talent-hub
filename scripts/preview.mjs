@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
 import path from 'node:path';
+import { routeFor } from './htaccess.mjs';
 const args = process.argv.slice(2);
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const root = path.resolve('dist'), host = option('--host', 'localhost'), port = Number(option('--port', '4173'));
@@ -8,10 +10,10 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 createServer(async (req, res) => {
   try {
     let url = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    // Mirrors vercel.json: public pages, the /landing redirect, then the app.
-    if (url === '/landing') { res.writeHead(301, { Location: '/hr' }); return res.end(); }
-    if (/^\/(|products|pricing|security|about|contact|demo|careers|terms|privacy|crm|finance|projects|hr|hr\/(features|features\/[a-z-]+|pricing|demo))$/.test(url.replace(/(.)\/$/, '$1'))) url = '/marketing.html';
-    else if (!path.extname(url)) url = '/index.html';
+    // The same routing as the host's generated .htaccess (link previews need the backend, so they're off here).
+    const route = routeFor(url, { isFile: (name) => { try { return statSync(path.resolve(root, name)).isFile(); } catch { return false; } } });
+    if (route.location) { res.writeHead(route.status, { Location: route.location }); return res.end(); }
+    url = route.file;
     const filename = path.resolve(root, '.' + url);
     if (!filename.startsWith(root + path.sep)) { res.writeHead(404); return res.end(); }
     const content = await readFile(filename);

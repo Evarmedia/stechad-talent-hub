@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import MarketingApp from './MarketingApp';
@@ -16,14 +14,11 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('serves exactly the marketing paths from marketing.html in vercel.json (the dev server uses the same isMarketingPath)', () => {
-  const file = ['vercel.json', '../../vercel.json'].map((name) => resolve(process.cwd(), name)).find(existsSync)!;
-  const rules = JSON.parse(readFileSync(file, 'utf8')).rewrites as { source: string; destination: string }[];
-  const destination = (path: string) => rules.find((rule) => new RegExp(`^${rule.source.replace(/:[a-z]+/g, '[^/]+')}$`).test(path))?.destination;
+it('recognises exactly the marketing paths (tooling/htaccess.test.mjs checks the host serves the same list)', () => {
   const marketing = ['/', '/products', '/demo', '/terms/', '/pricing', '/security', '/about', '/contact', '/careers', '/terms', '/privacy', '/crm', '/hr', '/hr/features', '/hr/features/leave', '/hr/pricing', '/hr/demo'];
   const app = ['/login', '/get-started', '/workspace', '/organization/billing', '/hr/admin', '/dashboard/staff'];
-  for (const path of marketing) { expect(isMarketingPath(path), path).toBe(true); expect(destination(path.replace(/(.)\/$/, '$1')), path).toBe('/marketing.html'); }
-  for (const path of app) { expect(isMarketingPath(path), path).toBe(false); expect(destination(path), path).toBe('/index.html'); }
+  for (const path of marketing) expect(isMarketingPath(path), path).toBe(true);
+  for (const path of app) expect(isMarketingPath(path), path).toBe(false);
 });
 
 it('the suite home offers HR and shows the other products as coming soon', () => {
