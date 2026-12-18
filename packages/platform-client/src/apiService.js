@@ -171,8 +171,8 @@ class ApiService {
     const path = String(resource || "").replace(/^\/+/, "");
     const normalized = path.split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase();
     const tenantAuth = ['auth/me', 'auth/preferences'].includes(normalized);
-    // Public pages (talent pages, plans) never belong to the selected organization.
-    const global = normalized.startsWith("platform/") || normalized.startsWith("public/") || (normalized.startsWith("auth/") && !tenantAuth);
+    // Public pages (talent pages, plans) and the person's own account never belong to the selected organization.
+    const global = normalized.startsWith("platform/") || normalized.startsWith("public/") || normalized.startsWith("account/") || (normalized.startsWith("auth/") && !tenantAuth);
     return { ...this.organizationConfig(), _identityRevision: this.identityRevision(), _globalIdentity: global, _organizationId: global ? null : this.getOrganization() };
   }
 
