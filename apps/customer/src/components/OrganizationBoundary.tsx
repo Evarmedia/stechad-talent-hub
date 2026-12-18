@@ -7,7 +7,7 @@ import { ADD_ORGANIZATION_PATH } from "../lib/organizationPaths";
 import { Button } from "@stechad/ui/button";
 import LoadingScreen from "@stechad/ui/LoadingScreen";
 import { LeavePoolButton, type PoolOrganization } from "../talentPage/LeavePool";
-import DeactivatedOrganization, { type DeactivatedOrg } from "../dangerZone/DeactivatedOrganization";
+import DeactivatedOrganization from "../dangerZone/DeactivatedOrganization";
 
 function TalentPoolWait({ organization, others, onSelect, onSignOut }: { organization: PoolOrganization; others: PoolOrganization[]; onSelect: (id: string) => void; onSignOut: () => void }) {
   const pending = organization.talent_pool?.status === "pending";
@@ -58,7 +58,7 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
   useLayoutEffect(() => { void cache.cancelQueries(); cache.clear(); }, [cache, tenantVersion, activeOrganizationId, user?.user_id, authority]);
   if (loading || organizationLoading || enteringHR) return <LoadingScreen label={enteringHR ? "Opening HR" : "Loading organization"} detail="Getting your workspace ready…" />;
   // Owners of a deactivated organization get its own page: reactivate, export, or go elsewhere.
-  if (user && (activeOrganization as { status?: string } | undefined)?.status === "deactivated" && !publicPath && !globalAccountPath) return <DeactivatedOrganization organization={activeOrganization as unknown as DeactivatedOrg} others={(organizations as PoolOrganization[]).filter((org) => org !== activeOrganization)} onSelect={selectOrganization} onSignOut={() => void logout()} />;
+  if (user && activeOrganization?.status === "deactivated" && !publicPath && !globalAccountPath) return <DeactivatedOrganization organization={activeOrganization} others={(organizations as PoolOrganization[]).filter((org) => org !== activeOrganization)} onSelect={selectOrganization} onSignOut={() => void logout()} />;
   // Talent who joined from a talent page have no access until the organization approves them, in the app or the workspace.
   if (waitingForPool && activeOrganization && !publicPath && !globalAccountPath) return <TalentPoolWait organization={activeOrganization} others={(organizations as PoolOrganization[]).filter((org) => org !== activeOrganization)} onSelect={(id) => void selectOrganization(id)} onSignOut={() => void logout()} />;
   // Invitation and account recovery remain available before choosing HR access.
@@ -66,7 +66,7 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
     <section className="w-full max-w-md space-y-5 rounded-xl border border-border bg-background p-6 shadow-smooth">
       <div><h1 className="text-xl font-semibold">Choose an organization</h1><p className="mt-2 text-sm text-text-muted">{activeOrganizationId ? "HR access is unavailable in this organization. Choose another organization or contact your organization administrator." : "Choose where you want to work. Your access is specific to each organization."}</p></div>
       {organizationError && <p role="alert" className="text-sm text-destructive">{organizationError}</p>}
-      {organizations.length ? <div className="flex flex-col gap-3">{organizations.map((org) => <Button key={org.organization_id} variant="outline" className="h-auto min-h-11 cursor-pointer active:bg-accent justify-start whitespace-normal text-left" onClick={() => void selectOrganization(org.organization_id)}>{org.name}{(org as PoolOrganization).talent_pool?.status === "pending" ? " · Waiting for approval" : (org as { status?: string }).status === "deactivated" ? " · Deactivated" : ""}</Button>)}</div>
+      {organizations.length ? <div className="flex flex-col gap-3">{organizations.map((org) => <Button key={org.organization_id} variant="outline" className="h-auto min-h-11 cursor-pointer active:bg-accent justify-start whitespace-normal text-left" onClick={() => void selectOrganization(org.organization_id)}>{org.name}{(org as PoolOrganization).talent_pool?.status === "pending" ? " · Waiting for approval" : (org as PoolOrganization).status === "deactivated" ? " · Deactivated" : ""}</Button>)}</div>
         : <div className="space-y-2 text-sm text-text-muted"><p>You do not belong to an organization yet. Create one for your company, or join yours with the code an administrator shares.</p><Link className="font-semibold text-primary underline" to="/get-started?product=hr">Create or join an organization</Link></div>}
       {organizations.length > 0 && <Link className="block text-primary underline" to={ADD_ORGANIZATION_PATH}>Create or join another organization</Link>}
       {activeOrganizationId && <Link className="block text-primary underline" to="/workspace">Return to workspace</Link>}

@@ -39,10 +39,10 @@ it('an owner deactivates after typing the phrase, then sees the deactivated page
   expect(within(dialog).getByText(/Time already paid for is not refunded/)).toBeInTheDocument();
   const confirm = within(dialog).getByRole('button', { name: 'Deactivate organization' });
   expect(confirm).toBeDisabled();
-  fireEvent.change(within(dialog).getByLabelText(/To confirm, type/), { target: { value: 'deactivate kora-studio' } });
+  fireEvent.change(within(dialog).getByLabelText(/To confirm, type/), { target: { value: ' Deactivate KORA-studio ' } });
   fireEvent.click(confirm);
   expect(await screen.findByRole('heading', { name: 'Kora Studio is deactivated' })).toBeInTheDocument();
-  expect(posts[0]).toEqual({ url: 'organizations/a/deactivate', data: { confirmation: 'deactivate kora-studio' } });
+  expect(posts[0]).toEqual({ url: 'organizations/a/deactivate', data: { confirmation: 'Deactivate KORA-studio' } }); // what was typed; the server checks it too
   expect(screen.getByText(/Deactivated on/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Export organization data' })).toBeInTheDocument();
 

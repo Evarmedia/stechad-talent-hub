@@ -28,9 +28,12 @@ export default function DeactivatedOrganization({ organization, others, onSelect
     try {
       const result = await api.post(`organizations/${encodeURIComponent(organization.organization_id)}/reactivate`, {});
       const plan = (result.data as Reactivated).plan;
+      // Reload the session first, so a failure is shown in the open dialog. The server has already
+      // reactivated it by then, so the message says to refresh.
+      try { await onSelect(organization.organization_id); }
+      catch { setError(`${organization.name} is active again, but the page couldn't refresh. Reload the page.`); return; }
       setConfirming(false);
-      await onSelect(organization.organization_id);
-      notify.success(`${organization.name} is active again. ${PLAN_NOTICE[plan]}`);
+      notify.success(`${organization.name} is active again.${PLAN_NOTICE[plan] ? ` ${PLAN_NOTICE[plan]}` : ''}`);
       navigate(plan === 'payment_required' ? '/organization/billing' : '/organization/settings');
     } catch (cause) { setError(getErrorMessage(cause, 'Could not reactivate the organization. Try again.')); }
     finally { setBusy(false); }

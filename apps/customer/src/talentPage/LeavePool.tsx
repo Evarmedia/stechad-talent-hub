@@ -6,7 +6,7 @@ import apiService from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useAuthContext } from "../hooks/useAuthContext";
 
-export type PoolOrganization = { organization_id: string; name: string; slug: string; talent_pool?: { status: "pending" | "approved" | "declined"; can_leave?: boolean } | null };
+export type PoolOrganization = { organization_id: string; name: string; slug: string; status?: "active" | "deactivated"; deactivated_at?: string | null; talent_pool?: { status: "pending" | "approved" | "declined"; can_leave?: boolean } | null };
 
 // Talent whose only role in an organization is talent can leave its pool. Their CV is deleted;
 // applications they sent stay with the organization, and they can join again from its page.

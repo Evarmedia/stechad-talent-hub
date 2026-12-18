@@ -12,6 +12,14 @@ _Avoid_: Employee account, tenant user
 A company using the platform, with its own members, configuration and business records.
 _Avoid_: Company profile, project-manager company
 
+**Deactivated organization**:
+An organization its owners have closed for now. Nothing is deleted; members lose access, and owners see a page to reactivate it, export its data or delete it. The owners' choice, unlike a suspension.
+_Avoid_: Disabled, paused, archived
+
+**Suspended organization**:
+An organization the platform has closed. Its owners can't undo it.
+_Avoid_: Deactivated, blocked
+
 **Membership**:
 The relationship between a global user and an organization, including whether that relationship is active, suspended or removed.
 _Avoid_: Global account, employee

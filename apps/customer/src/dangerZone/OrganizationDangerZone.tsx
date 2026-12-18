@@ -11,6 +11,7 @@ export type DangerOrganization = { organization_id: string; name: string; slug: 
 export default function OrganizationDangerZone({ organization }: { organization: DangerOrganization }) {
   const { selectOrganization } = useAuthContext();
   const [deactivating, setDeactivating] = useState(false);
+  const phrase = `deactivate ${organization.slug}`;
   return <section className="workspace-section rounded-lg border border-destructive/40 p-4 md:p-6" aria-labelledby="danger-zone-title">
     <h2 id="danger-zone-title" className="text-destructive">Danger zone</h2>
     <ul className="mt-4 divide-y divide-destructive/20">
@@ -28,11 +29,11 @@ export default function OrganizationDangerZone({ organization }: { organization:
         'Auto-renewal is turned off and saved cards are removed. Time already paid for is not refunded.',
         'Owners can still reactivate it, export its data or delete it.',
       ]}
-      phrase={`deactivate ${organization.slug}`}
+      phrase={phrase}
       action="Deactivate organization" busyAction="Deactivating…"
       onClose={() => setDeactivating(false)}
-      onConfirm={async () => {
-        await api.post(`organizations/${encodeURIComponent(organization.organization_id)}/deactivate`, { confirmation: `deactivate ${organization.slug}` });
+      onConfirm={async (typed) => {
+        await api.post(`organizations/${encodeURIComponent(organization.organization_id)}/deactivate`, { confirmation: typed });
         // The session now lists it as deactivated, which shows the owners' deactivated page.
         await selectOrganization(organization.organization_id);
       }} />}
