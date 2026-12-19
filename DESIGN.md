@@ -537,3 +537,19 @@ The last section of Organization settings, for owners only. It has a red border 
   - `DangerZone.test.tsx`: the full deactivate, deactivated page and reactivate flow; no danger zone for administrators.
 - **Delete account, 2026-12-19:** screenshots of the [danger zone](docs/danger-zone/account-danger-zone.png), [the blocked row](docs/danger-zone/account-blocked.png), [phrase step](docs/danger-zone/account-phrase.png) and the [platform console](docs/danger-zone/platform-user-restore.png). Tests: `AccountDangerZone.test.tsx` (blocked row, then phrase, code, toast); `PlatformApp.test.tsx` (user Restore and the not-rejoined count).
 - **Delete organization, 2026-12-19:** screenshots of the [delete section](docs/danger-zone/delete-section.png), [phrase step](docs/danger-zone/delete-phrase.png), [code step](docs/danger-zone/delete-code.png), [code step at 390 px](docs/danger-zone/delete-code-mobile.png) and the [platform console](docs/danger-zone/platform-restore.png). Tests: `CodeConfirmDialog.test.tsx` (digits only, single submit, inline error clears the code, resend countdown); `DangerZone.test.tsx` (disabled row, then phrase, code and toast); `PlatformApp.test.tsx` (Restore before the purge, no action after).
+
+## Installing the app
+
+The customer app can be installed to the home screen on Android (Chrome, Edge, Samsung Internet) and iOS (Safari, and Chrome or Edge on iOS 16.4+). The marketing site and the platform console are not installable.
+
+- **Manifest:** `public/manifest.webmanifest`, linked only from `apps/customer/index.html`. Name and short name **STECHAD**, opens at `/workspace` (the host serves `/` from the marketing site), scope `/`, standalone, burgundy `#8B0000` status bar, white splash screen.
+- **Icons:** `public/icons/`, made from `public/stechad-logo.png`: the mark centred on white (iOS fills transparency with black) at 192, 512 and 180 (apple-touch-icon), plus a 512 maskable icon with extra padding so Android's round crop never clips it.
+- **Service worker:** `public/sw.js`, registered in production builds only. Pages are fetched from the network first, falling back to the last copy when offline. Hashed assets, icons and fonts come from the cache. API calls and other origins are never cached. The host serves `sw.js`, the manifest and HTML with `Cache-Control: no-cache`, so a release takes effect at the next visit.
+
+**The install offer** (`apps/customer/src/pwa/InstallPrompt.tsx`) is a quiet card at the bottom of the screen, never a modal and never focused on its own:
+- **Who:** signed-in people on a touch device, from their second browser session on, 5 seconds after the page settles. Not on organization talent pages.
+- **Android:** "Install STECHAD", with **Install** (opens the browser's own install dialog) and **Not now**. It only appears when the browser says the app can be installed.
+- **iOS:** the same card with instructions instead of an Install button: "Tap Share, then **Add to Home Screen**", with the Share icon. In-app browsers (Facebook, Instagram, LinkedIn, the Google app) get nothing, because they can't add to the home screen.
+- **Not now** or the close button hides it for 30 days. Declining the browser's dialog counts as Not now.
+- **Never again** once the app is installed: Chrome stops offering, the `appinstalled` event and an accepted install are remembered, and opening the installed app marks this device as installed.
+- State lives in this browser's `localStorage` (`stechad.install.*`); nothing goes to the server.
