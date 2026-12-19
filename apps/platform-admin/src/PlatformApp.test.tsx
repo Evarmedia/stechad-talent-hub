@@ -126,7 +126,7 @@ it('support restores an account its owner deleted, and says which organizations 
     let data: unknown;
     if (config.url === '/platform/me') data = { user: { user_id: 'operator', email: 'operator@example.test' }, roles: [], permissions: ['platform.users.read','platform.users.manage'], mfa: { enrolled: true, verified: true, assurance_expires_at: new Date(Date.now()+900000).toISOString() }, requires_mfa_enrollment: false };
     else if (config.method === 'patch') { expect(config.url).toBe('/platform/users/u-1'); expect(JSON.parse(config.data)).toEqual({ restore: true, reason: 'Asked by email' }); deleted = false; data = { user: { user_id: 'u-1' }, organizations_restored: ['a'], organizations_not_restored: ['b'] }; }
-    else data = { users: [{ user_id: 'u-1', email: 'lola@example.test', is_active: true, is_verified: true, deleted_at: deleted ? '2026-12-10T10:00:00Z' : null, purge_after: deleted ? future : null, purged_at: null, created_at: '2026-01-01T10:00:00Z' }], pagination: { total: 1, total_pages: 1 } };
+    else data = { users: [{ user_id: 'u-1', email: 'lola@example.test', is_active: !deleted, is_verified: true, purge_after: deleted ? future : null, purged_at: null, created_at: '2026-01-01T10:00:00Z' }], pagination: { total: 1, total_pages: 1 } };
     return { config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} };
   };
   render(<PlatformApp />);

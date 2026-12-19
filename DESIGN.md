@@ -526,7 +526,7 @@ The last section of Organization settings, for owners only. It has a red border 
 - **Step 1:** a typed confirmation, `delete my account`. Its consequences name the organizations they will leave, say that employers keep their records as "Deleted user", and point to the data download. The action reads "Email me a code".
 - **Step 2:** the code confirmation, with the action "Delete account".
 - **After:** a toast gives the erase date, and the browser signs out.
-- **Platform console → Users:** "Deleted" and "Deletes on" columns, and a filter for accounts deleted by their owner. **Restore** is available until the purge. Its toast says how many organizations the account couldn't rejoin.
+- **Platform console → Users:** a "Deletes on" column, and a filter for accounts deleted by their owner. **Restore** is available until the purge. Its toast says how many organizations the account couldn't rejoin.
 
 **Evidence, 2026-12-19** (mocked API, real components):
 - **Screenshots:** [danger zone](docs/danger-zone/settings-danger-zone.png), [deactivate confirmation](docs/danger-zone/deactivate-confirm.png), [deactivated page](docs/danger-zone/deactivated-page.png), [reactivate confirmation](docs/danger-zone/reactivate-confirm.png), [390 px](docs/danger-zone/deactivated-mobile.png).

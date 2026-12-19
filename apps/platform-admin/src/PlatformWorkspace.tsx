@@ -53,15 +53,15 @@ const pages: PageDefinition[] = [
   },
   {
     view: 'users', label: 'Users', permission: 'platform.users.read', key: 'users', id: 'user_id',
-    columns: [['email','Email'],['first_name','First name'],['last_name','Last name'],['user_id','Identity ID'],['is_active','Active'],['is_verified','Verified'],['created_at','Created'],['deleted_at','Deleted'],['purge_after','Deletes on']],
+    columns: [['email','Email'],['first_name','First name'],['last_name','Last name'],['user_id','Identity ID'],['is_active','Active'],['is_verified','Verified'],['created_at','Created'],['purge_after','Deletes on']],
     filter: { label: 'Search', parameter: 'search', status: true },
     action: {
       permission: 'platform.users.manage', method: 'PATCH',
       // An account its owner deleted can only be restored, until its data is erased.
-      available: row => !row.deleted_at || restorable(row),
-      label: row => `${row.deleted_at ? 'Restore' : row.is_active ? 'Suspend' : 'Reactivate'} ${row.email}`,
+      available: row => !row.purge_after || restorable(row),
+      label: row => `${row.purge_after ? 'Restore' : row.is_active ? 'Suspend' : 'Reactivate'} ${row.email}`,
       confirmation: row => {
-        if (row.deleted_at) return { title: 'Restore account', description: `Restore ${row.email}? Its owner deleted it on ${longDate(row.deleted_at)}, and nothing has been erased yet. They can sign in again and are emailed, and they rejoin the organizations they left where those still exist and have a seat.`, payload: { restore: true } };
+        if (row.purge_after) return { title: 'Restore account', description: `Restore ${row.email}? Its owner deleted it, and nothing has been erased yet (that happens on ${longDate(row.purge_after)}). They can sign in again and are emailed, and they rejoin the organizations they left where those still exist and have a seat.`, payload: { restore: true } };
         const verb = row.is_active ? 'Suspend' : 'Reactivate';
         return { title: `${verb} identity`, description: `${verb} ${row.email}? Suspension signs out all this identity's devices across every organization.`, payload: { is_active: !row.is_active } };
       },
@@ -132,7 +132,7 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
       const result = await api.request(action.resource, { method: action.method, data: { ...action.payload, reason } });
       // A restored account may not get every organization back (deleted, or no seat left).
       const missed = (result?.data as { organizations_not_restored?: string[] } | undefined)?.organizations_not_restored?.length || 0;
-      notify.success(`${action.title} completed.${missed ? ` ${missed} organization${missed === 1 ? '' : 's'} could not be rejoined; they can invite the person again.` : ''}`); setReload(count => count + 1);
+      notify.success(`${action.title} completed.${missed ? ` ${missed} organization${missed === 1 ? '' : 's'} could not be rejoined. Ask an owner there to invite the person again.` : ''}`); setReload(count => count + 1);
     } catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); throw cause; }
   };
   const navigate = (next: View) => { setView(next); setPage(1); setSearch(''); setQuery(''); setStatus(''); };
