@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@stechad/ui/button';
 import { notify } from '@stechad/ui/sonner';
+import TypedConfirmDialog from '@stechad/ui/TypedConfirmDialog';
+import CodeConfirmDialog from '@stechad/ui/CodeConfirmDialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@stechad/ui/alert-dialog';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
@@ -9,17 +11,35 @@ import DataExport from '../components/DataExport';
 
 export type DeactivatedOrg = { organization_id: string; name: string; slug: string; deactivated_at?: string | null };
 type Reactivated = { plan: 'continues' | 'moved_to_free' | 'payment_required' };
+type CodeSent = { expires_at: string; email: string };
+const longDate = (value: string) => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 const PLAN_NOTICE: Record<Reactivated['plan'], string> = {
   continues: 'Your plan continues as before.',
   moved_to_free: 'Your paid period had ended, so HR moved to HR Free.',
   payment_required: 'Your paid period has ended. Pay for your plan in Billing to give members access again.',
 };
 
-// What an owner sees while the organization is deactivated: reactivate it, export its data, or
-// switch to another organization. Members never reach this page; the organization is hidden from them.
+// What an owner sees while the organization is deactivated: reactivate it, export its data, delete
+// it, or switch to another organization. Members never reach this page; the organization is hidden from them.
 export default function DeactivatedOrganization({ organization, others, onSelect, onSignOut }: { organization: DeactivatedOrg; others: { organization_id: string; name: string }[]; onSelect: (id: string | null) => Promise<unknown>; onSignOut: () => void }) {
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  // Deleting: type "delete <slug>", which emails a code, then enter the code.
+  const [deleting, setDeleting] = useState<null | 'phrase' | 'code'>(null);
+  const [sent, setSent] = useState<{ confirmation: string; email: string; at: number } | null>(null);
+  const base = `organizations/${encodeURIComponent(organization.organization_id)}`;
+  const requestCode = async (confirmation: string) => {
+    const result = await api.post(`${base}/deletion-code`, { confirmation });
+    setSent({ confirmation, email: (result.data as CodeSent).email, at: Date.now() });
+  };
+  const remove = async (code: string) => {
+    if (!sent) return;
+    const result = await api.post(`${base}/delete`, { confirmation: sent.confirmation, code });
+    const purgeAfter = (result.data as { organization: { purge_after?: string | null } }).organization.purge_after;
+    notify.success(`${organization.name} is deleted.${purgeAfter ? ` Its data will be erased on ${longDate(purgeAfter)}; until then STECHAD support can restore it.` : ''}`);
+    // It is gone from the session: go back to choosing an organization.
+    await onSelect(null);
+  };
   useEffect(() => { document.title = `${organization.name} is deactivated | STECHAD`; }, [organization.name]);
   const since = organization.deactivated_at ? new Date(organization.deactivated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : null;
   const reactivate = async () => {
@@ -49,9 +69,33 @@ export default function DeactivatedOrganization({ organization, others, onSelect
         <Button type="button" onClick={() => { setError(''); setConfirming(true); }}>Reactivate {organization.name}</Button>
       </div>
       <div className="space-y-2 border-t border-border pt-5"><h2 className="font-semibold">Export organization data</h2><DataExport path={`organizations/${encodeURIComponent(organization.organization_id)}/exports`} scope="organization" /></div>
+      <section className="space-y-3 rounded-lg border border-destructive/40 p-4" aria-labelledby="delete-organization-title">
+        <h2 id="delete-organization-title" className="font-semibold text-destructive">Delete organization</h2>
+        <p className="text-sm text-text-muted">Deleting removes {organization.name} for everyone at once, talent pool included. Its data is erased 30 days later. Export anything you need first.</p>
+        <Button type="button" variant="outline" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={() => setDeleting('phrase')}>Delete organization</Button>
+      </section>
       {others.length > 0 && <div className="space-y-2 border-t border-border pt-5"><h2 className="font-semibold">Your other organizations</h2><div className="flex flex-col gap-2">{others.map((org) => <Button key={org.organization_id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal text-left" onClick={() => void onSelect(org.organization_id)}>{org.name}</Button>)}</div></div>}
       <div className="flex flex-wrap gap-2 border-t border-border pt-5"><Button variant="ghost" onClick={() => navigate('/settings')}>My settings</Button><Button variant="ghost" onClick={onSignOut}>Sign out</Button></div>
     </section>
+    {deleting === 'phrase' && <TypedConfirmDialog
+      title={`Delete ${organization.name}?`}
+      description={`${organization.name} (${organization.slug}) will be deleted. We'll email you a code to confirm.`}
+      consequences={[
+        'It disappears at once for everyone, owners included. Members and talent-pool members are emailed.',
+        'Its people, jobs, chats, files and settings are erased 30 days later. Billing records are kept.',
+        'Until then, only STECHAD support can restore it. Its address and join code are never reused.',
+      ]}
+      phrase={`delete ${organization.slug}`}
+      action="Email me a code" busyAction="Sending code…"
+      onConfirm={async (typed) => { await requestCode(typed); setDeleting('code'); }}
+      onClose={() => setDeleting((step) => (step === 'phrase' ? null : step))} />}
+    {deleting === 'code' && sent && <CodeConfirmDialog
+      title={`Delete ${organization.name}`}
+      description={`We emailed a six-digit code to ${sent.email}. Enter it to delete ${organization.name}.`}
+      action="Delete organization" busyAction="Deleting…" sentAt={sent.at}
+      onConfirm={remove}
+      onResend={() => requestCode(sent.confirmation)}
+      onClose={() => setDeleting(null)} />}
     <AlertDialog open={confirming} onOpenChange={(open) => { if (!busy) setConfirming(open); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
