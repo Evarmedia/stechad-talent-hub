@@ -116,9 +116,14 @@ class ApiService {
 
         // Too many requests
         if (error.response?.status === 429) {
+          // A limit the server explains (a code just sent, one export a day) keeps its message,
+          // code and retry time; anything else, like the global rate limiter, stays generic.
+          const data = error.response.data;
           return Promise.reject({
             status: 429,
-            message: "Too many requests. Please try again later.",
+            code: data?.code,
+            retry_at: data?.retry_at,
+            message: (data?.code && data?.message) || "Too many requests. Please try again later.",
           });
         }
 

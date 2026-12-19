@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@stechad/ui/button';
 import { notify } from '@stechad/ui/sonner';
@@ -26,19 +26,32 @@ export default function DeactivatedOrganization({ organization, others, onSelect
   const [confirming, setConfirming] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   // Deleting: type "delete <slug>", which emails a code, then enter the code.
   const [deleting, setDeleting] = useState<null | 'phrase' | 'code'>(null);
-  const [sent, setSent] = useState<{ confirmation: string; email: string; at: number } | null>(null);
+  const [sent, setSent] = useState<{ confirmation: string; email?: string; expiresAt?: string; resendAt?: number } | null>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const base = `organizations/${encodeURIComponent(organization.organization_id)}`;
   const requestCode = async (confirmation: string) => {
     const result = await api.post(`${base}/deletion-code`, { confirmation });
-    setSent({ confirmation, email: (result.data as CodeSent).email, at: Date.now() });
+    const data = result.data as CodeSent;
+    setSent({ confirmation, email: data.email, expiresAt: data.expires_at });
+  };
+  // From the phrase step: a code sent less than a minute ago still works, so go on to enter it.
+  const startCode = async (confirmation: string) => {
+    try { await requestCode(confirmation); }
+    catch (cause) {
+      const recent = cause as { code?: string; retry_at?: string };
+      if (recent?.code !== 'CONFIRMATION_CODE_RECENT') throw cause;
+      setSent((last) => ({ ...(last?.confirmation === confirmation ? last : {}), confirmation, resendAt: recent.retry_at ? Date.parse(recent.retry_at) : undefined }));
+    }
+    setDeleting('code');
   };
   const remove = async (code: string) => {
     if (!sent) return;
     const result = await api.post(`${base}/delete`, { confirmation: sent.confirmation, code });
     const purgeAfter = (result.data as { organization: { purge_after?: string | null } }).organization.purge_after;
     notify.success(`${organization.name} is deleted.${purgeAfter ? ` Its data will be erased on ${longDate(purgeAfter)}; until then STECHAD support can restore it.` : ''}`);
-    // It is gone from the session: go back to choosing an organization.
-    await onSelect(null);
+    // It is gone from the session: go back to choosing an organization. The deletion already
+    // succeeded, so a failed switch must not show up as a deletion error in the dialog.
+    void onSelect(null).catch(() => notify.error("The organization is deleted, but the page couldn't refresh. Reload the page."));
   };
   useEffect(() => { document.title = `${organization.name} is deactivated | STECHAD`; }, [organization.name]);
   const since = organization.deactivated_at ? new Date(organization.deactivated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : null;
@@ -72,7 +85,7 @@ export default function DeactivatedOrganization({ organization, others, onSelect
       <section className="space-y-3 rounded-lg border border-destructive/40 p-4" aria-labelledby="delete-organization-title">
         <h2 id="delete-organization-title" className="font-semibold text-destructive">Delete organization</h2>
         <p className="text-sm text-text-muted">Deleting removes {organization.name} for everyone at once, talent pool included. Its data is erased 30 days later. Export anything you need first.</p>
-        <Button type="button" variant="outline" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={() => setDeleting('phrase')}>Delete organization</Button>
+        <Button ref={deleteButton} type="button" variant="outline" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={() => setDeleting('phrase')}>Delete organization</Button>
       </section>
       {others.length > 0 && <div className="space-y-2 border-t border-border pt-5"><h2 className="font-semibold">Your other organizations</h2><div className="flex flex-col gap-2">{others.map((org) => <Button key={org.organization_id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal text-left" onClick={() => void onSelect(org.organization_id)}>{org.name}</Button>)}</div></div>}
       <div className="flex flex-wrap gap-2 border-t border-border pt-5"><Button variant="ghost" onClick={() => navigate('/settings')}>My settings</Button><Button variant="ghost" onClick={onSignOut}>Sign out</Button></div>
@@ -87,12 +100,12 @@ export default function DeactivatedOrganization({ organization, others, onSelect
       ]}
       phrase={`delete ${organization.slug}`}
       action="Email me a code" busyAction="Sending code…"
-      onConfirm={async (typed) => { await requestCode(typed); setDeleting('code'); }}
+      onConfirm={startCode}
       onClose={() => setDeleting((step) => (step === 'phrase' ? null : step))} />}
     {deleting === 'code' && sent && <CodeConfirmDialog
       title={`Delete ${organization.name}`}
-      description={`We emailed a six-digit code to ${sent.email}. Enter it to delete ${organization.name}.`}
-      action="Delete organization" busyAction="Deleting…" sentAt={sent.at}
+      description={`We emailed a six-digit code to ${sent.email || 'your email address'}. Enter it to delete ${organization.name}.`}
+      action="Delete organization" busyAction="Deleting…" resendAt={sent.resendAt} expiresAt={sent.expiresAt} returnFocus={deleteButton}
       onConfirm={remove}
       onResend={() => requestCode(sent.confirmation)}
       onClose={() => setDeleting(null)} />}

@@ -43,7 +43,7 @@ it('closes after the server accepts the code', async () => {
 it('lets a new code be sent only after a minute', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: false });
   const onResend = vi.fn(async () => {});
-  show({ onResend, sentAt: Date.now() });
+  show({ onResend });
   expect(screen.getByRole('button', { name: /Send a new code in 60s/ })).toBeDisabled();
   await act(async () => { vi.advanceTimersByTime(60_000); });
   const resend = screen.getByRole('button', { name: 'Send a new code' });
@@ -52,4 +52,21 @@ it('lets a new code be sent only after a minute', async () => {
   expect(onResend).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('status')).toHaveTextContent('We sent a new code');
   expect(screen.getByRole('button', { name: /Send a new code in 60s/ })).toBeDisabled();
+});
+
+it('follows the server: the expiry time and the resend time it gives', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: false });
+  const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+  show({ expiresAt, resendAt: Date.now() + 20_000 });
+  expect(screen.getByText(/The code expires at/)).toHaveTextContent(new Date(expiresAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
+  expect(screen.getByRole('button', { name: /Send a new code in 20s/ })).toBeDisabled();
+});
+
+it('waits as long as the server says when a resend comes too soon', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: false });
+  const onResend = vi.fn(async () => { throw { status: 429, code: 'CONFIRMATION_CODE_RECENT', retry_at: new Date(Date.now() + 30_000).toISOString(), message: 'A code was just sent. Wait a minute before asking for another.' }; });
+  show({ onResend, resendAt: Date.now() });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send a new code' })); });
+  expect(screen.getByRole('alert')).toHaveTextContent('A code was just sent');
+  expect(screen.getByRole('button', { name: /Send a new code in 30s/ })).toBeDisabled();
 });

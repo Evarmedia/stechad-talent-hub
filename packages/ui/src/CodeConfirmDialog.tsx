@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Button } from './components/button';
 import { Input } from './components/input';
 import { Label } from './components/label';
@@ -6,12 +6,20 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { getErrorMessage } from '@stechad/platform-client/errors';
 
 const RESEND_SECONDS = 60;
+const time = (value: string) => new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const retryAt = (cause: unknown) => {
+  const value = (cause as { code?: string; retry_at?: string } | null);
+  return value?.code === 'CONFIRMATION_CODE_RECENT' && value.retry_at ? Date.parse(value.retry_at) : NaN;
+};
 
 // The second step of an irreversible action: the six-digit confirmation code STECHAD emailed. The
 // action stays disabled until six digits are in; the dialog waits for the server and keeps errors
-// inline, clearing a wrong code so the next try starts clean. A new code can be sent once a minute.
-export default function CodeConfirmDialog({ title, description, action, busyAction, sentAt, onConfirm, onResend, onClose }: {
-  title: string; description: string; action: string; busyAction?: string; sentAt?: number;
+// inline, clearing a wrong code so the next try starts clean. A new code can be sent once a minute;
+// when the server says when (`retry_at`), the countdown follows it. `expiresAt` is the server's
+// expiry of the current code; `returnFocus` is where focus goes on close (the button that started it).
+export default function CodeConfirmDialog({ title, description, action, busyAction, resendAt: initialResendAt, expiresAt, returnFocus, onConfirm, onResend, onClose }: {
+  title: string; description: string; action: string; busyAction?: string; resendAt?: number; expiresAt?: string;
+  returnFocus?: RefObject<HTMLElement | null>;
   onConfirm: (code: string) => Promise<void>; onResend: () => Promise<void>; onClose: () => void;
 }) {
   const id = useId(), inputId = `${id}-code`, errorId = `${id}-error`, hintId = `${id}-hint`;
@@ -19,7 +27,7 @@ export default function CodeConfirmDialog({ title, description, action, busyActi
   const input = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false), [resending, setResending] = useState(false);
-  const [resendAt, setResendAt] = useState(() => (sentAt ?? Date.now()) + RESEND_SECONDS * 1000);
+  const [resendAt, setResendAt] = useState(() => initialResendAt ?? Date.now() + RESEND_SECONDS * 1000);
   const [now, setNow] = useState(() => Date.now());
   const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
   useEffect(() => {
@@ -39,11 +47,15 @@ export default function CodeConfirmDialog({ title, description, action, busyActi
     if (resending || wait) return;
     setResending(true); setError(''); setNotice('');
     try { await onResend(); setCode(''); setResendAt(Date.now() + RESEND_SECONDS * 1000); setNow(Date.now()); setNotice('We sent a new code. Earlier codes no longer work.'); input.current?.focus(); }
-    catch (cause) { setError(getErrorMessage(cause)); }
+    catch (cause) {
+      setError(getErrorMessage(cause));
+      const at = retryAt(cause);
+      if (at) { setResendAt(at); setNow(Date.now()); }
+    }
     finally { setResending(false); }
   };
   return <AlertDialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
-    <AlertDialogContent onOpenAutoFocus={event => { event.preventDefault(); input.current?.focus(); }} onCloseAutoFocus={event => { event.preventDefault(); if (trigger.current?.isConnected) trigger.current.focus(); else document.querySelector<HTMLElement>('h1')?.focus(); }} className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto">
+    <AlertDialogContent onOpenAutoFocus={event => { event.preventDefault(); input.current?.focus(); }} onCloseAutoFocus={event => { event.preventDefault(); const target = returnFocus?.current?.isConnected ? returnFocus.current : trigger.current; if (target?.isConnected) target.focus(); else document.querySelector<HTMLElement>('h1')?.focus(); }} className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto">
       <form noValidate onSubmit={event => void submit(event)} className="space-y-4">
         <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription>{description}</AlertDialogDescription></AlertDialogHeader>
         <div className="space-y-2">
@@ -52,7 +64,7 @@ export default function CodeConfirmDialog({ title, description, action, busyActi
             className="max-w-40 font-mono text-lg tracking-[0.3em]" disabled={busy}
             onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
             aria-invalid={!!error} aria-describedby={[hintId, error ? errorId : ''].filter(Boolean).join(' ')} />
-          <p id={hintId} className="text-xs text-text-muted">Six digits. The code expires 10 minutes after it was sent and allows five tries.</p>
+          <p id={hintId} className="text-xs text-text-muted">{expiresAt ? `Six digits. The code expires at ${time(expiresAt)} and allows five tries.` : 'Six digits. The code expires 10 minutes after it was sent and allows five tries.'}</p>
         </div>
         {error && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="text-sm">{notice}</p>}
