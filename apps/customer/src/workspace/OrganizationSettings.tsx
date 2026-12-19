@@ -12,6 +12,8 @@ import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 type Organization = { organization_id: string; name: string; slug: string };
 type Member = { membership_id: string; user_id: string; status: string; membership_role: string; user: { email: string; first_name?: string; last_name?: string } };
+// A deleted account has no user; it must never blank the page.
+const withUsers = (rows: Array<Omit<Member, 'user'> & { user: Member['user'] | null }> = []) => rows.filter((row): row is Member => Boolean(row.user));
 type Change = { member: Member; updates: { status?: string; membership_role?: string }; label: string };
 // One component, two console pages: Members (people, invitations, join code) and Settings (details, support access, leaving).
 export default function OrganizationSettings({ section = 'settings' }: { section?: 'settings' | 'members' }) {
@@ -32,7 +34,7 @@ export default function OrganizationSettings({ section = 'settings' }: { section
       setOrganization(response.data.organization); setName(response.data.organization.name); setCanManage(response.data.can_manage);
       if (response.data.can_manage && section === 'members') {
         const listed = await api.get(`${base}/members`);
-        if (request === sequence.current) setMembers(listed.data.members);
+        if (request === sequence.current) setMembers(withUsers(listed.data.members));
       }
     } catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
     finally { if (request === sequence.current) setLoading(false); }
@@ -40,7 +42,7 @@ export default function OrganizationSettings({ section = 'settings' }: { section
   // An approved join request adds a member; refresh only the list, keeping the page in place.
   const reloadMembers = async () => {
     const request = sequence.current;
-    try { const listed = await api.get(`${base}/members`); if (request === sequence.current) setMembers(listed.data.members); }
+    try { const listed = await api.get(`${base}/members`); if (request === sequence.current) setMembers(withUsers(listed.data.members)); }
     catch (cause) { if (request === sequence.current) notify.error(getErrorMessage(cause)); }
   };
   useEffect(() => { document.title = section === 'members' ? 'Members | STECHAD' : 'Organization settings | STECHAD'; void load(); const request = sequence.current; return () => { sequence.current = request + 1; }; }, [load, section]);
