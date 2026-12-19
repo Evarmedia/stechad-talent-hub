@@ -24,6 +24,10 @@ _Avoid_: Archived organization (in the product), removed
 The six-digit code STECHAD emails before an irreversible action, such as deleting an organization or an account. It lasts 10 minutes and allows five tries.
 _Avoid_: OTP (that is email verification), PIN
 
+**Deleted account**:
+A person who deleted their own account. They are signed out and leave every organization at once, and only STECHAD support can restore the account for 30 days. Then it is erased, and employer records show "Deleted user".
+_Avoid_: Deactivated user, suspended user (that is the platform's choice)
+
 **Suspended organization**:
 An organization the platform has closed. Its owners can't undo it.
 _Avoid_: Deactivated, blocked

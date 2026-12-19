@@ -4,6 +4,7 @@ import { Button } from "@stechad/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
 import { TalentPoolsCard } from "../talentPage/LeavePool";
 import DataExport from "../components/DataExport";
+import AccountDangerZone from "../dangerZone/AccountDangerZone";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import { Switch } from "@stechad/ui/switch";
@@ -242,6 +243,7 @@ export default function AccountSettings({
           <DataExport path='account/exports' scope='personal' />
         </CardContent>
       </Card>
+      <AccountDangerZone />
     </div>
   );
 }

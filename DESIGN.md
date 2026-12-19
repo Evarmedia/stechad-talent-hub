@@ -521,9 +521,17 @@ The last section of Organization settings, for owners only. It has a red border 
 - **Lift suspension:** for a suspended organization its owners had deactivated, the action reads "Lift suspension" and explains that it stays deactivated.
 - **Filter:** the status filter has "Deactivated by owners" and "Deleted by owners".
 
+**Deleting an account** (My settings → Danger zone, for everyone): a red-bordered section after "Download my data" with one row, **Delete account**.
+- **Blocked:** while the person is the only owner of an organization, the row names those organizations and says to make someone else owner or delete the organization; the button is disabled. The same applies to platform staff, who must have their role revoked. The page checks this on load, so nobody discovers it mid-dialog.
+- **Step 1:** a typed confirmation, `delete my account`. Its consequences name the organizations they will leave, say that employers keep their records as "Deleted user", and point to the data download. The action reads "Email me a code".
+- **Step 2:** the code confirmation, with the action "Delete account".
+- **After:** a toast gives the erase date, and the browser signs out.
+- **Platform console → Users:** a "Deletes on" column, and a filter for accounts deleted by their owner. **Restore** is available until the purge. Its toast says how many organizations the account couldn't rejoin.
+
 **Evidence, 2026-12-19** (mocked API, real components):
 - **Screenshots:** [danger zone](docs/danger-zone/settings-danger-zone.png), [deactivate confirmation](docs/danger-zone/deactivate-confirm.png), [deactivated page](docs/danger-zone/deactivated-page.png), [reactivate confirmation](docs/danger-zone/reactivate-confirm.png), [390 px](docs/danger-zone/deactivated-mobile.png).
 - **Tests:**
   - `TypedConfirmDialog.test.tsx`: focus, phrase matching, single submit, inline error.
   - `DangerZone.test.tsx`: the full deactivate, deactivated page and reactivate flow; no danger zone for administrators.
+- **Delete account, 2026-12-19:** screenshots of the [danger zone](docs/danger-zone/account-danger-zone.png), [the blocked row](docs/danger-zone/account-blocked.png), [phrase step](docs/danger-zone/account-phrase.png) and the [platform console](docs/danger-zone/platform-user-restore.png). Tests: `AccountDangerZone.test.tsx` (blocked row, then phrase, code, toast); `PlatformApp.test.tsx` (user Restore and the not-rejoined count).
 - **Delete organization, 2026-12-19:** screenshots of the [delete section](docs/danger-zone/delete-section.png), [phrase step](docs/danger-zone/delete-phrase.png), [code step](docs/danger-zone/delete-code.png), [code step at 390 px](docs/danger-zone/delete-code-mobile.png) and the [platform console](docs/danger-zone/platform-restore.png). Tests: `CodeConfirmDialog.test.tsx` (digits only, single submit, inline error clears the code, resend countdown); `DangerZone.test.tsx` (disabled row, then phrase, code and toast); `PlatformApp.test.tsx` (Restore before the purge, no action after).
