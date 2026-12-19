@@ -10,16 +10,17 @@ import OrganizationBoundary from '../components/OrganizationBoundary';
 import OrganizationSettings from '../workspace/OrganizationSettings';
 
 const KORA = { organization_id: 'a', name: 'Kora Studio', slug: 'kora-studio', membership_role: 'owner' };
-let status = 'active';
+let status = 'active', codeRecent = false;
 const posts: { url: string; data: unknown }[] = [];
 const reply = (config: InternalAxiosRequestConfig, data: unknown) => ({ config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data } });
 beforeEach(() => {
-  sessionStorage.clear(); api.setToken('identity'); status = 'active'; posts.length = 0;
+  sessionStorage.clear(); api.setToken('identity'); status = 'active'; codeRecent = false; posts.length = 0;
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const url = String(config.url).replace(/^\/+/, '');
     if (config.method === 'post') {
       posts.push({ url, data: JSON.parse(String(config.data || '{}')) });
       if (url.endsWith('/deactivate')) status = 'deactivated';
+      if (url.endsWith('/deletion-code') && codeRecent) return Promise.reject(Object.assign(new Error('Too soon'), { config, response: { config, status: 429, statusText: 'Too Many Requests', headers: {}, data: { success: false, message: 'A code was just sent. Wait a minute before asking for another.', code: 'CONFIRMATION_CODE_RECENT', retry_at: new Date(Date.now() + 40_000).toISOString() } } }));
       if (url.endsWith('/deletion-code')) return reply(config, { expires_at: '2026-12-19T10:10:00Z', email: 'ada@example.test' });
       if (url.endsWith('/delete')) { status = 'archived'; return reply(config, { organization: { ...KORA, status, purge_after: '2027-01-18T10:00:00Z' } }); }
       if (url.endsWith('/reactivate')) { status = 'active'; return reply(config, { organization: { ...KORA, status }, plan: 'moved_to_free' }); }
@@ -87,4 +88,18 @@ it('deleting needs the organization deactivated first, then the phrase and the e
   expect(await screen.findByText(/Kora Studio is deleted\. Its data will be erased on/)).toBeInTheDocument();
   expect(posts.at(-1)).toEqual({ url: 'organizations/a/delete', data: { confirmation: 'delete kora-studio', code: '123456' } });
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Kora Studio is deactivated' })).not.toBeInTheDocument());
+});
+
+it('a code sent less than a minute ago takes the owner straight to entering it', async () => {
+  status = 'deactivated'; codeRecent = true;
+  show();
+  const section = await screen.findByRole('region', { name: 'Delete organization' });
+  fireEvent.click(within(section).getByRole('button', { name: 'Delete organization' }));
+  const phrase = screen.getByRole('alertdialog');
+  fireEvent.change(within(phrase).getByLabelText(/To confirm, type/), { target: { value: 'delete kora-studio' } });
+  fireEvent.click(within(phrase).getByRole('button', { name: 'Email me a code' }));
+  expect(await screen.findByLabelText('Confirmation code')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Send a new code in (39|40)s/ })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(within(section).getByRole('button', { name: 'Delete organization' })).toHaveFocus());
 });

@@ -504,13 +504,15 @@ The last section of Organization settings, for owners only. It has a red border 
   - After it, a toast says whether the plan continued or moved to HR Free, or that payment is needed. When payment is needed, the owner goes to Billing; otherwise to Organization settings.
 
 **Code confirmation** (`@stechad/ui/CodeConfirmDialog`), the second step of an irreversible action, after the typed phrase:
-- **Content:** the description names the email address the six-digit code went to. A hint gives the rules: 10 minutes, five tries.
+- **Content:** the description names the email address the six-digit code went to. A hint gives the rules: the time the code expires (the server's `expires_at`) and five tries.
 - **Input:** a single numeric field (`inputMode="numeric"`, `autocomplete="one-time-code"`) in monospace with wide letter spacing. It keeps only digits, and the danger button stays disabled until there are six.
-- **Focus and errors:** the code field has the initial focus, because the phrase step already asked for deliberate intent. A wrong code shows the server's message inline, clears the field and returns focus to it.
-- **Resend:** a link button, disabled with a countdown ("Send a new code in 42s") for 60 seconds after each send, matching the server's limit. After a resend, a status line says earlier codes no longer work.
+- **Focus and errors:** the code field has the initial focus, because the phrase step already asked for deliberate intent. A wrong code shows the server's message inline, clears the field and returns focus to it. On close, focus returns to the button that started the action (`returnFocus`).
+- **After success:** a failure in what follows the action (switching organization, signing out) is a toast saying to reload, never an error in the dialog, because the action already happened.
+- **Resend:** a link button, disabled with a countdown ("Send a new code in 42s") for 60 seconds after each send, matching the server's limit. When the server refuses with `retry_at`, the countdown follows that time. After a resend, a status line says earlier codes no longer work.
+- **Code still fresh:** if "Email me a code" comes back with `CONFIRMATION_CODE_RECENT`, the code sent less than a minute ago still works, so the owner goes straight to the code step, with the countdown set from `retry_at`.
 
 **Deleting an organization** (from the deactivated page only):
-- **Section:** a red-bordered "Delete organization" block below the export, so owners pass the export before reaching it.
+- **Section:** a red-bordered "Delete organization" block below the export, so owners pass the export before reaching it. In the danger zone of an active organization, the row's button keeps its danger colours while disabled, with the note saying to deactivate first.
 - **Step 1:** a typed confirmation, `delete <slug>`, with the consequences: gone at once for everyone, data erased in 30 days, billing records kept, restorable only by STECHAD support, address never reused. The action reads "Email me a code".
 - **Step 2:** the code confirmation, with the action "Delete organization".
 - **After:** a toast gives the erase date, and the owner returns to choosing an organization.

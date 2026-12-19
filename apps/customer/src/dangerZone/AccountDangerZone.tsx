@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@stechad/ui/button';
 import { notify } from '@stechad/ui/sonner';
 import TypedConfirmDialog from '@stechad/ui/TypedConfirmDialog';
@@ -18,7 +18,8 @@ export default function AccountDangerZone() {
   const { user, logout } = useAuthContext();
   const [standing, setStanding] = useState<Standing | null>(null), [loadError, setLoadError] = useState('');
   const [step, setStep] = useState<null | 'phrase' | 'code'>(null);
-  const [sent, setSent] = useState<{ confirmation: string; email: string; at: number } | null>(null);
+  const [sent, setSent] = useState<{ confirmation: string; email?: string; expiresAt?: string; resendAt?: number } | null>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let live = true;
     api.get('account/deletion').then((result) => {
@@ -31,15 +32,27 @@ export default function AccountDangerZone() {
   const blocked = !standing || standing.blocking.length > 0 || standing.platform_staff;
   const requestCode = async (confirmation: string) => {
     const result = await api.post('account/deletion-code', { confirmation });
-    setSent({ confirmation, email: (result.data as { email: string }).email, at: Date.now() });
+    const data = result.data as { email: string; expires_at: string };
+    setSent({ confirmation, email: data.email, expiresAt: data.expires_at });
+  };
+  // From the phrase step: a code sent less than a minute ago still works, so go on to enter it.
+  const startCode = async (confirmation: string) => {
+    try { await requestCode(confirmation); }
+    catch (cause) {
+      const recent = cause as { code?: string; retry_at?: string };
+      if (recent?.code !== 'CONFIRMATION_CODE_RECENT') throw cause;
+      setSent((last) => ({ ...(last?.confirmation === confirmation ? last : {}), confirmation, resendAt: recent.retry_at ? Date.parse(recent.retry_at) : undefined }));
+    }
+    setStep('code');
   };
   const remove = async (code: string) => {
     if (!sent) return;
     const result = await api.post('account/delete', { confirmation: sent.confirmation, code });
     const purgeAfter = (result.data as { account: { purge_after: string } }).account.purge_after;
     notify.success(`Your account is deleted. Your data will be erased on ${longDate(purgeAfter)}; until then STECHAD support can restore it.`);
-    // The server has already ended every session; this clears this browser.
-    await logout();
+    // The server has already ended every session; this clears this browser. The deletion already
+    // succeeded, so a failed sign-out must not show up as a deletion error in the dialog.
+    void Promise.resolve().then(logout).catch(() => notify.error("Your account is deleted, but this page couldn't sign out. Reload the page."));
   };
   const leaving = standing?.leaving.map((org) => org.name) || [];
   return <section className="workspace-section rounded-lg border border-destructive/40 p-4 md:p-6" aria-labelledby="account-danger-title">
@@ -55,7 +68,7 @@ export default function AccountDangerZone() {
         {!standing && !loadError && <p role="status" className="mt-2 text-sm text-text-muted">Checking whether your account can be deleted…</p>}
         {loadError && <p role="alert" className="mt-2 text-sm text-destructive">{loadError}</p>}
       </div>
-      <Button type="button" variant="outline" disabled={blocked} aria-describedby="delete-account-note" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={() => setStep('phrase')}>Delete account</Button>
+      <Button ref={deleteButton} type="button" variant="outline" disabled={blocked} aria-describedby="delete-account-note" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={() => setStep('phrase')}>Delete account</Button>
     </div>
     {step === 'phrase' && standing && <TypedConfirmDialog
       title="Delete your account?"
@@ -67,12 +80,12 @@ export default function AccountDangerZone() {
       ]}
       phrase={standing.phrase}
       action="Email me a code" busyAction="Sending code…"
-      onConfirm={async (typed) => { await requestCode(typed); setStep('code'); }}
+      onConfirm={startCode}
       onClose={() => setStep((current) => (current === 'phrase' ? null : current))} />}
     {step === 'code' && sent && <CodeConfirmDialog
       title="Delete your account"
-      description={`We emailed a six-digit code to ${sent.email}. Enter it to delete your account.`}
-      action="Delete account" busyAction="Deleting…" sentAt={sent.at}
+      description={`We emailed a six-digit code to ${sent.email || 'your email address'}. Enter it to delete your account.`}
+      action="Delete account" busyAction="Deleting…" resendAt={sent.resendAt} expiresAt={sent.expiresAt} returnFocus={deleteButton}
       onConfirm={remove}
       onResend={() => requestCode(sent.confirmation)}
       onClose={() => setStep(null)} />}
