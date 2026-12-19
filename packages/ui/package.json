@@ -57,6 +57,7 @@
     "./hooks/use-mobile": "./src/hooks/use-mobile.tsx",
     "./ReasonDialog": "./src/ReasonDialog.tsx",
     "./TypedConfirmDialog": "./src/TypedConfirmDialog.tsx",
+    "./CodeConfirmDialog": "./src/CodeConfirmDialog.tsx",
     "./LoadingScreen": "./src/LoadingScreen.tsx",
     "./SecretField": "./src/SecretField.tsx",
     "./PasswordInput": "./src/PasswordInput.tsx",

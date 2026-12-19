@@ -489,7 +489,7 @@ How it behaves:
 
 ## Danger zone
 
-The last section of Organization settings, for owners only. It has a red border and a red heading (`destructive`, #E53E3E), with one row per action: what the action does, then an outline button in the danger colour. Slice 2 adds **Deactivate organization**; deleting comes later.
+The last section of Organization settings, for owners only. It has a red border and a red heading (`destructive`, #E53E3E), with one row per action: what the action does, then an outline button in the danger colour. Rows: **Deactivate organization**, then **Delete organization**, whose button is disabled with a note to deactivate first, since deleting is only offered from the deactivated page.
 
 **Typed confirmation** (`@stechad/ui/TypedConfirmDialog`), for actions that are hard to undo:
 - **Content:** the title names the target. The description gives its name and code. A bullet list gives the consequences in plain words.
@@ -503,13 +503,27 @@ The last section of Organization settings, for owners only. It has a red border 
 - **Reactivate:** an ordinary confirmation, since it's easy to undo, that explains what happens to billing.
   - After it, a toast says whether the plan continued or moved to HR Free, or that payment is needed. When payment is needed, the owner goes to Billing; otherwise to Organization settings.
 
+**Code confirmation** (`@stechad/ui/CodeConfirmDialog`), the second step of an irreversible action, after the typed phrase:
+- **Content:** the description names the email address the six-digit code went to. A hint gives the rules: 10 minutes, five tries.
+- **Input:** a single numeric field (`inputMode="numeric"`, `autocomplete="one-time-code"`) in monospace with wide letter spacing. It keeps only digits, and the danger button stays disabled until there are six.
+- **Focus and errors:** the code field has the initial focus, because the phrase step already asked for deliberate intent. A wrong code shows the server's message inline, clears the field and returns focus to it.
+- **Resend:** a link button, disabled with a countdown ("Send a new code in 42s") for 60 seconds after each send, matching the server's limit. After a resend, a status line says earlier codes no longer work.
+
+**Deleting an organization** (from the deactivated page only):
+- **Section:** a red-bordered "Delete organization" block below the export, so owners pass the export before reaching it.
+- **Step 1:** a typed confirmation, `delete <slug>`, with the consequences: gone at once for everyone, data erased in 30 days, billing records kept, restorable only by STECHAD support, address never reused. The action reads "Email me a code".
+- **Step 2:** the code confirmation, with the action "Delete organization".
+- **After:** a toast gives the erase date, and the owner returns to choosing an organization.
+
 **Platform console:**
 - **Deactivated organizations:** these can still be suspended.
+- **Deleted organizations:** status reads "Deleted by owners". A "Deletes on" column gives the purge date, or "Erased <date>" once purged. Until then the action is **Restore**: a reason dialog that says nothing has been erased and that the organization comes back deactivated. After the purge there is no action.
 - **Lift suspension:** for a suspended organization its owners had deactivated, the action reads "Lift suspension" and explains that it stays deactivated.
-- **Filter:** the status filter has "Deactivated by owners".
+- **Filter:** the status filter has "Deactivated by owners" and "Deleted by owners".
 
 **Evidence, 2026-12-19** (mocked API, real components):
 - **Screenshots:** [danger zone](docs/danger-zone/settings-danger-zone.png), [deactivate confirmation](docs/danger-zone/deactivate-confirm.png), [deactivated page](docs/danger-zone/deactivated-page.png), [reactivate confirmation](docs/danger-zone/reactivate-confirm.png), [390 px](docs/danger-zone/deactivated-mobile.png).
 - **Tests:**
   - `TypedConfirmDialog.test.tsx`: focus, phrase matching, single submit, inline error.
   - `DangerZone.test.tsx`: the full deactivate, deactivated page and reactivate flow; no danger zone for administrators.
+- **Delete organization, 2026-12-19:** screenshots of the [delete section](docs/danger-zone/delete-section.png), [phrase step](docs/danger-zone/delete-phrase.png), [code step](docs/danger-zone/delete-code.png), [code step at 390 px](docs/danger-zone/delete-code-mobile.png) and the [platform console](docs/danger-zone/platform-restore.png). Tests: `CodeConfirmDialog.test.tsx` (digits only, single submit, inline error clears the code, resend countdown); `DangerZone.test.tsx` (disabled row, then phrase, code and toast); `PlatformApp.test.tsx` (Restore before the purge, no action after).

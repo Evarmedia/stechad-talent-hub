@@ -14,7 +14,15 @@ _Avoid_: Company profile, project-manager company
 
 **Deactivated organization**:
 An organization its owners have closed for now. Nothing is deleted; members lose access, and owners see a page to reactivate it, export its data or delete it. The owners' choice, unlike a suspension.
-_Avoid_: Disabled, paused, archived
+_Avoid_: Disabled, paused
+
+**Deleted organization**:
+An organization its owners have deleted (status `archived` in the API). It is gone for everyone at once; its data is erased 30 days later, and until then only STECHAD support can restore it, as deactivated.
+_Avoid_: Archived organization (in the product), removed
+
+**Confirmation code**:
+The six-digit code STECHAD emails before an irreversible action, such as deleting an organization or an account. It lasts 10 minutes and allows five tries.
+_Avoid_: OTP (that is email verification), PIN
 
 **Suspended organization**:
 An organization the platform has closed. Its owners can't undo it.

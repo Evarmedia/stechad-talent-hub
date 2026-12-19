@@ -93,6 +93,31 @@ it('requires an audit reason before an operator suspends an organization', async
   fireEvent.click(within(dialog).getByRole('button', { name:'Suspend organization' }));
   expect(await screen.findByRole('button', { name:'Reactivate Alpha' })).toBeInTheDocument();
 });
+it('support restores an organization its owners deleted, until its data is erased', async () => {
+  api.setToken('operator'); let status = 'archived';
+  const future = new Date(Date.now() + 10 * 86400000).toISOString();
+  api.api.defaults.adapter = async config => {
+    let data: unknown;
+    if (config.url === '/platform/me') data = { user: { user_id: 'operator', email: 'operator@example.test' }, roles: [], permissions: ['platform.organizations.read','platform.organizations.manage'], mfa: { enrolled: true, verified: true, assurance_expires_at: new Date(Date.now()+900000).toISOString() }, requires_mfa_enrollment: false };
+    else if (config.method === 'patch') { expect(JSON.parse(config.data)).toEqual({ status: 'deactivated', reason: 'Owner asked to undo' }); status = 'deactivated'; data = { organization: { organization_id:'org-a', status } }; }
+    else data = { organizations: [
+      { organization_id:'org-a', name:'Alpha', status, archived_at: status === 'archived' ? '2026-12-01T10:00:00Z' : null, purge_after: status === 'archived' ? future : null, purged_at: null, deactivated_at: '2026-11-30T10:00:00Z' },
+      { organization_id:'org-b', name:'Beta', status:'archived', archived_at:'2026-10-01T10:00:00Z', purge_after:'2026-10-31T10:00:00Z', purged_at:'2026-10-31T11:00:00Z' },
+    ], pagination: { total:2,total_pages:1 } };
+    return { config, data: { success:true,data }, status:200,statusText:'OK',headers:{} };
+  };
+  render(<PlatformApp />);
+  const restore = await screen.findByRole('button', { name:'Restore Alpha' });
+  expect(screen.getAllByText('Deleted by owners')).not.toHaveLength(0);
+  expect(screen.getByText(/^Erased /)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name:/Beta/ })).not.toBeInTheDocument();
+  fireEvent.click(restore);
+  const dialog = screen.getByRole('alertdialog');
+  expect(within(dialog).getByText(/nothing has been erased yet/)).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value:'Owner asked to undo' } });
+  fireEvent.click(within(dialog).getByRole('button', { name:'Restore organization' }));
+  expect(await screen.findByRole('button', { name:'Suspend Alpha' })).toBeInTheDocument();
+});
 it('super admins grant a catalog role explicitly and can revoke it', async () => {
   api.setToken('super'); let granted = false; let revoked = false;
   api.api.defaults.adapter = async config => {

@@ -1,7 +1,7 @@
 import type { InternalAxiosRequestConfig } from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../hooks/useAuthContext';
 import api from '@stechad/platform-client/apiService';
@@ -20,12 +20,15 @@ beforeEach(() => {
     if (config.method === 'post') {
       posts.push({ url, data: JSON.parse(String(config.data || '{}')) });
       if (url.endsWith('/deactivate')) status = 'deactivated';
+      if (url.endsWith('/deletion-code')) return reply(config, { expires_at: '2026-12-19T10:10:00Z', email: 'ada@example.test' });
+      if (url.endsWith('/delete')) { status = 'archived'; return reply(config, { organization: { ...KORA, status, purge_after: '2027-01-18T10:00:00Z' } }); }
       if (url.endsWith('/reactivate')) { status = 'active'; return reply(config, { organization: { ...KORA, status }, plan: 'moved_to_free' }); }
       return reply(config, { organization: { ...KORA, status } });
     }
     if (url.endsWith('/exports')) return reply(config, { exports: [], next_request_at: null });
     if (url === 'organizations/a') return reply(config, { organization: { ...KORA, status }, can_manage: true });
     const organization = { ...KORA, status, deactivated_at: status === 'deactivated' ? '2026-12-19T10:00:00Z' : null };
+    if (status === 'archived') return reply(config, { user: { user_id: 'u1', email: 'ada@example.test', role: null, effective_permissions: [] }, organizations: [], active_organization_id: null, features: [] });
     return reply(config, { user: { user_id: 'u1', email: 'ada@example.test', role: status === 'active' ? 'admin' : null, effective_permissions: [] }, organizations: [organization], active_organization_id: 'a', features: [] });
   };
 });
@@ -60,4 +63,28 @@ it('members and administrators see no danger zone', async () => {
     expect(await screen.findByRole('heading', { name: 'Organization details' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Danger zone' })).not.toBeInTheDocument();
   } finally { KORA.membership_role = 'owner'; }
+});
+
+it('deleting needs the organization deactivated first, then the phrase and the emailed code', async () => {
+  show();
+  const zone = await screen.findByRole('region', { name: 'Danger zone' });
+  expect(within(zone).getByRole('button', { name: 'Delete organization' })).toBeDisabled();
+  expect(within(zone).getByText(/Deactivate it first/)).toBeInTheDocument();
+
+  status = 'deactivated';
+  cleanup(); show();
+  const section = await screen.findByRole('region', { name: 'Delete organization' });
+  fireEvent.click(within(section).getByRole('button', { name: 'Delete organization' }));
+  const phrase = screen.getByRole('alertdialog');
+  expect(within(phrase).getByText(/Billing records are kept/)).toBeInTheDocument();
+  fireEvent.change(within(phrase).getByLabelText(/To confirm, type/), { target: { value: 'delete kora-studio' } });
+  fireEvent.click(within(phrase).getByRole('button', { name: 'Email me a code' }));
+  const code = await screen.findByLabelText('Confirmation code');
+  expect(screen.getByText(/We emailed a six-digit code to ada@example.test/)).toBeInTheDocument();
+  expect(posts.at(-1)).toEqual({ url: 'organizations/a/deletion-code', data: { confirmation: 'delete kora-studio' } });
+  fireEvent.change(code, { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete organization' }));
+  expect(await screen.findByText(/Kora Studio is deleted\. Its data will be erased on/)).toBeInTheDocument();
+  expect(posts.at(-1)).toEqual({ url: 'organizations/a/delete', data: { confirmation: 'delete kora-studio', code: '123456' } });
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Kora Studio is deactivated' })).not.toBeInTheDocument());
 });

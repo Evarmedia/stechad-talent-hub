@@ -23,6 +23,10 @@ type PageDefinition = {
   createGrant?: boolean;
   action?: { permission: string; method: 'PATCH' | 'DELETE'; label: (row: Row) => string; available?: (row: Row) => boolean; confirmation: (row: Row) => Confirmation };
 };
+const longDate = (value: unknown) => new Date(String(value)).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+// A deleted organization can be restored until its purge date, unless it has already been erased.
+const restorable = (row: Row) => !row.purged_at && !!row.purge_after && Date.parse(String(row.purge_after)) > Date.now();
+const ORGANIZATION_STATUS: Record<string, string> = { active: 'Active', suspended: 'Suspended', deactivated: 'Deactivated by owners', archived: 'Deleted by owners' };
 const pages: PageDefinition[] = [
   { view: "products", label: "Products", permission: "platform.products.read", key: "products", id: "product_key", columns: [] },
   { view: "billing", label: "Billing", permission: "platform.billing.read", key: "plans", id: "plan_id", columns: [] },
@@ -30,14 +34,17 @@ const pages: PageDefinition[] = [
   { view: "sales", label: "Demo requests", permission: "platform.sales.read", key: "requests", id: "request_id", columns: [] },
   {
     view: 'organizations', label: 'Organizations', permission: 'platform.organizations.read', key: 'organizations', id: 'organization_id',
-    columns: [['name','Name'],['slug','Slug'],['status','Status'],['active_member_count','Active members'],['owner_count','Owners'],['created_at','Created']],
+    columns: [['name','Name'],['slug','Slug'],['status','Status'],['active_member_count','Active members'],['owner_count','Owners'],['created_at','Created'],['purge_after','Deletes on']],
     filter: { label: 'Search', parameter: 'search', status: true },
     action: {
       permission: 'platform.organizations.manage', method: 'PATCH',
       // Owners can deactivate their own organization; the platform can still suspend it. Lifting that
-      // suspension returns it to deactivated, so the action says so.
-      label: row => `${row.status === 'suspended' ? (row.deactivated_at ? 'Lift suspension of' : 'Reactivate') : 'Suspend'} ${row.name}`,
+      // suspension returns it to deactivated, so the action says so. An organization its owners
+      // deleted can only be restored, until its data is erased.
+      available: row => row.status !== 'archived' || restorable(row),
+      label: row => `${row.status === 'archived' ? 'Restore' : row.status === 'suspended' ? (row.deactivated_at ? 'Lift suspension of' : 'Reactivate') : 'Suspend'} ${row.name}`,
       confirmation: row => {
+        if (row.status === 'archived') return { title: 'Restore organization', description: `Restore ${row.name}? Its owners deleted it${row.archived_at ? ` on ${longDate(row.archived_at)}` : ''}, and nothing has been erased yet. It comes back deactivated: its owners are emailed and can reactivate it, and members have no access until they do.`, payload: { status: 'deactivated' } };
         if (row.status !== 'suspended') return { title: 'Suspend organization', description: `Suspend ${row.name}? Suspension removes access to this organization's workspace${row.status === 'deactivated' ? ', including for its owners, who deactivated it and can no longer reactivate it' : ''}. Other organizations remain available.`, payload: { status: 'suspended' } };
         if (row.deactivated_at) return { title: 'Lift suspension', description: `Lift the suspension of ${row.name}? Its owners had deactivated it, so it stays deactivated: owners get their reactivate and export options back, and members still have no access.`, payload: { status: 'active' } };
         return { title: 'Reactivate organization', description: `Reactivate ${row.name}? Members regain access to this organization's workspace. Other organizations remain available.`, payload: { status: 'active' } };
@@ -126,7 +133,10 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
   const navigate = (next: View) => { setView(next); setPage(1); setSearch(''); setQuery(''); setStatus(''); };
   const value = (row: Row, key: string) => {
     const entry = row[key];
+    if (key === 'purge_after' && row.purged_at) return `Erased ${longDate(row.purged_at)}`;
     if (entry === undefined || entry === null || entry === '') return '—';
+    if (key === 'purge_after') return longDate(entry);
+    if (definition?.view === 'organizations' && key === 'status') return ORGANIZATION_STATUS[String(entry)] || String(entry);
     if (typeof entry === 'boolean') return entry ? 'Yes' : 'No';
     if (key.endsWith('_at')) return new Date(String(entry)).toLocaleString();
     if (Array.isArray(entry)) return entry.join(', ');
@@ -136,7 +146,7 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
   return <div className="space-y-6"><nav aria-label="Platform administration" className="flex flex-wrap gap-2 border-b pb-4">{allowed.map(item => <a key={item.view} href={`?view=${item.view}`} aria-current={view === item.view ? 'page' : undefined} className={`rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${view === item.view ? 'bg-primary text-white hover:bg-primary/90' : 'text-foreground'}`} onClick={event => { event.preventDefault(); navigate(item.view); }}>{item.label}</a>)}</nav>
     {view === "products" ? <PlatformProducts identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'billing' ? <PlatformBilling identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'support' ? <PlatformSupport identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'sales' ? <PlatformSales identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">{definition?.label || 'Platform access'}</h1></CardHeader><CardContent className="space-y-4">
       {definition?.createGrant && canManage && <Button onClick={() => setGrantOpen(true)}>Grant platform role</Button>}
-      {!!definition?.filter && <form noValidate className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setPage(1); }}><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="platform-search">{definition.filter.label}</Label><div className="flex gap-2"><Input id="platform-search" value={search} onChange={event => setSearch(event.target.value)} />{search && <Button type="button" variant="ghost" onClick={() => { setSearch(''); setQuery(''); setPage(1); document.getElementById('platform-search')?.focus(); }}>Clear search</Button>}</div></div>{definition.filter.status && <div className="space-y-2"><Label htmlFor="platform-status">Status</Label><select id="platform-status" className="h-10 rounded-md border px-3 text-sm focus-visible:outline-primary" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>{definition.view === 'organizations' && <option value="deactivated">Deactivated by owners</option>}</select></div>}<Button>Search</Button></form>}
+      {!!definition?.filter && <form noValidate className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setPage(1); }}><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="platform-search">{definition.filter.label}</Label><div className="flex gap-2"><Input id="platform-search" value={search} onChange={event => setSearch(event.target.value)} />{search && <Button type="button" variant="ghost" onClick={() => { setSearch(''); setQuery(''); setPage(1); document.getElementById('platform-search')?.focus(); }}>Clear search</Button>}</div></div>{definition.filter.status && <div className="space-y-2"><Label htmlFor="platform-status">Status</Label><select id="platform-status" className="h-10 rounded-md border px-3 text-sm focus-visible:outline-primary" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>{definition.view === 'organizations' && <><option value="deactivated">Deactivated by owners</option><option value="archived">Deleted by owners</option></>}</select></div>}<Button>Search</Button></form>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {loading && <p role="status">Loading {definition?.label.toLowerCase()}…</p>}
       <div className="min-h-40 overflow-x-auto rounded-md border" tabIndex={0} role="region" aria-label={`${definition?.label || 'Platform'} table`}><table aria-label={definition?.label} className="w-full text-left text-sm"><thead className="bg-muted"><tr>{definition?.columns.map(([key, label]) => <th key={key} className="p-3 font-medium" scope="col">{label}</th>)}{canManage && <th scope="col" className="p-3">Actions</th>}</tr></thead><tbody>{items.map((row, index) => <tr key={String(row[definition?.id || ''] || index)} className="border-t">{definition?.columns.map(([key]) => <td key={key} className="max-w-sm whitespace-normal break-words p-3 align-top">{value(row,key)}</td>)}{canManage && <td className="p-3 align-top">{(!definition.action.available || definition.action.available(row)) && <Button variant="outline" onClick={() => requestAction(row)}>{definition.action.label(row)}</Button>}</td>}</tr>)}</tbody></table>{!loading && !error && items.length === 0 && <p className="p-6 text-sm">{query || status ? 'No matching results. Clear filters to try again.' : 'No records to display.'}</p>}</div>

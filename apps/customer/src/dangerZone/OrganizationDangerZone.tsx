@@ -19,6 +19,10 @@ export default function OrganizationDangerZone({ organization }: { organization:
         <div className="max-w-prose"><p className="font-semibold">Deactivate organization</p><p className="mt-1 text-sm text-text-muted">Members lose access until an owner reactivates it. Nothing is deleted. Renewal stops and saved cards are removed.</p></div>
         <Button type="button" variant="outline" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={() => setDeactivating(true)}>Deactivate organization</Button>
       </li>
+      <li className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+        <div className="max-w-prose"><p className="font-semibold">Delete organization</p><p id="delete-organization-note" className="mt-1 text-sm text-text-muted">Removes it for everyone and erases its data after 30 days. Deactivate it first: deleting is available from the deactivated page.</p></div>
+        <Button type="button" variant="outline" disabled aria-describedby="delete-organization-note">Delete organization</Button>
+      </li>
     </ul>
     {deactivating && <TypedConfirmDialog
       title={`Deactivate ${organization.name}?`}
