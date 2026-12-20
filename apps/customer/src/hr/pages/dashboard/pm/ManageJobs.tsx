@@ -1,5 +1,6 @@
 
 import { JobDetailsDialog } from "../../../components/JobDetailsDialog";
+import JobDraftAssist from "../../../components/JobDraftAssist";
 import { Button } from "@stechad/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@stechad/ui/dialog";
@@ -336,6 +337,11 @@ const ManageJobs = () => {
                 />
               </div>
             </div>
+
+            <JobDraftAssist
+              fields={{ title: editForm.title, company: editForm.company, location: editForm.location, job_type: editForm.employment_type, experience_level: editForm.experience_level }}
+              onUse={draft => setEditForm(prev => ({ ...prev, description: draft.description, responsibilities: draft.responsibilities.join("\n"), requirements: draft.requirements.join("\n") }))}
+            />
 
             <div>
               <Label htmlFor="description">Description</Label>

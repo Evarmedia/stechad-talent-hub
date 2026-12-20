@@ -16,6 +16,7 @@ import { toast } from "@stechad/ui/hooks/use-toast";
 import { useDataContext } from "../../../hooks/useDataContext";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { PublicJobOption } from "../../../components/PublicJobOption";
+import JobDraftAssist from "../../../components/JobDraftAssist";
 import React, { useState } from "react";
 
 const ALL_SKILLS = [
@@ -191,6 +192,12 @@ const PostJob = () => {
                 <Input name="salary" value={form.salary} onChange={handleChange} />
               </div>
             </div>
+
+            <JobDraftAssist
+              fields={{ title: form.title, company: form.company, location: form.location, job_type: form.employment_type, experience_level: form.experience_level, skills: form.skills_required }}
+              skillOptions={ALL_SKILLS}
+              onUse={draft => setForm(f => ({ ...f, description: draft.description, responsibilities: draft.responsibilities.join("\n"), requirements: draft.requirements.join("\n"), skills_required: draft.skills.length ? draft.skills : f.skills_required }))}
+            />
 
             <div>
               <Label>Description <span className="text-red-700">*</span></Label>

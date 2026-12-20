@@ -579,3 +579,18 @@ The customer app can be installed to the home screen on Android (Chrome, Edge, S
   - `PlatformAI.test.tsx`: read-only view; saving the whole record with the fallback order and a reason; a blank cap is refused before the dialog.
   - `OrganizationAI.test.tsx`: an owner turns AI off; members have no switch; plans without AI.
   - `PlatformBilling.test.tsx`: a new plan sends its AI request cap.
+
+## Draft with AI (job posts)
+
+`apps/customer/src/hr/components/JobDraftAssist.tsx`, on the Post Job form and in the Manage Jobs edit dialog, just above Description.
+- **Edit dialog:** it has no skills field, so a draft there fills the description, responsibilities and requirements only.
+- **When it shows:** only when the organization's plan includes AI and the organization hasn't turned AI off (`GET organizations/:id/ai`). If that check fails, the form works as before without it.
+- **Layout:** a dashed box with an optional "Anything to include?" line and an outline **Draft with AI** button. Below it, a hint says what gets drafted, or "Enter a job title first" (the button stays disabled until there's a title).
+- **Input:** the title plus whatever is filled in: company, location, job type, experience level, chosen skills (Post Job only), the notes line, and the Post Job skill list as the allowed skills.
+- **Preview:** a dialog titled "AI draft: <title>". The description gives the reminder: "AI can get things wrong or miss details. Check the draft and edit it before you post." "Drafting…" shows while it works. Below that come the description, the responsibilities and requirements as bullets, and the skills.
+- **Actions:** **Cancel**, **Try again** (a new draft, counted as another AI request) and **Use this draft**. A draft cancelled while it's being made still counts if the server finished it.
+  - Using the draft replaces the description, responsibilities and requirements, one item per line.
+  - On Post Job it also replaces the skills, if the draft suggested any.
+  - Nothing is saved or posted until the recruiter submits the form as usual.
+- **Errors:** the server's message shows inside the dialog. That covers the allowance being used up (paid plans also see "Upgrade your plan for more"), AI paused, and AI unavailable. **Use this draft** stays disabled.
+- **Evidence, 2026-12-20** (mocked API, real component, headless Chrome): [button](docs/ai/job-draft-button.png), [no title yet](docs/ai/job-draft-no-title.png), [preview](docs/ai/job-draft-preview.png), [allowance used up](docs/ai/job-draft-quota.png), [390 px](docs/ai/job-draft-mobile.png). `JobDraftAssist.test.tsx` covers drafting from the filled fields, Try again, using the draft only when asked, the title requirement, the quota message, and staying hidden without AI.
