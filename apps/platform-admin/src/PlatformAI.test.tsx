@@ -57,3 +57,14 @@ it('refuses a blank cap before asking for a reason', async () => {
   expect(cap).toHaveFocus();
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
+
+it('focuses the first invalid field in page order', async () => {
+  api.setToken('ai-manager');
+  api.api.defaults.adapter = async config => ok(config, view()) as never;
+  render(<PlatformAI identity={identity(['platform.ai.read', 'platform.ai.manage'])} onAuthorizationChanged={() => {}} />);
+  const price = await screen.findAllByLabelText('Input, $ per 1M tokens');
+  fireEvent.change(screen.getByLabelText('Requests per organization a month, Preserved legacy HR'), { target: { value: '' } });
+  fireEvent.change(price[1], { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save AI settings' }));
+  await waitFor(() => expect(price[1]).toHaveFocus());
+});

@@ -48,12 +48,15 @@ export default function PlatformAI({ identity, onAuthorizationChanged }: { ident
   const setProvider = (key: string, change: Partial<AiSettings['providers'][string]>) => setDraft(current => current && ({ ...current, providers: { ...current.providers, [key]: { ...current.providers[key], ...change } } }));
   const moveEarlier = (key: string) => { if (!draft) return; const order = fallbacks(draft), at = order.indexOf(key); [order[at - 1], order[at]] = [order[at], order[at - 1]]; set({ fallback_order: order }); };
   const numeric = (id: string, label: string, value: number, onChange: (value: number) => void, step = '1') => <div className="space-y-2"><Label htmlFor={id}>{label}</Label><Input id={id} type="number" min="0" step={step} value={Number.isFinite(value) ? value : ''} aria-invalid={invalid === id} onChange={event => onChange(event.target.value === '' ? NaN : Number(event.target.value))} /></div>;
+  // Fields in the order they appear on the page, so focus goes to the first invalid one shown.
   const check = () => {
-    if (!draft) return false;
-    const fields: [string, number, boolean][] = [['ai-spend-cap', draft.spend_cap_usd, false], ['ai-default-cap', draft.default_cap, true], ['ai-legacy-cap', draft.legacy_cap, true],
-      ...Object.entries(draft.providers).flatMap(([key, provider]) => (['fast', 'smart'] as const).flatMap(slot => [[`ai-${key}-${slot}-input`, provider[slot].input_usd_per_mtok, false], [`ai-${key}-${slot}-output`, provider[slot].output_usd_per_mtok, false]] as [string, number, boolean][]))];
-    const bad = Object.entries(draft.providers).flatMap(([key, provider]) => (['fast', 'smart'] as const).filter(slot => !/^[\w.:/-]{1,100}$/.test(provider[slot].model)).map(slot => `ai-${key}-${slot}-model`))[0]
-      || fields.find(([, value, whole]) => !Number.isFinite(value) || value < 0 || (whole && !Number.isInteger(value)))?.[0];
+    if (!draft || !data) return false;
+    const ok = (value: number, whole = false) => Number.isFinite(value) && value >= 0 && (!whole || Number.isInteger(value));
+    const fields: [string, boolean][] = [
+      ...data.providers.filter(provider => draft.providers[provider.key]).flatMap(({ key }) => (['fast', 'smart'] as const).flatMap(slot => { const value = draft.providers[key][slot]; return [[`ai-${key}-${slot}-model`, /^[\w.:/-]{1,100}$/.test(value.model)], [`ai-${key}-${slot}-input`, ok(value.input_usd_per_mtok)], [`ai-${key}-${slot}-output`, ok(value.output_usd_per_mtok)]] as [string, boolean][]; })),
+      ['ai-spend-cap', ok(draft.spend_cap_usd)], ['ai-default-cap', ok(draft.default_cap, true)], ['ai-legacy-cap', ok(draft.legacy_cap, true)],
+    ];
+    const bad = fields.find(([, valid]) => !valid)?.[0];
     if (bad) { setInvalid(bad); document.getElementById(bad)?.focus(); return false; }
     setInvalid(''); return true;
   };
