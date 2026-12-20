@@ -19,7 +19,7 @@ export type AiSettings = {
 type Usage = { requests: number; cost_usd: number };
 export type AiView = {
   settings: AiSettings;
-  providers: { key: string; name: string; capabilities: string[]; configured: boolean }[];
+  providers: { key: string; name: string; capabilities: string[]; configured: boolean; models?: string[] | null }[];
   spend: { month_start: string; spent_usd: number; cap_usd: number };
   usage: { requests: number; failed: number; fell_back: number; by_provider: (Usage & { provider_key: string | null })[]; by_task: (Usage & { task_key: string })[] };
 };
@@ -82,9 +82,12 @@ export default function PlatformAI({ identity, onAuthorizationChanged }: { ident
           </section>
           <div className="grid gap-4 lg:grid-cols-3">{data.providers.filter(provider => draft.providers[provider.key]).map(provider => <fieldset key={provider.key} className="space-y-3 rounded-md border p-4"><legend className="px-1 font-semibold">{provider.name}</legend>
             <p className={`text-sm ${provider.configured ? '' : 'text-destructive'}`}>{provider.configured ? 'Key configured' : 'Key not set in the server environment'}</p>
+            {provider.models?.length ? <p className="text-xs text-muted-foreground">Models this key can see. A listed model can still be refused; failed requests show in This month.</p> : provider.configured ? <p className="text-xs text-muted-foreground">The model list couldn't be loaded, so type the model name.</p> : null}
             <label className="flex gap-3 text-sm"><input type="checkbox" checked={draft.providers[provider.key].enabled} onChange={event => setProvider(provider.key, { enabled: event.target.checked })} />Use this provider</label>
             {(['fast', 'smart'] as const).map(slot => { const value = draft.providers[provider.key][slot], update = (change: Partial<Slot>) => setProvider(provider.key, { [slot]: { ...value, ...change } }); return <div key={slot} className="space-y-2">
-              <div className="space-y-2"><Label htmlFor={`ai-${provider.key}-${slot}-model`}>{slotLabel[slot]}</Label><Input id={`ai-${provider.key}-${slot}-model`} value={value.model} maxLength={100} aria-invalid={invalid === `ai-${provider.key}-${slot}-model`} onChange={event => update({ model: event.target.value.trim() })} /></div>
+              <div className="space-y-2"><Label htmlFor={`ai-${provider.key}-${slot}-model`}>{slotLabel[slot]}</Label>{provider.models?.length
+                ? <select id={`ai-${provider.key}-${slot}-model`} className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={value.model} aria-invalid={invalid === `ai-${provider.key}-${slot}-model`} onChange={event => update({ model: event.target.value })}>{(provider.models.includes(value.model) ? provider.models : [value.model, ...provider.models]).map(model => <option key={model} value={model}>{provider.models!.includes(model) ? model : `${model} (not offered for this key)`}</option>)}</select>
+                : <Input id={`ai-${provider.key}-${slot}-model`} value={value.model} maxLength={100} aria-invalid={invalid === `ai-${provider.key}-${slot}-model`} onChange={event => update({ model: event.target.value.trim() })} />}</div>
               <div className="grid grid-cols-2 gap-2">{numeric(`ai-${provider.key}-${slot}-input`, 'Input, $ per 1M tokens', value.input_usd_per_mtok, input => update({ input_usd_per_mtok: input }), 'any')}{numeric(`ai-${provider.key}-${slot}-output`, 'Output, $ per 1M tokens', value.output_usd_per_mtok, output => update({ output_usd_per_mtok: output }), 'any')}</div>
             </div>; })}
           </fieldset>)}</div>
