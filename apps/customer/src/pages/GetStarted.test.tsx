@@ -7,6 +7,7 @@ import api from "@stechad/platform-client/apiService";
 import { AuthProvider } from "../hooks/useAuthContext";
 import OrganizationBoundary from "../components/OrganizationBoundary";
 import GetStarted from "./GetStarted";
+import { TERMS_VERSION } from "../lib/terms";
 
 // A small in-memory backend for the business sign-up journey.
 let server: { trialUsed?: boolean; trialStarts?: boolean; failSetup?: number; pending?: string | null; verified: boolean; organizations: { organization_id: string; name: string; membership_role?: string }[]; calls: { method: string; url: string; body: unknown; organization?: string }[]; joinRequests: { request_id: string; status: string; organization: { name: string } }[] };
@@ -71,7 +72,7 @@ it("creates a business account with its company, verifies email and lands in the
   fireEvent.click(agreement);
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   await screen.findByRole("heading", { name: "Check your email" });
-  expect(server.calls.find((call) => call.url === "auth/signup")?.body).toMatchObject({ role: "account", email: "ada@example.test", first_name: "Ada", company_name: "Kora Studio", accept_terms: true, terms_version: 1 });
+  expect(server.calls.find((call) => call.url === "auth/signup")?.body).toMatchObject({ role: "account", email: "ada@example.test", first_name: "Ada", company_name: "Kora Studio", accept_terms: true, terms_version: TERMS_VERSION });
   expect(server.calls.find((call) => call.url === "auth/send-otp")?.body).toEqual({ email: "ada@example.test", purpose: "email_verification" });
   expect(setupCalls()).toHaveLength(0);
   const watch = headingsSeen();

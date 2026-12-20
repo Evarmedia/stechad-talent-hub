@@ -38,10 +38,11 @@ it('generates the plan key from the plan name instead of asking for it', async (
   expect(screen.queryByRole('textbox', { name: 'Plan key' })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'HR Pro' } });
   expect(screen.getByText('hr_pro')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/AI requests per organization a month/), { target: { value: '200' } });
   fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Launch the Pro plan' } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' }));
   await waitFor(() => expect(posts).toHaveLength(1));
-  expect(posts[0]).toMatchObject({ plan_key: 'hr_pro', name: 'HR Pro', version: 1 });
+  expect(posts[0]).toMatchObject({ plan_key: 'hr_pro', name: 'HR Pro', version: 1, features: { 'hr.ai': { enabled: true, included_units: 200, unit_amount_minor: 0 } } });
 });
 it('refuses a new plan whose name matches an existing plan key', async () => {
   const posts: unknown[] = []; showPlans(posts);

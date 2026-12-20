@@ -6,6 +6,7 @@ import type { InternalAxiosRequestConfig } from "axios";
 import api from "@stechad/platform-client/apiService";
 import { AuthProvider } from "../hooks/useAuthContext";
 import TalentSignup from "./TalentSignup";
+import { TERMS_VERSION } from "../lib/terms";
 
 let signups: Record<string, unknown>[];
 let stechadPublished = false;
@@ -38,7 +39,7 @@ it("asks talent to agree to the Terms and Privacy Policy before creating the acc
   fireEvent.click(screen.getByRole("checkbox", { name: /I agree to the Terms and Conditions and Privacy Policy/ }));
   fireEvent.click(screen.getByRole("button", { name: "Sign Up" }));
   await screen.findByRole("heading", { name: "Onboarding" });
-  expect(signups[0]).toMatchObject({ role: "talent", email: "tal@example.test", accept_terms: true, terms_version: 1 });
+  expect(signups[0]).toMatchObject({ role: "talent", email: "tal@example.test", accept_terms: true, terms_version: TERMS_VERSION });
   expect(signups[0]).not.toHaveProperty("referral_code");
 });
 

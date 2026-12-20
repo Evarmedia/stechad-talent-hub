@@ -20,6 +20,7 @@ beforeEach(() => {
       { membership_id: 'm1', user_id: 'u1', status: 'active', membership_role: 'owner', user: { email: 'ada@example.test', first_name: 'Ada' } },
       { membership_id: 'm2', user_id: 'u2', status: 'removed', membership_role: 'member', user: null },
     ] });
+    if (url.endsWith('/ai')) return reply(config, { enabled: true, can_manage: true, platform_enabled: true, included: true, allowance: null });
     if (url.endsWith('/join-code')) return reply(config, { enabled: false, code: null });
     if (url.endsWith('/join-requests')) return reply(config, { requests: [] });
     return reply(config, { user: { user_id: 'u1', email: 'ada@example.test', role: 'admin', effective_permissions: [] }, organizations: [KORA], active_organization_id: 'a', features: [] });

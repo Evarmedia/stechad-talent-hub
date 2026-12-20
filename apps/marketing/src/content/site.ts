@@ -89,9 +89,10 @@ export const pricing = {
     'hr.recruitment': 'Job posts and hiring',
     'hr.projects': 'Projects',
     'hr.analytics': 'Analytics',
+    'hr.ai': 'AI features',
     'hr.chat': 'Messages',
   } as Record<string, string>,
-  meters: { 'hr.recruitment': 'job posts', 'hr.projects': 'projects' } as Record<string, string>,
+  meters: { 'hr.recruitment': 'job posts', 'hr.projects': 'projects', 'hr.ai': 'AI requests' } as Record<string, string>,
   faq: [
     { q: 'What is a seat?', a: 'A seat is one person with access to HR. People in your organization who do not use HR do not need a seat.' },
     { q: 'Do I need a card to start?', a: 'No. HR Free needs no payment. Paid plans are paid by card or bank transfer through Paystack, Flutterwave or FairsurePay when you choose them.' },
