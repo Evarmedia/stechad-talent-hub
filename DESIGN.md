@@ -553,3 +553,29 @@ The customer app can be installed to the home screen on Android (Chrome, Edge, S
 - **Not now** or the close button hides it for 30 days. Declining the browser's dialog counts as Not now.
 - **Never again** once the app is installed: Chrome stops offering, the `appinstalled` event and an accepted install are remembered, and opening the installed app marks this device as installed.
 - State lives in this browser's `localStorage` (`stechad.install.*`); nothing goes to the server.
+
+## AI settings
+
+**Platform console → AI** (`apps/platform-admin/src/PlatformAI.tsx`, `?view=ai`): shown with `platform.ai.read`. Only `platform.ai.manage` (super admins) can change it; for everyone else the form is disabled, with a note saying so.
+- **This month:** spend against the cap, request, failure and fallback counts, and two small tables of requests and cost by provider and by feature. Once the cap is reached, a red line says AI is paused for everyone until next month.
+- **Providers:** a master switch, the primary provider, and the fallback switch with its order. **Move up** reorders the providers after the primary.
+- **Provider cards:** one per provider. Each says whether its key is set in the server environment (red when it isn't) and has a "Use this provider" switch. It also has a fast and a smart model, each with input and output prices in $ per 1M tokens. Prices only feed the spend estimate.
+- **Caps:** the monthly spend cap (USD), the request cap for plans without their own limit, and the request cap for Preserved legacy HR.
+- **Saving:** invalid fields are caught before the reason dialog, with focus on the first bad field and one inline message. **Save AI settings** opens a reason dialog and sends the whole record. **Discard changes** restores the saved values. Both stay disabled until something changes.
+
+**Plan editor:** the `hr.ai` feature has one field, "AI requests per organization a month". Leaving it blank applies the platform default cap. AI requests never take an overage price, and the server refuses one.
+
+**Organization settings → AI features** (`apps/customer/src/workspace/OrganizationAI.tsx`), visible to every member, after Organization details:
+- **Content:** a short explanation that a person reviews every result and that providers are listed in the Privacy Policy. Then the state in one line: on, off, paused by STECHAD, or not in your plan.
+- **Usage:** requests used against the allowance, with the reset date, when billing is enforced.
+- **Switch:** owners and admins get **Turn off / Turn on AI features**, which opens a confirmation without a reason. Members and plans without AI get no button.
+- **Billing page:** AI requests are left out of the billing page's "Usage this period" list, since they are capped, not billed, and shown here instead.
+
+**Privacy Policy:** a new "AI features" section names Google (Gemini), Groq and Anthropic (Claude), and covers fallback between them, no training on your data, the 12-month request log without content, and human review. `TERMS_VERSION` is 2 in the customer app, the marketing site and the backend.
+
+**Evidence, 2026-12-20** (mocked API, real components, headless Chrome):
+- **Screenshots:** [platform AI](docs/ai/platform-ai.png), [read-only](docs/ai/platform-ai-viewer.png), [spend cap reached](docs/ai/platform-ai-capped.png), [390 px](docs/ai/platform-ai-mobile.png), [organization switch](docs/ai/org-ai.png), [member, AI off](docs/ai/org-ai-member.png), [plan without AI](docs/ai/org-ai-free.png).
+- **Tests:**
+  - `PlatformAI.test.tsx`: read-only view; saving the whole record with the fallback order and a reason; a blank cap is refused before the dialog.
+  - `OrganizationAI.test.tsx`: an owner turns AI off; members have no switch; plans without AI.
+  - `PlatformBilling.test.tsx`: a new plan sends its AI request cap.

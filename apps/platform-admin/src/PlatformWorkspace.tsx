@@ -3,6 +3,7 @@ import { isAuthorizationChange } from './authorizationChange';
 import PlatformBilling from "./billing/PlatformBilling";
 import PlatformSupport from "./PlatformSupport";
 import PlatformSales from "./PlatformSales";
+import PlatformAI from "./PlatformAI";
 import GrantDialog from "./GrantDialog";
 import ReasonDialog from "@stechad/ui/ReasonDialog";
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,7 +15,7 @@ import api from '@stechad/platform-client/apiService';
 import { notify } from '@stechad/ui/sonner';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import type { PlatformIdentity } from './PlatformApp';
-type View = 'billing' | 'support' | 'sales' | 'products' | 'organizations' | 'users' | 'grants' | 'roles' | 'audit-log';
+type View = 'billing' | 'support' | 'sales' | 'ai' | 'products' | 'organizations' | 'users' | 'grants' | 'roles' | 'audit-log';
 type Row = Record<string, string | number | boolean | string[] | Record<string, unknown>>;
 type Confirmation = { title: string; description: string; payload?: Record<string, unknown> };
 type PageDefinition = {
@@ -32,6 +33,7 @@ const pages: PageDefinition[] = [
   { view: "billing", label: "Billing", permission: "platform.billing.read", key: "plans", id: "plan_id", columns: [] },
   { view: "support", label: "Support access", permission: "platform.support.read", key: "grants", id: "grant_id", columns: [] },
   { view: "sales", label: "Demo requests", permission: "platform.sales.read", key: "requests", id: "request_id", columns: [] },
+  { view: "ai", label: "AI", permission: "platform.ai.read", key: "settings", id: "settings_key", columns: [] },
   {
     view: 'organizations', label: 'Organizations', permission: 'platform.organizations.read', key: 'organizations', id: 'organization_id',
     columns: [['name','Name'],['slug','Slug'],['status','Status'],['active_member_count','Active members'],['owner_count','Owners'],['created_at','Created'],['purge_after','Deletes on']],
@@ -100,10 +102,10 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
   useEffect(() => {
     const request = ++sequence.current;
     setItems([]); setLoading(true); setError('');
-    if (view === "products" || view === 'billing' || view === 'support' || view === 'sales') {
+    if (view === "products" || view === 'billing' || view === 'support' || view === 'sales' || view === 'ai') {
       // These tabs load their own data; the chosen organization (?organization=) carries across them.
       const params = new URLSearchParams({ view }), organization = new URLSearchParams(window.location.search).get('organization');
-      if (organization && view !== 'sales') params.set('organization', organization);
+      if (organization && view !== 'sales' && view !== 'ai') params.set('organization', organization);
       window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
       setLoading(false); return;
     }
@@ -149,7 +151,7 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
     return String(entry);
   };
   return <div className="space-y-6"><nav aria-label="Platform administration" className="flex flex-wrap gap-2 border-b pb-4">{allowed.map(item => <a key={item.view} href={`?view=${item.view}`} aria-current={view === item.view ? 'page' : undefined} className={`rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${view === item.view ? 'bg-primary text-white hover:bg-primary/90' : 'text-foreground'}`} onClick={event => { event.preventDefault(); navigate(item.view); }}>{item.label}</a>)}</nav>
-    {view === "products" ? <PlatformProducts identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'billing' ? <PlatformBilling identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'support' ? <PlatformSupport identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'sales' ? <PlatformSales identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">{definition?.label || 'Platform access'}</h1></CardHeader><CardContent className="space-y-4">
+    {view === "products" ? <PlatformProducts identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'billing' ? <PlatformBilling identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'support' ? <PlatformSupport identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'sales' ? <PlatformSales identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'ai' ? <PlatformAI identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">{definition?.label || 'Platform access'}</h1></CardHeader><CardContent className="space-y-4">
       {definition?.createGrant && canManage && <Button onClick={() => setGrantOpen(true)}>Grant platform role</Button>}
       {!!definition?.filter && <form noValidate className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setPage(1); }}><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="platform-search">{definition.filter.label}</Label><div className="flex gap-2"><Input id="platform-search" value={search} onChange={event => setSearch(event.target.value)} />{search && <Button type="button" variant="ghost" onClick={() => { setSearch(''); setQuery(''); setPage(1); document.getElementById('platform-search')?.focus(); }}>Clear search</Button>}</div></div>{definition.filter.status && <div className="space-y-2"><Label htmlFor="platform-status">Status</Label><select id="platform-status" className="h-10 rounded-md border px-3 text-sm focus-visible:outline-primary" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>{definition.view === 'organizations' && <><option value="deactivated">Deactivated by owners</option><option value="archived">Deleted by owners</option></>}{definition.view === 'users' && <option value="deleted">Deleted by their owner</option>}</select></div>}<Button>Search</Button></form>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

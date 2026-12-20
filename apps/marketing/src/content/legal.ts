@@ -2,8 +2,8 @@
 // they must be reviewed by a lawyer before launch.
 // TERMS_VERSION must match the backend's services/terms.js and the customer app's lib/terms.ts:
 // sign-up sends the version it showed, and the server refuses any other.
-export const TERMS_VERSION = 1;
-export const LEGAL_EFFECTIVE = '12 December 2026';
+export const TERMS_VERSION = 2;
+export const LEGAL_EFFECTIVE = '20 December 2026';
 
 export type LegalSection = { id: string; title: string; paragraphs: string[]; points?: string[] };
 export type LegalDocument = { kicker: string; title: string; lead: string; sections: LegalSection[] };
@@ -96,6 +96,10 @@ export const privacy: LegalDocument = {
     { id: 'share', title: 'Who else handles it', paragraphs: [
       'We share data only with providers that help us run the service, under contracts that limit their use of it: hosting and database providers, an email delivery provider, and the payment providers Paystack, Flutterwave and FairsurePay for the payments you make with them. Some of these providers store data outside Nigeria or the United Kingdom; where they do, we rely on safeguards the law recognises.',
       'We disclose data to authorities only when the law requires it.',
+    ] },
+    { id: 'ai', title: 'AI features', paragraphs: [
+      'Some features use AI, for example to draft a job description or read a receipt. When you use one, the text or file it needs is sent to one of these AI providers: Google (Gemini), Groq or Anthropic (Claude). If one is unavailable, the request may go to another on this list. We use their paid services, which do not use your data to train their models. An organization’s owners and admins can turn AI features off for the whole organization.',
+      'We keep a record of each AI request (who made it, which feature, which provider and what it cost) for 12 months, but not the text sent or the answer. AI suggestions are drafts: a person reviews them, and AI never makes decisions about people on its own.',
     ] },
     { id: 'support', title: 'Support access', paragraphs: [
       'STECHAD staff cannot browse an organization’s HR records. If support needs to look, an owner or admin must approve the request; access is read-only, recorded in the audit log, and ends after at most 60 minutes or sooner if you end it.',

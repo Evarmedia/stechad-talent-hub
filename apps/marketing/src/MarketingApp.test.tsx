@@ -149,7 +149,7 @@ it('redirects hosts only when hostnames are configured', () => {
 it('shows the Terms and the Privacy Policy with their version, contents and links to each other', () => {
   const { unmount } = render(<MarketingApp pathname="/terms" config={paths} />);
   expect(screen.getByRole('heading', { level: 1, name: 'Terms and Conditions' })).toBeInTheDocument();
-  expect(screen.getByText(/Version 1 · Effective/)).toBeInTheDocument();
+  expect(screen.getByText(/Version 2 · Effective/)).toBeInTheDocument();
   const contents = screen.getByRole('navigation', { name: 'On this page' });
   expect(within(contents).getByRole('link', { name: 'Plans, trials and payment' })).toHaveAttribute('href', '#plans');
   expect(screen.getByRole('heading', { level: 2, name: 'Law and disputes' })).toBeInTheDocument();
