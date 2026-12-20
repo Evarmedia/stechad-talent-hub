@@ -560,6 +560,7 @@ The customer app can be installed to the home screen on Android (Chrome, Edge, S
 - **This month:** spend against the cap, request, failure and fallback counts, and two small tables of requests and cost by provider and by feature. Once the cap is reached, a red line says AI is paused for everyone until next month.
 - **Providers:** a master switch, the primary provider, and the fallback switch with its order. **Move up** reorders the providers after the primary.
 - **Provider cards:** one per provider. Each says whether its key is set in the server environment (red when it isn't) and has a "Use this provider" switch. It also has a fast and a smart model, each with input and output prices in $ per 1M tokens. Prices only feed the spend estimate.
+- **Model fields:** dropdowns of the models the provider lists for its key, with a note that a listed model can still be refused. A saved model the provider doesn't list stays selected, marked "(not offered for this key)". Without a key, or when the list can't load, the field is a text box (with a note when a key is set). `PlatformAI.test.tsx` covers both.
 - **Caps:** the monthly spend cap (USD), the request cap for plans without their own limit, and the request cap for Preserved legacy HR.
 - **Saving:** invalid fields are caught before the reason dialog, with focus on the first bad field and one inline message. **Save AI settings** opens a reason dialog and sends the whole record. **Discard changes** restores the saved values. Both stay disabled until something changes.
 

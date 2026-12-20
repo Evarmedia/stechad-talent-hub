@@ -68,3 +68,19 @@ it('focuses the first invalid field in page order', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save AI settings' }));
   await waitFor(() => expect(price[1]).toHaveFocus());
 });
+
+it('offers each provider its listed models, keeps an unlisted saved model visible, and falls back to typing', async () => {
+  api.setToken('ai-manager');
+  const data = view();
+  data.providers[0].models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+  data.providers[1].models = null;
+  api.api.defaults.adapter = async config => ok(config, data) as never;
+  render(<PlatformAI identity={identity(['platform.ai.read', 'platform.ai.manage'])} onAuthorizationChanged={() => {}} />);
+  await screen.findAllByRole('combobox');
+  const selects = screen.getAllByRole('combobox').filter(element => element.id.startsWith('ai-gemini-'));
+  expect(selects).toHaveLength(2);
+  expect(within(selects[0]).getByRole('option', { name: 'gemini-2.5-flash (not offered for this key)' })).toBeInTheDocument();
+  fireEvent.change(selects[0], { target: { value: 'gemini-3.5-flash-lite' } });
+  expect(selects[0]).toHaveValue('gemini-3.5-flash-lite');
+  expect(document.getElementById('ai-groq-fast-model')?.tagName).toBe('INPUT');
+});
