@@ -23,6 +23,7 @@ import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
 import VerifyOTP from "./pages/VerifyOTP";
 import { lazy, Suspense } from "react";
+import InstallPrompt from "./pwa/InstallPrompt";
 
 const queryClient = new QueryClient();
 
@@ -61,6 +62,6 @@ const App = () => (
 
 <Route path="*" element={<HRApplication />} /></Routes>
     </Suspense></TooltipProvider>
-  </ProductSurface></OrganizationBoundary></AuthProvider></QueryClientProvider></BrowserRouter>
+  </ProductSurface></OrganizationBoundary><InstallPrompt /></AuthProvider></QueryClientProvider></BrowserRouter>
 );
 export default App;

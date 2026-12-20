@@ -40,6 +40,10 @@ test('the generated .htaccess carries the same rules in order, ending with the a
   let at = -1;
   for (const line of order) { const next = text.indexOf(line, at + 1); assert.ok(next > at, `${line} in order`); at = next; }
   assert.match(text, /Header set Cache-Control "no-cache"/);
+  const noCache = new RegExp(text.match(/<FilesMatch "([^"]+)">/)[1]);
+  for (const name of ['index.html', 'platform-admin.html', 'sw.js', 'manifest.webmanifest']) assert.match(name, noCache, `${name} is revalidated`);
+  for (const name of ['customer-abc123.js', 'not-sw.js', 'icon-192.png']) assert.doesNotMatch(name, noCache, `${name} can be cached`);
+  assert.match(text, /AddType application\/manifest\+json \.webmanifest/);
   const off = htaccess({});
   assert.doesNotMatch(off, /HTTP_USER_AGENT|talent/); assert.match(off, /link previews are off/);
 });
