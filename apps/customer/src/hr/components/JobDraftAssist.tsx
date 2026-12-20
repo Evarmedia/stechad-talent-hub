@@ -17,8 +17,10 @@ export default function JobDraftAssist({ fields, skillOptions, onUse }: { fields
   const [available, setAvailable] = useState(false), [notes, setNotes] = useState("");
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [draft, setDraft] = useState<JobDraft | null>(null), [error, setError] = useState("");
   const sequence = useRef(0);
+  // Drops any draft still on its way, e.g. after Cancel or switching organization.
+  const close = () => { sequence.current++; setOpen(false); setBusy(false); };
   useEffect(() => {
-    let current = true; setAvailable(false);
+    let current = true; setAvailable(false); sequence.current++; setOpen(false); setBusy(false);
     if (activeOrganizationId) void api.get(`organizations/${encodeURIComponent(activeOrganizationId)}/ai`)
       .then(response => { if (current) setAvailable(Boolean(response.data.included && response.data.enabled)); })
       .catch(() => {}); // Without the status, the form simply works without AI.
@@ -41,7 +43,7 @@ export default function JobDraftAssist({ fields, skillOptions, onUse }: { fields
       <Button type="button" variant="outline" disabled={!hasTitle || busy} aria-describedby="job-draft-hint" onClick={() => void generate()}>Draft with AI</Button>
     </div>
     <p id="job-draft-hint" className="text-xs text-muted-foreground">{hasTitle ? "Drafts the description, responsibilities, requirements and skills from what you've entered. You review it before anything changes." : "Enter a job title first."}</p>
-    <Dialog open={open} onOpenChange={next => { if (!next) { sequence.current++; setOpen(false); setBusy(false); } }}>
+    <Dialog open={open} onOpenChange={next => { if (!next) close(); }}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>AI draft: {fields.title.trim()}</DialogTitle><DialogDescription>AI can get things wrong or miss details. Check the draft and edit it before you post.</DialogDescription></DialogHeader>
         {busy && <p role="status">Drafting…</p>}
@@ -52,7 +54,7 @@ export default function JobDraftAssist({ fields, skillOptions, onUse }: { fields
           {draft.skills.length > 0 && <section><h3 className="font-semibold">Skills</h3><p className="mt-1">{draft.skills.join(", ")}</p></section>}
         </div>}
         <DialogFooter className="gap-2">
-          <Button type="button" variant="ghost" onClick={() => { sequence.current++; setOpen(false); setBusy(false); }}>Cancel</Button>
+          <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => void generate()}>Try again</Button>
           <Button type="button" disabled={busy || !draft} onClick={() => { if (draft) onUse(draft); setOpen(false); }}>Use this draft</Button>
         </DialogFooter>

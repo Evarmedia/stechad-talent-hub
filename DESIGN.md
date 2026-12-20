@@ -583,11 +583,12 @@ The customer app can be installed to the home screen on Android (Chrome, Edge, S
 ## Draft with AI (job posts)
 
 `apps/customer/src/hr/components/JobDraftAssist.tsx`, on the Post Job form and in the Manage Jobs edit dialog, just above Description.
+- **Edit dialog:** it has no skills field, so a draft there fills the description, responsibilities and requirements only.
 - **When it shows:** only when the organization's plan includes AI and the organization hasn't turned AI off (`GET organizations/:id/ai`). If that check fails, the form works as before without it.
 - **Layout:** a dashed box with an optional "Anything to include?" line and an outline **Draft with AI** button. Below it, a hint says what gets drafted, or "Enter a job title first" (the button stays disabled until there's a title).
 - **Input:** the title plus whatever is filled in: company, location, job type, experience level, chosen skills (Post Job only), the notes line, and the Post Job skill list as the allowed skills.
 - **Preview:** a dialog titled "AI draft: <title>". The description gives the reminder: "AI can get things wrong or miss details. Check the draft and edit it before you post." "Drafting…" shows while it works. Below that come the description, the responsibilities and requirements as bullets, and the skills.
-- **Actions:** **Cancel**, **Try again** (a new draft, counted as another AI request) and **Use this draft**.
+- **Actions:** **Cancel**, **Try again** (a new draft, counted as another AI request) and **Use this draft**. A draft cancelled while it's being made still counts if the server finished it.
   - Using the draft replaces the description, responsibilities and requirements, one item per line.
   - On Post Job it also replaces the skills, if the draft suggested any.
   - Nothing is saved or posted until the recruiter submits the form as usual.
