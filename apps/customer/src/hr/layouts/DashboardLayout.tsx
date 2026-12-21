@@ -20,7 +20,7 @@ export default function DashboardLayout() {
     return () => observer.disconnect();
   }, []);
   return <ConsoleContext.Provider value={catalog}><div className="hr-workspace" ref={root}>
-    <div ref={header} className="hr-shared-header"><WorkspaceHeader /></div>
+    <div ref={header} className="hr-shared-header"><WorkspaceHeader assistant /></div>
     <SidebarProvider className="hr-provider"><LocationPermissionManager />
       <div className="flex min-w-0 w-full bg-background"><ConsoleRail current="hr" /><AppSidebar /><SidebarInset className="min-w-0"><AppNavbar compact />
         <main id="workspace-main" tabIndex={-1} className={pathname.endsWith('/messages') ? 'min-h-0 p-0' : 'p-0 pb-16 md:pb-8'}><Outlet /></main>
