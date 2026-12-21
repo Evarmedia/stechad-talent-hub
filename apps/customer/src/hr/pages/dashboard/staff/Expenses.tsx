@@ -19,8 +19,12 @@ import { can } from "../../../lib/permissions";
 import apiService from "@stechad/platform-client/apiService";
 import { Loader2, ReceiptText, Wallet } from "lucide-react";
 import CurrencyTotals from "../../../components/CurrencyTotals";
+import ReceiptFillAssist from "../../../components/ReceiptFillAssist";
 import { totalsByCurrency } from "../../../lib/expenseTotals";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+const CATEGORIES = ["Travel", "Equipment", "Internet", "Meals", "Other"];
+const CURRENCIES = ["USD", "EUR", "GBP", "NGN"];
 
 type ExpenseClaim = {
   id: string;
@@ -185,11 +189,7 @@ const StaffExpensesPage = () => {
                 }
                 className='w-full rounded-md border px-3 py-2 text-sm'
               >
-                <option>Travel</option>
-                <option>Equipment</option>
-                <option>Internet</option>
-                <option>Meals</option>
-                <option>Other</option>
+                {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
               </select>
               <div className='grid grid-cols-[1fr_110px] gap-3'>
                 <Input
@@ -210,10 +210,7 @@ const StaffExpensesPage = () => {
                   }
                   className='rounded-md border px-3 py-2 text-sm'
                 >
-                  <option>USD</option>
-                  <option>EUR</option>
-                  <option>GBP</option>
-                  <option>NGN</option>
+                  {CURRENCIES.map((currency) => <option key={currency}>{currency}</option>)}
                 </select>
               </div>
               <Input
@@ -243,6 +240,12 @@ const StaffExpensesPage = () => {
                   onChange={(e) => setReceipt(e.target.files?.[0] || null)}
                 />
               </div>
+              <ReceiptFillAssist
+                receipt={receipt}
+                categories={CATEGORIES}
+                currencies={CURRENCIES}
+                onUse={(patch) => setForm((p) => ({ ...p, ...patch }))}
+              />
               <Button type='submit' disabled={isSubmitting}>
                 {isSubmitting && (
                   <Loader2 className='mr-2 h-4 w-4 animate-spin' />
