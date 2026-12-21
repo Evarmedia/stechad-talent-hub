@@ -10,6 +10,8 @@ import { formatBirthday } from "../../../lib/birthday";
 import { useState } from "react";
 import { exportToXLSX } from "./exportUtils";
 import VetRemarkDialog from "./VetRemarkDialog";
+import TalentAiSearch from "./TalentAiSearch";
+import { matchesAll, type TalentFilter } from "./talentSearch";
 // import TalentTable from "./TalentTable";
 // import { exportToXLSX } from "./exportToXlsx";
 
@@ -30,6 +32,7 @@ const Talents = () => {
   const [dateFilter, setDateFilter] = useState("All");
   const [selectedTalent, setSelectedTalent] = useState(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [aiFilters, setAiFilters] = useState<TalentFilter[]>([]);
 
   const { talents, loading } = useDataContext();
 
@@ -56,7 +59,7 @@ const Talents = () => {
       matchesDate = new Date(talent.onboarded_at) >= oneMonthAgo;
     }
 
-    return matchesSearch && matchesStatus && matchesDate;
+    return matchesSearch && matchesStatus && matchesDate && matchesAll(talent, aiFilters);
   });
 
   const sortedTalents =
@@ -118,6 +121,8 @@ const Talents = () => {
           Export data
         </Button>
       </div>
+
+      <TalentAiSearch filters={aiFilters} onFilters={setAiFilters} matching={talents.filter((talent) => matchesAll(talent, aiFilters)).length} total={talents.length} />
 
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-4 mb-6">
