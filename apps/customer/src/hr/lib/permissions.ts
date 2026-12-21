@@ -38,7 +38,7 @@ export const pathCapabilities = (path: string): string[] => {
   if (/^\/admin\/(talents|project-managers|jobs|applications|talent-vetting)(\/|$)/.test(path)) return ["hr.recruitment", "hr.recruitment.manage_all"];
   if (path === "/admin/projects") return ["hr.projects.manage_all"];
   if (path === "/admin/roles") return ["hr.super_admin"];
-  if (path === "/admin") return ["hr.admin", "hr.analytics"];
+  if (path === "/admin" || path === "/admin/ask") return ["hr.admin", "hr.analytics"];
   if (/^\/admin(\/|$)/.test(path)) return ["hr.admin"];
   if (/^\/dashboard\/pm\/(post-job|manage-jobs|talents|applicants|applications|interviews)(\/|$)/.test(path)) return ["hr.project_manager", "hr.recruitment"];
   if (/^\/dashboard\/pm\/(projects|project-invoices)(\/|$)/.test(path)) return ["hr.project_manager", "hr.projects.manage_assigned"];
