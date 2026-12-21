@@ -76,12 +76,17 @@ export type Signup = {
   talent_id: string; status: SignupStatus; name: string | null; email: string | null; skill: string | null; city: string | null; country: string | null;
   has_cv: boolean; joined_via: "talent_page" | "invitation" | "legacy"; joined_at: string; decided_at: string | null; decided_by: string | null;
   interested_job: { job_id: string; title: string } | null;
+  // Pending sign-ups only: other talents of the organization that may be the same person.
+  duplicates?: PossibleDuplicate[];
 };
+export type DuplicateReason = "phone" | "name_birthday";
+export type PossibleDuplicate = { talent_id: string; name: string | null; email: string | null; status: SignupStatus; reasons: DuplicateReason[] };
 export type SignupPage = { status: SignupStatus; counts: SignupCounts; signups: Signup[]; next_offset: number | null };
 export const signupApi = {
   list: async (org: string, status: SignupStatus, offset = 0): Promise<SignupPage> => (await apiService.get(`${base(org)}/sign-ups`, { status, offset })).data,
   cv: async (org: string, talentId: string): Promise<string> => (await apiService.get(`${base(org)}/sign-ups/${talentId}/cv`)).data.url,
   decide: async (org: string, talentId: string, decision: "approve" | "decline"): Promise<{ signup: Signup; counts: SignupCounts }> => (await apiService.post(`${base(org)}/sign-ups/${talentId}/decision`, { decision })).data,
+  dismissDuplicate: async (org: string, talentId: string, otherTalentId: string): Promise<void> => { await apiService.post(`${base(org)}/sign-ups/${talentId}/duplicates/${otherTalentId}/dismiss`, {}); },
 };
 
 // Email invites to the talent pool: up to 20 addresses at a time and 100 emails a day, resends included.

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, expect, it, vi } from "vitest";
 import App from "../../App";
 import api from "@stechad/platform-client/apiService";
+import type { DuplicateReason } from "./model";
 
 // An in-memory backend: one organization whose talent page has two people waiting.
 type Row = { talent_id: string; status: "pending" | "approved" | "declined"; name: string; email: string; skill: string; city: string | null; country: string | null; has_cv: boolean; joined_via: string; joined_at: string; decided_at: string | null; decided_by: string | null; interested_job: { job_id: string; title: string } | null };
@@ -77,4 +78,40 @@ it("shows decided people by status, lets a declined person be approved later, an
   await waitFor(() => expect(tab.location.href).toBe("https://storage.example.test/cv.pdf"));
   expect(tab.opener).toBeNull();
   open.mockRestore();
+});
+
+it("flags a possible duplicate, shows the other person on their tab, and stops flagging the pair once dismissed", async () => {
+  const chi = { talent_id: "t3", name: "Chi Eze", email: "chi@example.test", status: "approved" as const, reasons: ["phone", "name_birthday"] as DuplicateReason[] };
+  const bayo = { talent_id: "t2", name: "Bayo Ade", email: "bayo@example.test", status: "pending" as const, reasons: ["phone"] as DuplicateReason[] };
+  const withDuplicates = rows.map((row) => ({ ...row, duplicates: row.talent_id === "t1" ? [chi, bayo] : row.talent_id === "t2" ? [{ ...bayo, talent_id: "t1", name: "Ada Obi", email: "ada@example.test" }] : undefined }));
+  const adapter = api.api.defaults.adapter as (config: Parameters<NonNullable<typeof api.api.defaults.adapter>>[0]) => Promise<{ data: { data: { signups: unknown[] } } }>;
+  api.api.defaults.adapter = async (config) => {
+    const url = "/" + (config.url || "").replace(/^\/+/, "");
+    if (/\/duplicates\/t\d\/dismiss$/.test(url)) { calls.push({ url, method: "POST", body: {} }); return { config, data: { success: true, data: { dismissed: true } }, status: 200, statusText: "OK", headers: {} }; }
+    const response = await adapter(config);
+    if (url === "/organizations/a/talent-page/sign-ups" && config.params.status === "pending") response.data.data.signups = withDuplicates.filter((row) => row.status === "pending");
+    // Chi is on the second page of the pool, so Show has to page on to reach them.
+    if (url === "/organizations/a/talent-page/sign-ups" && config.params.status === "approved") Object.assign(response.data.data, config.params.offset ? { next_offset: null } : { signups: [person("t5", "Dee Uko", { status: "approved" })], next_offset: 1 });
+    return response as never;
+  };
+  const scroll = vi.fn(); Element.prototype.scrollIntoView = scroll;
+  render(<App />);
+  const list = await screen.findByRole("region", { name: "Waiting" });
+  expect(await within(list).findByText("Same phone number and same name and birthday as Chi Eze (in your pool).")).toBeInTheDocument();
+  expect(within(list).getAllByText(/^Possible duplicate$/)).toHaveLength(2);
+
+  // Dismissing Ada/Bayo clears the flag on both rows and is never a decision.
+  fireEvent.click(within(list).getByRole("button", { name: "Not the same person as Bayo Ade" }));
+  expect(await screen.findByText("Ada Obi won't be flagged as Bayo Ade again.")).toBeInTheDocument();
+  expect(calls.find((call) => call.url.includes("/duplicates/"))?.url).toBe("/organizations/a/talent-page/sign-ups/t1/duplicates/t2/dismiss");
+  expect(calls.some((call) => call.url.endsWith("/decision"))).toBe(false);
+  expect(within(list).getAllByText(/^Possible duplicate$/)).toHaveLength(1);
+  expect(within(list).getByText("Ada Obi", { selector: "p" })).toBeInTheDocument();
+
+  fireEvent.click(within(list).getByRole("button", { name: "Show Chi Eze" }));
+  const pool = await screen.findByRole("region", { name: "In your pool" });
+  await waitFor(() => expect(document.activeElement?.id).toBe("signup-t3"));
+  expect(within(pool).getByText("Dee Uko", { selector: "p" })).toBeInTheDocument();
+  expect(within(pool).getByText("Chi Eze", { selector: "p" })).toBeInTheDocument();
+  expect(scroll).toHaveBeenCalled();
 });
