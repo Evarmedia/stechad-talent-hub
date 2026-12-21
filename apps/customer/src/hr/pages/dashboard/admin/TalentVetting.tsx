@@ -52,9 +52,6 @@ const TalentVetting = () => {
       });
     }
   };
-  const handleRemarkChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setRemark(e.target.value);
-  };
 
   return (
     <div className="p-4 md:p-8">
@@ -144,7 +141,7 @@ const TalentVetting = () => {
                         selectedTalent={selectedTalent}
                         setSelectedTalent={setSelectedTalent}
                         remark={remark}
-                        onRemarkChange={handleRemarkChange}
+                        onRemarkChange={setRemark}
                         onVet={handleVetTalent}
                         onResetRemark={() => setRemark("")}
                       />
@@ -248,7 +245,7 @@ const TalentVetting = () => {
                               selectedTalent={selectedTalent}
                               setSelectedTalent={setSelectedTalent}
                               remark={remark}
-                              onRemarkChange={handleRemarkChange}
+                              onRemarkChange={setRemark}
                               onVet={handleVetTalent}
                               onResetRemark={() => setRemark("")}
                             />
