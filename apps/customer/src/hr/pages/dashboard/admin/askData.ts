@@ -16,11 +16,12 @@ export type SavedEntry =
   | Saved & { supported: true; available: false; title: string; summary: string }
   | Saved & { supported: false; message: string; suggestions: string[] };
 export type AskOpenedThread = { thread_id: string; title: string; entries: SavedEntry[] };
-type Supported = Extract<AskAnswer, { supported: true }>;
+export type Supported = Extract<AskAnswer, { supported: true }>;
 
 // A reopened thread as cards: today's figures with the summary from when it was asked.
 export const fromSaved = (entries: SavedEntry[], nextId: () => number): ThreadEntry[] => entries.map(entry => {
   const base = { id: nextId(), question: entry.question, askedOn: entry.asked_at };
+  // Told apart by their fields: with strict checks off, TypeScript does not narrow on `supported`.
   if ("message" in entry) return { ...base, answer: { supported: false, question: entry.question, message: entry.message, suggestions: entry.suggestions } };
   if (!("result" in entry)) return { ...base, unavailable: { summary: entry.summary } };
   const { title, summary, chart, plan, explanation, result } = entry;

@@ -14,9 +14,8 @@ import { Textarea } from "@stechad/ui/textarea";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useRemoteData } from "../../../../hooks/useRemoteData";
-import { MAX_QUESTIONS, chartData, colour, formatValue, fromSaved, shortDate, type AskAnswer, type AskOpenedThread, type AskOverview, type AskThreadList, type ThreadEntry } from "./askData";
+import { MAX_QUESTIONS, chartData, type Supported, colour, formatValue, fromSaved, shortDate, type AskAnswer, type AskOpenedThread, type AskOverview, type AskThreadList, type ThreadEntry } from "./askData";
 
-type Supported = Extract<AskAnswer, { supported: true }>;
 
 // "Ask your data": a question about the organization's HR data becomes a chart and a table. Only totals
 // are worked out, never figures about one person. Each question is saved in the asker's private
@@ -27,44 +26,45 @@ export default function AskData() {
   const [question, setQuestion] = useState("");
   const [thread, setThread] = useState<ThreadEntry[]>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
-  const [opening, setOpening] = useState(false), [historyError, setHistoryError] = useState(""), [sheetOpen, setSheetOpen] = useState(false);
-  const nextId = useRef(0), view = useRef(0);
+  const [opening, setOpening] = useState(false), [historyError, setHistoryError] = useState(""), [deleteError, setDeleteError] = useState(""), [sheetOpen, setSheetOpen] = useState(false);
+  // `screen` counts what the page shows (a new thread, an opened one): late replies for an earlier screen are dropped.
+  const nextId = useRef(0), screen = useRef(0);
   const busy = opening || thread.some(entry => !entry.answer && !entry.error && !entry.unavailable);
   const left = MAX_QUESTIONS - thread.length;
 
   const ask = async (text: string, earlier = thread) => {
     const trimmed = text.trim();
     if (trimmed.length < 3 || busy || earlier.length >= MAX_QUESTIONS) return;
-    const id = ++nextId.current, current = view.current;
+    const id = ++nextId.current, current = screen.current;
     setThread([...earlier, { id, question: trimmed }]); setQuestion("");
     const settle = (patch: Partial<ThreadEntry>) => setThread(entries => entries.map(entry => entry.id === id ? { ...entry, ...patch } : entry));
     try {
       const response = await api.post("analytics/ask", { question: trimmed, ...(threadId ? { thread_id: threadId } : {}) });
-      if (current !== view.current) return;
+      if (current !== screen.current) return;
       const answer = response.data as AskAnswer & { thread_id: string };
       settle({ answer }); setThreadId(answer.thread_id); history.reload();
-    } catch (cause) { if (current === view.current) settle({ error: getErrorMessage(cause) }); }
+    } catch (cause) { if (current === screen.current) settle({ error: getErrorMessage(cause) }); }
   };
   const submit = (event: FormEvent) => { event.preventDefault(); void ask(question); };
   const retry = (entry: ThreadEntry) => void ask(entry.question, thread.filter(other => other.id !== entry.id));
-  const startNew = () => { view.current++; setThread([]); setThreadId(null); setHistoryError(""); };
+  const startNew = () => { screen.current++; setThread([]); setThreadId(null); setHistoryError(""); };
   const open = async (id: string) => {
-    const current = ++view.current; setOpening(true); setHistoryError(""); setSheetOpen(false); setThread([]); setThreadId(id);
+    const current = ++screen.current; setOpening(true); setHistoryError(""); setSheetOpen(false); setThread([]); setThreadId(id);
     try {
       const response = await api.get(`analytics/ask/threads/${encodeURIComponent(id)}`);
-      if (current === view.current) setThread(fromSaved((response.data as AskOpenedThread).entries, () => ++nextId.current));
-    } catch (cause) { if (current === view.current) { setThreadId(null); setHistoryError(getErrorMessage(cause)); history.reload(); } }
-    finally { if (current === view.current) setOpening(false); }
+      if (current === screen.current) setThread(fromSaved((response.data as AskOpenedThread).entries, () => ++nextId.current));
+    } catch (cause) { if (current === screen.current) { setThreadId(null); setHistoryError(getErrorMessage(cause)); history.reload(); } }
+    finally { if (current === screen.current) setOpening(false); }
   };
   const remove = async (id?: string) => {
-    setHistoryError("");
+    const current = screen.current, shown = threadId; setDeleteError("");
     try {
-      await api.delete("analytics/ask/threads", id ? encodeURIComponent(id) : null);
-      if (!id || id === threadId) startNew();
-    } catch (cause) { setHistoryError(getErrorMessage(cause)); }
+      await (id ? api.delete("analytics/ask/threads", encodeURIComponent(id)) : api.deleteCollection("analytics/ask/threads"));
+      if (current === screen.current && (!id || id === shown)) startNew();
+    } catch (cause) { setDeleteError(getErrorMessage(cause)); }
     history.reload();
   };
-  const list = (heading: boolean) => history.data && <HistoryList heading={heading} list={history.data} openId={threadId} disabled={busy} onOpen={id => void open(id)} onDelete={id => void remove(id)} onDeleteAll={() => void remove()} />;
+  const historyList = (heading: boolean) => history.data && <HistoryList heading={heading} error={deleteError} list={history.data} openId={threadId} disabled={busy} onOpen={id => void open(id)} onDelete={id => void remove(id)} onDeleteAll={() => void remove()} />;
 
   return <div className="space-y-6 p-4 md:p-8">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -110,22 +110,25 @@ export default function AskData() {
           </CardContent>
         </Card>}
       </div>
-      {history.data && <aside className="hidden lg:block"><Card><CardContent className="pt-6">{list(true)}</CardContent></Card></aside>}
+      {history.data && <aside className="hidden lg:block"><Card><CardContent className="pt-6">{historyList(true)}</CardContent></Card></aside>}
     </div>}
 
     {history.data && <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-sm">
-        <SheetHeader><SheetTitle>Your history</SheetTitle><SheetDescription>Only you can see these questions.</SheetDescription></SheetHeader>
-        <div className="mt-4">{list(false)}</div>
+        <SheetHeader><SheetTitle>Your history</SheetTitle><SheetDescription>{PRIVACY}</SheetDescription></SheetHeader>
+        <div className="mt-4">{historyList(false)}</div>
       </SheetContent>
     </Sheet>}
   </div>;
 }
 
-function HistoryList({ heading, list, openId, disabled, onOpen, onDelete, onDeleteAll }: { heading: boolean; list: AskThreadList; openId: string | null; disabled: boolean; onOpen: (id: string) => void; onDelete: (id: string) => void; onDeleteAll: () => void }) {
+// Shown with the history: the app shows it to no one else, but organization exports carry the question text.
+const PRIVACY = "Only you see your history here. Organization data exports include the question text, without names or dates.";
+
+function HistoryList({ heading, error, list, openId, disabled, onOpen, onDelete, onDeleteAll }: { heading: boolean; error: string; list: AskThreadList; openId: string | null; disabled: boolean; onOpen: (id: string) => void; onDelete: (id: string) => void; onDeleteAll: () => void }) {
   return <div className="space-y-3">
     {heading && <h2 className="text-base font-semibold">Your history</h2>}
-    {list.threads.length === 0 ? <p className="text-sm text-muted-foreground">Questions you ask are saved here. Only you can see them.</p> : <ul className="-mx-2 space-y-1">
+    {list.threads.length === 0 ? <p className="text-sm text-muted-foreground">Questions you ask are saved here.</p> : <ul className="-mx-2 space-y-1">
       {list.threads.map(item => <li key={item.thread_id} className={cn("flex items-start gap-1 rounded-md", item.thread_id === openId && "bg-muted")}>
         <button type="button" disabled={disabled} aria-current={item.thread_id === openId ? "true" : undefined}
           className="min-h-11 min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
@@ -136,7 +139,8 @@ function HistoryList({ heading, list, openId, disabled, onOpen, onDelete, onDele
         <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 text-muted-foreground" disabled={disabled} aria-label={`Delete thread: ${item.title}`} onClick={() => onDelete(item.thread_id)}><Trash2 className="h-4 w-4" aria-hidden /></Button>
       </li>)}
     </ul>}
-    <p className="text-xs text-muted-foreground">Keeps your last {list.limit} threads.</p>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <p className="text-xs text-muted-foreground">Keeps your last {list.limit} threads. {heading && PRIVACY}</p>
     {list.threads.length > 0 && <AlertDialog>
       <AlertDialogTrigger asChild><Button type="button" variant="ghost" size="sm" className="-ml-2 text-destructive hover:text-destructive" disabled={disabled}>Delete all history</Button></AlertDialogTrigger>
       <AlertDialogContent>

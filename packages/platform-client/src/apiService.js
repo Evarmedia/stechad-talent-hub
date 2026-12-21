@@ -360,8 +360,13 @@ class ApiService {
     return this.api.patch(`/${resource}/${id}`, data, this.requestConfig(resource));
   }
 
-  async delete(resource, id = null) {
-    return this.api.delete(id == null ? `/${resource}` : `/${resource}/${id}`, this.requestConfig(resource));
+  async delete(resource, id) {
+    return this.api.delete(`/${resource}/${id}`, this.requestConfig(resource));
+  }
+
+  // Deletes a whole collection. Kept apart from delete(), so a missing id can never widen a delete.
+  async deleteCollection(resource) {
+    return this.api.delete(`/${resource}`, this.requestConfig(resource));
   }
 
   // File upload helper
