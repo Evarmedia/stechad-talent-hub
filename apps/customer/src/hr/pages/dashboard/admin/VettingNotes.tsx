@@ -50,7 +50,7 @@ export default function VettingNotes({ talentId, onCopy }: { talentId: string; o
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {notes && <div className="space-y-3" aria-live="polite">
-      {!notes.has_cv && <p className="text-sm text-muted-foreground">No CV uploaded: notes are from the profile only.</p>}
+      {!notes.has_cv && <p className="text-sm text-muted-foreground">No CV to read: notes are from the profile only.</p>}
       {notes.summary && <p className="text-sm">{notes.summary}</p>}
       {notes.disagreements.length > 0 && <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
         <h4 className="flex items-center gap-1 text-sm font-semibold"><AlertTriangle className="h-4 w-4" aria-hidden />CV and profile disagree</h4>

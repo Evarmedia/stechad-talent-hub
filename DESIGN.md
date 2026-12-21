@@ -486,11 +486,11 @@ Owners, admins and HR roles with "Manage the public talent page and its sign-ups
 
 `VettingNotes.tsx`, at the top of the Vet dialog ("Add Remark") on Talent vetting, shown only when the organization has AI. A bordered panel: "The AI reads the professional profile and CV. One AI request; nothing is saved." and an outline **Prepare vetting notes** button (sparkles; "Preparing…" while it works, then **Prepare again**). The server sends the AI the professional part of the profile and the stored CV PDF, never the person's name, contacts, date of birth, referees or preferences.
 
-- **Notes:** the summary, then "CV and profile disagree" in an amber box with a warning icon (only when there are disagreements), then Strengths, Missing and Questions to check as short lists. No score and no vet or reject advice. Without a CV: "No CV uploaded: notes are from the profile only."
+- **Notes:** the summary, then "CV and profile disagree" in an amber box with a warning icon (only when there are disagreements), then Strengths, Missing and Questions to check as short lists. No score and no vet or reject advice. Without a CV: "No CV to read: notes are from the profile only."
 - **Copy to remark** (with "AI can get things wrong. Check with the talent before you rely on it.") adds the notes as plain text under whatever the remark already says. Nothing is stored unless the admin vets with that remark. Errors show in red in the panel.
 - The dialog scrolls within 90% of the screen height, so the remark and **Vet Talent** stay reachable with long notes.
 
-**Evidence, 2026-12-21** (mocked API, real component, headless Chrome): [button](docs/ai/vetting-notes.png), [working](docs/ai/vetting-notes-pending.png), [notes with disagreements](docs/ai/vetting-notes-ready.png), [copied to remark](docs/ai/vetting-notes-copied.png), [no CV](docs/ai/vetting-notes-no-cv.png), [390 px](docs/ai/vetting-notes-mobile.png). `VettingNotes.test.tsx` covers the request, the sections and disagreement warning, copying under an existing remark only when asked, no CV, an inline error, and staying hidden without AI.
+**Evidence, 2026-12-21** (mocked API, real component, headless Chrome): [button](docs/ai/vetting-notes.png), [working](docs/ai/vetting-notes-pending.png), [notes with disagreements](docs/ai/vetting-notes-ready.png), [copied to remark](docs/ai/vetting-notes-copied.png), [no CV](docs/ai/vetting-notes-no-cv.png) (taken before the line became "No CV to read"), [390 px](docs/ai/vetting-notes-mobile.png). `VettingNotes.test.tsx` covers the request, the sections and disagreement warning, copying under an existing remark only when asked, no CV, an inline error, and staying hidden without AI.
 
 ## Data export
 

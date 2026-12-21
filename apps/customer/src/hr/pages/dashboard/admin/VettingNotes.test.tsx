@@ -53,7 +53,7 @@ it("says when there is no CV and shows errors inline", async () => {
   fireEvent.click(await within(dialog).findByRole("button", { name: "Prepare vetting notes" }));
   expect(await within(dialog).findByRole("alert")).toHaveTextContent("used up");
   fireEvent.click(within(dialog).getByRole("button", { name: "Prepare vetting notes" }));
-  expect(await within(dialog).findByText(/No CV uploaded/)).toBeInTheDocument();
+  expect(await within(dialog).findByText(/No CV to read/)).toBeInTheDocument();
   expect(within(dialog).queryByText("CV and profile disagree")).not.toBeInTheDocument();
 });
 
