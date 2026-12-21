@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Sparkles, X } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { Card, CardContent } from "@stechad/ui/card";
@@ -12,10 +12,13 @@ import type { TalentFilter, TalentSearchAnswer } from "./talentSearch";
 // "Describe who you need": the AI turns a description into filters on the talent list. Only the filter
 // options are sent to the AI, never a talent's profile. Hidden when the organization has no AI.
 export default function TalentAiSearch({ filters, onFilters, matching, total }: { filters: TalentFilter[]; onFilters: (filters: TalentFilter[]) => void; matching: number; total: number }) {
-  const { available } = useAiAvailable();
+  const { available, organizationId } = useAiAvailable();
   const [query, setQuery] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [answer, setAnswer] = useState<TalentSearchAnswer | null>(null);
   const sequence = useRef(0);
+  const clear = () => { sequence.current++; setBusy(false); setAnswer(null); setError(""); setQuery(""); onFilters([]); };
+  // Another organization's search never carries over: clear the answer, any search on its way, and the filters.
+  useEffect(() => clear, [organizationId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!available) return null;
 
   const search = async (text: string) => {
@@ -31,7 +34,6 @@ export default function TalentAiSearch({ filters, onFilters, matching, total }: 
     finally { if (id === sequence.current) setBusy(false); }
   };
   const submit = (event: FormEvent) => { event.preventDefault(); void search(query); };
-  const clear = () => { sequence.current++; setBusy(false); setAnswer(null); setError(""); setQuery(""); onFilters([]); };
 
   return <Card className="mb-6">
     <CardContent className="space-y-3 pt-6">
@@ -42,7 +44,7 @@ export default function TalentAiSearch({ filters, onFilters, matching, total }: 
             placeholder="For example: fluent German electricians with 5+ years and a car" />
           <Button type="submit" disabled={busy || query.trim().length < 3} className="shrink-0"><Sparkles className="mr-2 h-4 w-4" aria-hidden />{busy ? "Searching…" : "Search with AI"}</Button>
         </div>
-        <p className="text-xs text-muted-foreground">Each search uses one AI request. The AI gets the filter options, never talent profiles.</p>
+        <p className="text-xs text-muted-foreground">Each search uses one AI request. The AI gets the filter options, never talent profiles. AI can get things wrong, so check the filters it chose.</p>
       </form>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {answer && "filters" in answer && <div className="space-y-2" aria-live="polite">

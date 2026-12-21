@@ -6,14 +6,15 @@ import api from "@stechad/platform-client/apiService";
 import TalentAiSearch from "./TalentAiSearch";
 import { matchesAll, type TalentFilter } from "./talentSearch";
 
-vi.mock("../../../../hooks/useAuthContext", () => ({ useAuthContext: () => ({ activeOrganizationId: "a" }) }));
+const auth = vi.hoisted(() => ({ activeOrganizationId: "a" }));
+vi.mock("../../../../hooks/useAuthContext", () => ({ useAuthContext: () => auth }));
 const reply = (config: InternalAxiosRequestConfig, data: unknown, status = 200) => ({ config, status, statusText: "OK", headers: {}, data: status === 200 ? { success: true, data } : data });
 const serve = (answers: Array<{ status: number; data: unknown }>, ai = { enabled: true, included: true }) => {
   const sent: unknown[] = [];
   api.setToken("identity");
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const url = String(config.url).replace(/^\/+/, "");
-    if (url === "organizations/a/ai") return reply(config, ai);
+    if (url.startsWith("organizations/")) return reply(config, ai);
     expect(url).toBe("talents/ai/search"); sent.push(JSON.parse(config.data));
     const answer = answers.shift()!;
     if (answer.status !== 200) throw Object.assign(new Error("Request failed"), { isAxiosError: true, config, response: reply(config, answer.data, answer.status) });
@@ -34,20 +35,22 @@ const search = async (text: string) => {
 };
 
 it("matches every filter kind against a talent", () => {
-  const f = (field: string, ...values: string[]): TalentFilter => ({ field, values, label: field });
-  expect(matchesAll(welder, [f("specialization", "welder", "Plumber")])).toBe(true);
-  expect(matchesAll(painter, [f("country", "germany")])).toBe(true); // falls back to the browser country
-  expect(matchesAll(welder, [f("skill_level", "intermediate")])).toBe(true);
-  expect(matchesAll(welder, [f("skill_level", "expert")])).toBe(false);
-  expect(matchesAll(welder, [f("years_min", "5"), f("years_max", "6")])).toBe(true);
-  expect(matchesAll(painter, [f("years_max", "10")])).toBe(false); // unknown experience never matches
-  expect(matchesAll(painter, [f("has_car", "no")])).toBe(true);
-  expect(matchesAll(welder, [f("has_car", "yes"), f("specialization", "Painter")])).toBe(false);
+  const f = (field: string, kind: TalentFilter["kind"], ...values: string[]): TalentFilter => ({ field, kind, values, label: field });
+  expect(matchesAll(welder, [f("specialization", "list", "welder", "Plumber")])).toBe(true);
+  expect(matchesAll(painter, [f("country", "list", "germany")])).toBe(true); // falls back to the browser country
+  expect(matchesAll(welder, [f("skill_level", "level", "intermediate", "advanced", "expert")])).toBe(true);
+  expect(matchesAll(welder, [f("skill_level", "level", "expert")])).toBe(false);
+  expect(matchesAll(welder, [f("years_min", "number", "5"), f("years_max", "number", "6")])).toBe(true);
+  expect(matchesAll(painter, [f("years_max", "number", "10")])).toBe(false); // unknown experience never matches
+  expect(matchesAll(painter, [f("has_car", "yesno", "no")])).toBe(true);
+  expect(matchesAll(welder, [f("is_freelancer", "yesno", "no")])).toBe(false); // never answered: no match either way
+  expect(matchesAll(welder, [f("has_car", "yesno", "yes"), f("specialization", "list", "Painter")])).toBe(false);
+  expect(matchesAll(painter, [{ ...f("new_field", "list"), kind: "someday" as TalentFilter["kind"] }])).toBe(true);
 });
 
 it("turns a description into removable filters, then clears them", async () => {
   const sent = serve([{ status: 200, data: { supported: true, query: "welders with a car", notes: ["No talent in your pool has specialisation Plumber."], filters: [
-    { field: "specialization", values: ["Welder"], label: "Specialisation: Welder" }, { field: "has_car", values: ["yes"], label: "Has a car" },
+    { field: "specialization", kind: "list", values: ["Welder"], label: "Specialisation: Welder" }, { field: "has_car", kind: "yesno", values: ["yes"], label: "Has a car" },
   ] } }]);
   render(<Page />);
   expect(screen.getByText("Shown: 2")).toBeInTheDocument();
@@ -83,4 +86,16 @@ it("stays hidden when the organization has no AI", async () => {
   await screen.findByText("Shown: 2");
   await new Promise(resolve => setTimeout(resolve, 20));
   expect(screen.queryByLabelText("Describe who you need")).not.toBeInTheDocument();
+});
+
+it("drops the search and its filters when the organization changes", async () => {
+  serve([{ status: 200, data: { supported: true, query: "welders", notes: [], filters: [{ field: "specialization", kind: "list", values: ["Welder"], label: "Specialisation: Welder" }] } }]);
+  const { rerender } = render(<Page />);
+  await search("welders");
+  expect(await screen.findByText("Shown: 1")).toBeInTheDocument();
+  auth.activeOrganizationId = "b";
+  rerender(<Page />);
+  expect(await screen.findByText("Shown: 2")).toBeInTheDocument();
+  expect(screen.queryByText("Specialisation: Welder")).not.toBeInTheDocument();
+  auth.activeOrganizationId = "a";
 });

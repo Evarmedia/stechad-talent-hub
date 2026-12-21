@@ -122,7 +122,7 @@ const Talents = () => {
         </Button>
       </div>
 
-      <TalentAiSearch filters={aiFilters} onFilters={setAiFilters} matching={filteredTalents.length} total={talents.length} />
+      <TalentAiSearch filters={aiFilters} onFilters={setAiFilters} matching={talents.filter((talent) => matchesAll(talent, aiFilters)).length} total={talents.length} />
 
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-4 mb-6">
