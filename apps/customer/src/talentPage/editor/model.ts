@@ -79,7 +79,8 @@ export type Signup = {
   // Pending sign-ups only: other talents of the organization that may be the same person.
   duplicates?: PossibleDuplicate[];
 };
-export type PossibleDuplicate = { talent_id: string; name: string | null; email: string | null; status: SignupStatus | "left"; reasons: ("phone" | "name_birthday")[] };
+export type DuplicateReason = "phone" | "name_birthday";
+export type PossibleDuplicate = { talent_id: string; name: string | null; email: string | null; status: SignupStatus; reasons: DuplicateReason[] };
 export type SignupPage = { status: SignupStatus; counts: SignupCounts; signups: Signup[]; next_offset: number | null };
 export const signupApi = {
   list: async (org: string, status: SignupStatus, offset = 0): Promise<SignupPage> => (await apiService.get(`${base(org)}/sign-ups`, { status, offset })).data,

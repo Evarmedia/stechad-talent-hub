@@ -457,8 +457,8 @@ Owners, admins and HR roles with "Manage the public talent page and its sign-ups
 - **Leaving:** people whose only role in an organization is talent see **Leave <Org>'s talent pool**: on the waiting screen, and under **Talent pools** in account settings.
   - It asks first. The organization no longer sees them, their CV is deleted, and the applications they sent stay.
   - They can join again from the page, starting over.
-- **Possible duplicates** (waiting people only; rules, no AI): an amber "Possible duplicate" box under the person lists each other talent in the organization with the same phone number (last 10 digits) or the same name and birthday, whatever that person's status: "Same phone number as Bayo Ade (also waiting)."
-  - **Show <name>** opens that person's list and moves focus to their row (not offered for people who left).
+- **Possible duplicates** (waiting people only; rules, no AI): an amber "Possible duplicate" box under the person lists each other talent in the organization with the same phone number (last 10 digits) or the same first and last name and birthday, whether waiting, in the pool or declined (people who left are never shown): "Same phone number as Bayo Ade (also waiting)."
+  - **Show <name>** opens that person's list, loading more pages if needed, and moves focus to their row.
   - **Not the same person** stops flagging that pair, on both people, for good. Nothing is declined or merged automatically.
   - The details column wraps under the buttons on phones.
 - **Screenshots:** `docs/talent-page/signups.png`, `signups-decline.png`, `waiting-leave.png`, `leave-confirm.png`, `signups-duplicates.png`, `signups-duplicates-mobile.png`.

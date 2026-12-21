@@ -7,7 +7,7 @@ import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useAuthContext } from "../../hooks/useAuthContext";
 import { canEditTalentPage, useOptionalConsole } from "../../workspace/console";
 import TalentPageNav from "./TalentPageNav";
-import { signupApi, type PossibleDuplicate, type Signup, type SignupCounts, type SignupStatus } from "./model";
+import { signupApi, type DuplicateReason, type PossibleDuplicate, type Signup, type SignupCounts, type SignupStatus } from "./model";
 
 const TABS: { status: SignupStatus; label: string; empty: string }[] = [
   { status: "pending", label: "Waiting", empty: "No one is waiting. When approval is on, people who join from your talent page wait here." },
@@ -15,8 +15,8 @@ const TABS: { status: SignupStatus; label: string; empty: string }[] = [
   { status: "declined", label: "Declined", empty: "You haven't declined anyone." },
 ];
 const VIA: Record<Signup["joined_via"], string> = { talent_page: "Talent page", invitation: "Invitation", legacy: "Joined before talent pages" };
-const REASON = { phone: "same phone number", name_birthday: "same name and birthday" } as const;
-const WHERE: Record<PossibleDuplicate["status"], string> = { pending: "also waiting", approved: "in your pool", declined: "declined", left: "left your pool" };
+const REASON: Record<DuplicateReason, string> = { phone: "same phone number", name_birthday: "same name and birthday" };
+const STATUS_PHRASE: Record<SignupStatus, string> = { pending: "also waiting", approved: "in your pool", declined: "declined" };
 const day = (value: string | null) => (value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 
 type RowProps = { signup: Signup; busy: boolean; highlighted: boolean; onCv: () => void; onApprove: () => void; onDecline: () => void; onShow: (other: PossibleDuplicate) => void; onDismiss: (other: PossibleDuplicate) => void };
@@ -34,8 +34,8 @@ function Row({ signup, busy, highlighted, onCv, onApprove, onDecline, onShow, on
         <ul className="mt-1 space-y-1">{signup.duplicates.map((other) => {
           const otherName = other.name || other.email || "someone";
           return <li key={other.talent_id} className="flex flex-wrap items-center gap-x-2">
-            <span>{`${other.reasons.map((reason) => REASON[reason]).join(" and ").replace(/^./, (c) => c.toUpperCase())} as ${otherName} (${WHERE[other.status]}).`}</span>
-            {other.status !== "left" && <button type="button" className="min-h-9 border-0 bg-transparent font-medium underline underline-offset-2 disabled:opacity-50" onClick={() => onShow(other)}>Show {otherName}</button>}
+            <span>{`${other.reasons.map((reason) => REASON[reason]).join(" and ").replace(/^./, (c) => c.toUpperCase())} as ${otherName} (${STATUS_PHRASE[other.status]}).`}</span>
+            <button type="button" className="min-h-9 border-0 bg-transparent font-medium underline underline-offset-2" onClick={() => onShow(other)}>Show {otherName}</button>
             <button type="button" className="min-h-9 border-0 bg-transparent font-medium underline underline-offset-2 disabled:opacity-50" disabled={busy} onClick={() => onDismiss(other)}>Not the same person<span className="sr-only"> as {otherName}</span></button>
           </li>;
         })}</ul>
@@ -60,6 +60,7 @@ function Signups({ organizationId }: { organizationId: string }) {
   const [busy, setBusy] = useState("");
   const [declining, setDeclining] = useState<Signup | null>(null);
   const [highlight, setHighlight] = useState("");
+  const [seeking, setSeeking] = useState<PossibleDuplicate | null>(null);
 
   const load = useCallback(async (offset = 0) => {
     setError("");
@@ -71,14 +72,17 @@ function Signups({ organizationId }: { organizationId: string }) {
   }, [organizationId, status, setPending]);
   useEffect(() => { setRows(null); void load(); }, [load]);
   useEffect(() => { document.title = "Talent pool sign-ups | STECHAD"; }, []);
-  // "Show" a possible duplicate: once its tab has loaded, bring its row into view.
+  // "Show" a possible duplicate: once its list has loaded, page on until its row is there, then bring it into view.
   useEffect(() => {
-    const row = highlight && rows ? document.getElementById(`signup-${highlight}`) : null;
-    if (row) { row.scrollIntoView?.({ block: "center" }); row.focus(); }
-  }, [highlight, rows]);
+    if (!seeking || !rows?.length || rows[0].status !== seeking.status) return; // still the previous tab's rows
+    const row = document.getElementById(`signup-${seeking.talent_id}`);
+    if (row) { setSeeking(null); row.scrollIntoView?.({ block: "center" }); row.focus(); }
+    else if (next !== null) void load(next);
+    else setSeeking(null);
+  }, [seeking, rows, next, load]);
   const show = (other: PossibleDuplicate) => {
-    setNotice(""); setHighlight(other.talent_id);
-    if (other.status !== "left" && other.status !== status) setStatus(other.status);
+    setNotice(""); setHighlight(other.talent_id); setSeeking(other);
+    if (other.status !== status) setStatus(other.status);
   };
   // Not the same person: the pair is never flagged again, so drop it from both rows.
   const dismiss = async (signup: Signup, other: PossibleDuplicate) => {
@@ -121,7 +125,7 @@ function Signups({ organizationId }: { organizationId: string }) {
         {tile("Waiting for approval", counts?.pending)}{tile("In your pool", counts?.approved)}{tile("Declined", counts?.declined)}{tile("Joined in the last 30 days", counts?.joined_last_30_days)}
       </section>
       <div role="group" aria-label="Show sign-ups" className="flex flex-wrap gap-1">
-        {TABS.map((tab) => <button key={tab.status} type="button" aria-pressed={status === tab.status} onClick={() => { setNotice(""); setHighlight(""); setStatus(tab.status); }} className={`rounded-md border px-3 py-1.5 text-sm ${status === tab.status ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-background text-text-muted hover:bg-muted"}`}>
+        {TABS.map((tab) => <button key={tab.status} type="button" aria-pressed={status === tab.status} onClick={() => { setNotice(""); setHighlight(""); setSeeking(null); setStatus(tab.status); }} className={`rounded-md border px-3 py-1.5 text-sm ${status === tab.status ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-background text-text-muted hover:bg-muted"}`}>
           {tab.label}{counts ? ` (${counts[tab.status]})` : ""}</button>)}
       </div>
       {(error || notice) && <p role={error ? "alert" : "status"} className={`rounded-md border px-3 py-2 text-sm ${error ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{error || notice}</p>}
