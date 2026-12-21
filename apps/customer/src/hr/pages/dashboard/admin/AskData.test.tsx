@@ -1,9 +1,9 @@
 import type { InternalAxiosRequestConfig } from "axios";
 import { expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import api from "@stechad/platform-client/apiService";
 import AskData from "./AskData";
-import { chartData, contextFor, formatValue, type AskAnswer } from "./askData";
+import { chartData, formatValue, type AskAnswer } from "./askData";
 
 const reply = (config: InternalAxiosRequestConfig, data: unknown, status = 200) => ({ config, status, statusText: "OK", headers: {}, data: status === 200 ? { success: true, data } : data });
 const overview = { areas: ["People", "Leave"], not_in_plan: ["Projects"], suggestions: ["How many leave days did each department take this year?", "How many people are in each department?"] };
@@ -13,23 +13,32 @@ const leave: AskAnswer = {
   answer: "Engineering took the most leave.", explanation: "Leave · Leave days by department · Jan 2026 to Dec 2026",
   result: { columns: ["Department", "Leave days"], rows: [["Engineering", 12], ["Sales", 4.5], ["Finance", null]], unit: "count", truncated: false, hidden: true },
 };
-const serve = (answers: Array<{ status: number; data: unknown }>, first: { status: number; data: unknown } = { status: 200, data: overview }) => {
-  const sent: Array<{ question: string; context: unknown[] }> = [];
+type Reply = { status: number; data: unknown };
+type Thread = { thread_id: string; title: string; questions: number; updated_at: string };
+// A small stand-in for the analytics/ask endpoints: overview, ask, and the saved threads.
+const serve = (answers: Reply[], { first = { status: 200, data: overview } as Reply, threads = [] as Thread[], opened = {} as Record<string, unknown> } = {}) => {
+  const calls: Array<{ method: string; url: string; body?: Record<string, unknown> }> = [];
   api.setToken("identity");
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-    expect(String(config.url).replace(/^\/+/, "")).toBe("analytics/ask");
-    const answer = config.method === "get" ? first : answers.shift()!;
-    if (config.method === "post") sent.push(JSON.parse(config.data));
+    const url = String(config.url).replace(/^\/+/, "").split("?")[0], method = String(config.method);
+    calls.push({ method, url, body: config.data ? JSON.parse(config.data) : undefined });
+    const answer: Reply = url === "analytics/ask" && method === "get" ? first
+      : url === "analytics/ask/threads" && method === "get" ? { status: 200, data: { threads, limit: 100 } }
+      : url === "analytics/ask/threads" && method === "delete" ? { status: 200, data: { deleted: threads.splice(0).length } }
+      : url.startsWith("analytics/ask/threads/") && method === "get" ? { status: 200, data: opened[url.split("/").pop()!] }
+      : url.startsWith("analytics/ask/threads/") && method === "delete" ? { status: 200, data: { deleted: threads.splice(threads.findIndex(item => url.endsWith(item.thread_id)), 1).length } }
+      : answers.shift()!;
+    expect(answer, `${method} ${url}`).toBeTruthy();
     if (answer.status !== 200) throw Object.assign(new Error("Request failed"), { isAxiosError: true, config, response: reply(config, answer.data, answer.status) });
     return reply(config, answer.data);
   };
-  return sent;
+  return { calls, asked: () => calls.filter(call => call.method === "post").map(call => call.body) };
 };
 
-it("answers a suggested question with a table, then sends follow-ups with the earlier plan only", async () => {
-  const sent = serve([
-    { status: 200, data: leave },
-    { status: 200, data: { supported: false, question: "Who took the most?", message: "I can't answer about one person.", suggestions: ["How many leave days by type?"] } },
+it("answers a suggested question with a table, then asks follow-ups in the saved thread", async () => {
+  const { asked } = serve([
+    { status: 200, data: { ...leave, thread_id: "t1" } },
+    { status: 200, data: { thread_id: "t1", supported: false, question: "Who took the most?", message: "I can't answer about one person.", suggestions: ["How many leave days by type?"] } },
   ]);
   render(<AskData />);
   expect(await screen.findByText(/Not in your plan: Projects/)).toBeInTheDocument();
@@ -42,13 +51,13 @@ it("answers a suggested question with a table, then sends follow-ups with the ea
   expect(screen.getByText(/values from fewer than 3 people are hidden/)).toBeInTheDocument();
   expect(screen.getByText(/Leave days by department · Jan 2026 to Dec 2026/)).toBeInTheDocument();
   expect(screen.getByText(/AI can get things wrong/)).toBeInTheDocument();
-  expect(sent[0]).toEqual({ question: overview.suggestions[0], context: [] });
+  expect(asked()[0]).toEqual({ question: overview.suggestions[0] });
 
   fireEvent.change(screen.getByLabelText("Ask a follow-up"), { target: { value: "Who took the most?" } });
   fireEvent.click(screen.getByRole("button", { name: "Ask question" }));
   expect(await screen.findByText("I can't answer about one person.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "How many leave days by type?" })).toBeInTheDocument();
-  expect(sent[1]).toEqual({ question: "Who took the most?", context: [{ question: overview.suggestions[0], plan }] });
+  expect(asked()[1]).toEqual({ question: "Who took the most?", thread_id: "t1" });
   expect(screen.getByText(/8 of 10 questions left/)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Start a new thread" }));
@@ -57,7 +66,7 @@ it("answers a suggested question with a table, then sends follow-ups with the ea
 });
 
 it("shows the server's error and asks again", async () => {
-  const sent = serve([{ status: 409, data: { success: false, code: "AI_QUOTA_EXHAUSTED", message: "Your organization has used this month's AI requests." } }, { status: 200, data: leave }]);
+  const { asked } = serve([{ status: 409, data: { success: false, code: "AI_QUOTA_EXHAUSTED", message: "Your organization has used this month's AI requests." } }, { status: 200, data: { ...leave, thread_id: "t1" } }]);
   render(<AskData />);
   fireEvent.change(await screen.findByLabelText("Your question"), { target: { value: "Leave by department" } });
   fireEvent.keyDown(screen.getByLabelText("Your question"), { key: "Enter" });
@@ -65,20 +74,51 @@ it("shows the server's error and asks again", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
   expect(await screen.findByText("Engineering took the most leave.")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(sent).toHaveLength(2);
+  expect(asked()).toHaveLength(2);
 });
 
 it("explains when the plan doesn't include Ask your data", async () => {
-  serve([], { status: 403, data: { success: false, message: "Ask your data needs a plan that includes analytics and AI." } });
+  const { calls } = serve([], { first: { status: 403, data: { success: false, message: "Ask your data needs a plan that includes analytics and AI." } } });
   render(<AskData />);
   expect(await screen.findByRole("alert")).toHaveTextContent("needs a plan that includes analytics and AI");
   expect(screen.queryByLabelText("Your question")).not.toBeInTheDocument();
+  expect(calls.some(call => call.url === "analytics/ask/threads")).toBe(false);
+  expect(screen.queryByText("Your history")).not.toBeInTheDocument();
 });
 
-it("keeps at most nine earlier plans and shapes rows for the chart", () => {
-  const thread = Array.from({ length: 11 }, (_, id) => ({ id, question: `q${id}`, answer: { ...leave, question: `q${id}` } }));
-  expect(contextFor(thread).map(entry => entry.question)).toEqual(["q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10"]);
-  expect(contextFor([{ id: 1, question: "x", error: "failed" }])).toEqual([]);
+it("reopens a saved thread with today's figures and the dated summary, continues it, and deletes history", async () => {
+  const threads = [{ thread_id: "t9", title: "Leave by department", questions: 3, updated_at: "2026-12-21T09:00:00Z" }, { thread_id: "t8", title: "Older question", questions: 1, updated_at: "2026-12-01T09:00:00Z" }];
+  const opened = { t9: { thread_id: "t9", title: "Leave by department", entries: [
+    { question: "Leave by department", asked_at: "2026-12-21T09:00:00Z", supported: true, available: true, title: leave.title, summary: "Engineering took the most leave.", chart: "bar", plan, explanation: leave.explanation, result: leave.result },
+    { question: "Projects by status", asked_at: "2026-12-21T09:01:00Z", supported: true, available: false, title: "Projects by status", summary: "Most projects were active." },
+    { question: "Who took the most?", asked_at: "2026-12-21T09:02:00Z", supported: false, message: "I can't answer about one person.", suggestions: [] },
+  ] } };
+  const { calls, asked } = serve([{ status: 200, data: { ...leave, question: "And by type?", answer: "Annual leave leads.", thread_id: "t9" } }], { threads, opened });
+  render(<AskData />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Leave by department/ }));
+  expect(await screen.findAllByText("Summary when asked, 21 Dec 2026")).toHaveLength(2);
+  expect(screen.getByText("Engineering took the most leave.")).toBeInTheDocument();
+  expect(within(screen.getByRole("table")).getByText("Engineering")).toBeInTheDocument();
+  expect(screen.getByText(/No longer available/)).toBeInTheDocument();
+  expect(screen.getByText("Most projects were active.")).toBeInTheDocument();
+  expect(screen.getByText("I can't answer about one person.")).toBeInTheDocument();
+  expect(screen.getByText(/7 of 10 questions left/)).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText("Ask a follow-up"), { target: { value: "And by type?" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask question" }));
+  expect(await screen.findByText("Annual leave leads.")).toBeInTheDocument();
+  expect(asked()).toEqual([{ question: "And by type?", thread_id: "t9" }]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete thread: Leave by department" }));
+  await waitFor(() => expect(screen.queryByText("Annual leave leads.")).not.toBeInTheDocument());
+  expect(calls.some(call => call.method === "delete" && call.url === "analytics/ask/threads/t9")).toBe(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Delete all history" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete all history" }));
+  expect(await screen.findByText(/Questions you ask are saved here/)).toBeInTheDocument();
+  expect(calls.some(call => call.method === "delete" && call.url === "analytics/ask/threads")).toBe(true);
+});
+
+it("shapes rows for the chart and formats values", () => {
   expect(chartData({ columns: ["Month", "NGN", "USD"], rows: [["Jan 2026", 1000.456, 3]], unit: "money", truncated: false })).toEqual([{ label: "Jan 2026", s0: 1000.46, s1: 3 }]);
   expect(chartData({ columns: ["Department", "Days"], rows: [["Finance", null]], unit: "count", truncated: false })).toEqual([{ label: "Finance", s0: null }]);
   expect(formatValue(2.25, "average")).toBe((2.25).toLocaleString(undefined, { maximumFractionDigits: 1 }));

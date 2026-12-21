@@ -60,3 +60,13 @@ it.each(['auth/preferences', '/auth/preferences/', 'auth/PREFERENCES'])('keeps H
   finish?.({ config: sent!, data: { success: true, data: { user: { notification_sound_enabled: false } } }, status: 200, statusText: 'OK', headers: {} });
   await rejected;
 });
+
+it("deletes one item by id, and a whole collection only when asked", async () => {
+  api.setToken("identity-token"); api.setOrganization("org-a");
+  const urls: string[] = [];
+  api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => { urls.push(String(config.url)); return { config, data: {}, status: 200, statusText: "OK", headers: {} }; };
+  await api.deleteCollection("analytics/ask/threads");
+  await api.delete("analytics/ask/threads", "t1");
+  await api.delete("analytics/ask/threads", undefined);
+  expect(urls).toEqual(["/analytics/ask/threads", "/analytics/ask/threads/t1", "/analytics/ask/threads/undefined"]);
+});
