@@ -82,3 +82,15 @@ it("is hidden when the plan has no AI", async () => {
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(screen.queryByRole("button", { name: "Fill from CV" })).not.toBeInTheDocument();
 });
+
+it("keeps Use these disabled until it would change something", async () => {
+  serve({}, [{ status: 200, data: { ...profile, specialization: [], certifications: [], skill_level: null, years_of_experience: null } }]);
+  render(<Harness initial={{ ...empty, languages: ["Yoruba"] }} onUse={() => {}} />);
+  fireEvent.change(await screen.findByLabelText("Fill from your CV (optional)"), { target: { files: [cv] } });
+  fireEvent.click(screen.getByRole("button", { name: "Fill from CV" }));
+  const dialog = await screen.findByRole("dialog");
+  const use = await within(dialog).findByRole("button", { name: "Use these" });
+  expect(use).toBeDisabled();
+  fireEvent.click(within(dialog).getByRole("checkbox"));
+  expect(use).toBeEnabled();
+});

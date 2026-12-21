@@ -15,8 +15,8 @@ const LABELS: Record<keyof CvFields, string> = { languages: "Languages", special
 // "Fill from CV" at the start of the language and professional steps: the talent picks their CV
 // once (it is also their CV upload), AI suggests those fields, and nothing changes until "Use these".
 export default function CvFillAssist({ form, onCvChosen, onUse }: { form: CvFields & { cv: File | null }; onCvChosen: (file: File | null) => void; onUse: (patch: Partial<CvFields>) => void }) {
-  const { available } = useAiAvailable();
-  const { open, busy, result, error, run, close } = useAiRequest<CvProfile>();
+  const { available, organizationId } = useAiAvailable();
+  const { open, busy, result, error, run, close } = useAiRequest<CvProfile>(organizationId);
   const [replace, setReplace] = useState(false);
   const inputId = useId(), hintId = useId();
   if (!available) return null;
@@ -38,7 +38,7 @@ export default function CvFillAssist({ form, onCvChosen, onUse }: { form: CvFiel
       <Button type="button" variant="outline" disabled={!form.cv || busy} onClick={read}>Fill from CV</Button>
     </div>
     <p id={hintId} className="text-xs text-muted-foreground">{form.cv ? `${form.cv.name}: this is also your CV upload in the last step.` : "Choose your CV (PDF, up to 2 MB). AI suggests your languages and professional details; you check them before anything changes."}</p>
-    <AiPreviewDialog open={open} title="Found in your CV" busy={busy} busyLabel="Reading your CV…" error={error} canUse={Object.keys(findings).length > 0} onClose={close} onRetry={read}
+    <AiPreviewDialog open={open} title="Found in your CV" busy={busy} busyLabel="Reading your CV…" error={error} canUse={result !== null && Object.keys(cvPatch(form, result, replace)).length > 0} onClose={close} onRetry={read}
       onUse={() => { if (result) onUse(cvPatch(form, result, replace)); close(); }}>
       {result && (Object.keys(findings).length === 0
         ? <p className="text-sm">No languages or professional details matching the form's options were found. Fill them in yourself.</p>

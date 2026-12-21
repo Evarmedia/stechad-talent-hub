@@ -42,7 +42,7 @@ it("reads the receipt, warns about a likely duplicate, and fills only when asked
 
 it("never fills an amount in a currency the form doesn't offer", () => {
   expect(receiptPatch({ ...reading, currency: "KES" }, props.currencies)).toEqual({ expense_date: "2026-12-12", category: "Travel", description: "Uber trip to Lagos Airport." });
-  expect(receiptPatch({ ...reading, currency: null }, props.currencies)).toMatchObject({ amount: "15000" });
+  expect(receiptPatch({ ...reading, currency: null }, props.currencies)).not.toHaveProperty("amount");
 });
 
 it("needs a receipt first", async () => {
