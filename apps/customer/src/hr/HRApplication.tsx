@@ -4,6 +4,7 @@ import AccountSettings from "../pages/AccountSettings";
 import AdminUsers from "./pages/dashboard/admin/Users";
 import UserAttendance from "./pages/dashboard/admin/UserAttendance";
 import AuditLogs from "./pages/dashboard/admin/AuditLogs";
+import AskData from "./pages/dashboard/admin/AskData";
 import AdminNotifications from "./pages/dashboard/admin/Notifications";
 import Management from "./pages/Management";
 import CreatedProjects from "./pages/CreatedProjects";
@@ -77,6 +78,7 @@ export default function HRApplication() {
                     <Route path="/admin/users" element={<ProtectedRoute requiredRole={["admin", "super_admin"]}><AdminUsers /></ProtectedRoute>} />
                     <Route path="/admin/users/:id/attendance" element={<ProtectedRoute requiredRole={["admin", "super_admin"]}><UserAttendance /></ProtectedRoute>} />
                     <Route path="/admin/audit-logs" element={<ProtectedRoute requiredRole={["admin", "super_admin"]}><AuditLogs /></ProtectedRoute>} />
+                    <Route path="/admin/ask" element={<ProtectedRoute requiredRole={["admin", "super_admin"]}><AskData /></ProtectedRoute>} />
                     <Route path="/admin/notifications" element={<ProtectedRoute requiredRole={["admin", "super_admin"]}><AdminNotifications /></ProtectedRoute>} />
                     {/* Talent Dashboard routes */}
                     <Route path="/dashboard/talent" element={

@@ -613,3 +613,27 @@ AI reads one uploaded file and suggests form values. Both actions share `AiPrevi
 - **Using it:** fills what was found. An amount in a currency the form doesn't offer isn't filled, so it can't be filed under the wrong currency; the preview says so. With no currency found, the amount isn't filled either; the preview says so. Submitting the claim is still a separate click.
 
 **Evidence, 2026-12-21** (mocked API, real components, headless Chrome): [CV box](docs/ai/cv-fill.png), [CV preview with replace option](docs/ai/cv-fill-preview.png), [receipt button](docs/ai/receipt-fill.png), [receipt preview with duplicate](docs/ai/receipt-fill-duplicate.png), [allowance used up](docs/ai/receipt-fill-quota.png), [390 px](docs/ai/receipt-fill-mobile.png). `CvFillAssist.test.tsx` and `ReceiptFillAssist.test.tsx` cover sending the file and options, filling only when asked, keeping filled fields unless replacing, the currency rule, the duplicate note, server errors and staying hidden without AI. Live check (backend, Gemini `gemini-3.5-flash-lite`, synthetic files only): a made-up CV and Uber receipt were read correctly, and an instruction planted in the CV was ignored.
+
+## Ask your data
+
+`apps/customer/src/hr/pages/dashboard/admin/AskData.tsx`, at `/admin/ask` ("Ask your data" in the admin sidebar, right under Overview). It needs `hr.admin` + `hr.analytics`, like the Overview. The server also needs `hr.analytics` and AI on the plan. Without them, the page shows the server's message ("Ask your data needs a plan that includes analytics and AI.") in place of the form.
+
+- **Before the first question:** a question box labelled "Your question" (Enter sends, Shift+Enter adds a new line, 500 characters), an **Ask question** button, "N of 10 questions left in this thread. Each question uses one AI request.", the "Try one of these" suggestion chips the server picks from the plan's areas, and a line naming the covered areas and any "Not in your plan" areas. A chip asks its question at once.
+- **Each answer is a card,** oldest first, with the form below the last card (labelled "Ask a follow-up"):
+  - the question as its heading
+  - the short summary
+  - the chart (none when the answer is a single number or the server picks a table)
+  - the table: values right-aligned in tabular figures; counts whole, averages to 1 decimal, money to 2; "Showing the top 50." when cut
+  - the footer, "How this was worked out: …" (area, measure, period, filters), then "AI can get things wrong. Check figures that matter before you act on them."
+- **Charts** use `@stechad/ui/chart` (Recharts):
+  - Months and quarters are a line, or columns when the server picks bar.
+  - Named groups (departments, statuses) are horizontal bars, so long names fit.
+  - Pie (a ring) is used only for ≤6 parts of a whole.
+  - Series colours are burgundy, slate, amber, teal, then grey. There is a legend only with more than one series.
+  - Charts draw without an entrance animation.
+- **While working:** the card shows "Working it out…" (`role="status"`) over a skeleton, and the form and chips are disabled.
+- **Can't answer:** the server's reason ("I only work with totals, so I can't answer about one person…") plus up to 3 "Try asking" chips.
+- **Errors:** the server's message as an alert (for example, the AI allowance is used up), with **Ask again**.
+- **Thread:** follow-ups send the earlier questions and their plans, never the numbers. After 10 questions the form is disabled: "This thread is full. Start a new thread to ask more." **Start a new thread** (top right, once there's a thread) clears it. Nothing is saved yet: history comes in slice 3b.
+
+**Evidence, 2026-12-21** (mocked API, real component, headless Chrome): [empty](docs/ai/ask-data.png), [bar then line follow-up](docs/ai/ask-data-thread.png), [pie](docs/ai/ask-data-pie.png), [can't answer](docs/ai/ask-data-unsupported.png), [working](docs/ai/ask-data-pending.png), [390 px](docs/ai/ask-data-mobile.png). `AskData.test.tsx` covers suggestions, the table and footer, follow-ups sending plans only, the can't-answer chips, a new thread, the server error with Ask again, the plan message, and the 9-plan context limit.

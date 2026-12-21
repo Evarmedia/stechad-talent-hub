@@ -4,7 +4,7 @@ import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGrou
 import { consoleLinks, useOptionalConsole } from "../../workspace/console";
 import { useChatContext } from "../hooks/contexts/ChatContext";
 import { useAuthContext } from "../../hooks/useAuthContext";
-import { Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, Settings, ShieldCheck, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
+import { Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, Settings, ShieldCheck, Sparkles, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 type MenuItem = {
   icon: LucideIcon;
@@ -54,6 +54,7 @@ const pmMenu: MenuItem[] = [
 
 const adminMenu: MenuItem[] = [
   { icon: Home, label: "Overview", to: "/admin" },
+  { icon: Sparkles, label: "Ask your data", to: "/admin/ask" },
   { icon: Pickaxe, label: "Talents", to: "/admin/talents" },
   { icon: User, label: "Project Managers", to: "/admin/project-managers" },
   { icon: FolderKanban, label: "Projects", to: "/admin/projects" },

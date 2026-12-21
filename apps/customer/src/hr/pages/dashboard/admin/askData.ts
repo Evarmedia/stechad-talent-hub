@@ -1,0 +1,24 @@
+// Shapes and helpers for the "Ask your data" page (GET and POST analytics/ask).
+
+export type AskOverview = { areas: string[]; not_in_plan: string[]; suggestions: string[] };
+export type AskResult = { columns: string[]; rows: Array<Array<string | number>>; unit: "count" | "money" | "average" | string; truncated: boolean };
+export type AskAnswer =
+  | { supported: true; question: string; title: string; answer: string; chart: "line" | "bar" | "pie" | "table"; plan: unknown; explanation: string; result: AskResult }
+  | { supported: false; question: string; message: string; suggestions: string[] };
+export type ThreadEntry = { id: number; question: string; answer?: AskAnswer; error?: string };
+
+export const MAX_QUESTIONS = 10;
+// Burgundy first, then slate, amber, teal and grey (DESIGN.md: no violet).
+export const SERIES_COLOURS = ["#8B0000", "#475569", "#B45309", "#0F766E", "#6B7280"];
+
+// Earlier answered questions travel with a follow-up as plans only, never as numbers.
+export const contextFor = (thread: ThreadEntry[]) => thread
+  .flatMap(entry => entry.answer?.supported ? [{ question: entry.question, plan: entry.answer.plan }] : [])
+  .slice(-(MAX_QUESTIONS - 1));
+
+// Rows become Recharts records keyed s0, s1, … since column names can hold dots, which Recharts reads as paths.
+export const chartData = (result: AskResult) => result.rows.map(([label, ...values]) =>
+  Object.fromEntries([["label", String(label)], ...values.map((value, index) => [`s${index}`, Math.round(Number(value) * 100) / 100])]));
+
+export const formatValue = (value: string | number, unit: string) => typeof value !== "number" ? value
+  : value.toLocaleString(undefined, { maximumFractionDigits: unit === "money" ? 2 : unit === "average" ? 1 : 0 });
