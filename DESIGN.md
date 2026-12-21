@@ -484,7 +484,7 @@ Owners, admins and HR roles with "Manage the public talent page and its sign-ups
 
 ## Prepare vetting notes (talent vetting)
 
-`VettingNotes.tsx`, at the top of the Vet dialog ("Add Remark") on Talent vetting, shown only when the organization has AI. A bordered panel: "The AI reads the professional profile and CV. One AI request; nothing is saved." and an outline **Prepare vetting notes** button (sparkles; "Preparing…" while it works, then **Prepare again**). The server sends the AI the professional part of the profile and the stored CV PDF, never the person's name, contacts, date of birth, referees or preferences.
+`VettingNotes.tsx`, at the top of the Vet dialog ("Add Remark") on Talent vetting, shown only when the organization has AI. A bordered panel: "The AI reads the professional profile and CV. One AI request; nothing is saved." and an outline **Prepare vetting notes** button (sparkles; "Preparing…" while it works, then **Prepare again**). The server sends the AI the professional part of the profile and the stored CV PDF, never the person's name, contacts, date of birth, referees, preferences or nationality. A CV missing from storage, or not a PDF, gives notes from the profile alone.
 
 - **Notes:** the summary, then "CV and profile disagree" in an amber box with a warning icon (only when there are disagreements), then Strengths, Missing and Questions to check as short lists. No score and no vet or reject advice. Without a CV: "No CV to read: notes are from the profile only."
 - **Copy to remark** (with "AI can get things wrong. Check with the talent before you rely on it.") adds the notes as plain text under whatever the remark already says. Nothing is stored unless the admin vets with that remark. Errors show in red in the panel.

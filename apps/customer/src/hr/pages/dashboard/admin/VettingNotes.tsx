@@ -5,7 +5,7 @@ import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useAiAvailable } from "../../../hooks/useAiAvailable";
 
-export type VettingNotesAnswer = { has_cv: boolean; summary: string; strengths: string[]; missing: string[]; disagreements: string[]; questions: string[] };
+type VettingNotesAnswer = { has_cv: boolean; summary: string; strengths: string[]; missing: string[]; disagreements: string[]; questions: string[] };
 
 // The notes as plain text for the remark box.
 const notesText = (notes: VettingNotesAnswer) => [
@@ -24,12 +24,12 @@ const Section = ({ title, items }: { title: string; items: string[] }) => items.
 // "Prepare vetting notes": the AI reads the talent's professional profile and CV and prepares notes for
 // the admin. Nothing is stored; "Copy to remark" puts them in the remark box. Hidden without AI.
 export default function VettingNotes({ talentId, onCopy }: { talentId: string; onCopy: (text: string) => void }) {
-  const { available } = useAiAvailable();
+  const { available, organizationId } = useAiAvailable();
   const [notes, setNotes] = useState<VettingNotesAnswer | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const sequence = useRef(0);
-  // Another talent's notes never show here.
-  useEffect(() => () => { sequence.current++; setNotes(null); setError(""); setBusy(false); }, [talentId]);
+  // Another talent's or organization's notes never show here.
+  useEffect(() => () => { sequence.current++; setNotes(null); setError(""); setBusy(false); }, [talentId, organizationId]);
   if (!available) return null;
 
   const prepare = async () => {
