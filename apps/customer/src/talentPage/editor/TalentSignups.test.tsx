@@ -78,3 +78,36 @@ it("shows decided people by status, lets a declined person be approved later, an
   expect(tab.opener).toBeNull();
   open.mockRestore();
 });
+
+it("flags a possible duplicate, shows the other person on their tab, and stops flagging the pair once dismissed", async () => {
+  const chi = { talent_id: "t3", name: "Chi Eze", email: "chi@example.test", status: "approved" as const, reasons: ["phone", "name_birthday"] as ("phone" | "name_birthday")[] };
+  const bayo = { talent_id: "t2", name: "Bayo Ade", email: "bayo@example.test", status: "pending" as const, reasons: ["phone"] as ("phone" | "name_birthday")[] };
+  const withDuplicates = rows.map((row) => ({ ...row, duplicates: row.talent_id === "t1" ? [chi, bayo] : row.talent_id === "t2" ? [{ ...bayo, talent_id: "t1", name: "Ada Obi", email: "ada@example.test" }] : undefined }));
+  const adapter = api.api.defaults.adapter as (config: Parameters<NonNullable<typeof api.api.defaults.adapter>>[0]) => Promise<{ data: { data: { signups: unknown[] } } }>;
+  api.api.defaults.adapter = async (config) => {
+    const url = "/" + (config.url || "").replace(/^\/+/, "");
+    if (/\/duplicates\/t\d\/dismiss$/.test(url)) { calls.push({ url, method: "POST", body: {} }); return { config, data: { success: true, data: { dismissed: true } }, status: 200, statusText: "OK", headers: {} }; }
+    const response = await adapter(config);
+    if (url === "/organizations/a/talent-page/sign-ups" && config.params.status === "pending") response.data.data.signups = withDuplicates.filter((row) => row.status === "pending");
+    return response as never;
+  };
+  const scroll = vi.fn(); Element.prototype.scrollIntoView = scroll;
+  render(<App />);
+  const list = await screen.findByRole("region", { name: "Waiting" });
+  expect(await within(list).findByText("Same phone number and same name and birthday as Chi Eze (in your pool).")).toBeInTheDocument();
+  expect(within(list).getAllByText(/^Possible duplicate$/)).toHaveLength(2);
+
+  // Dismissing Ada/Bayo clears the flag on both rows and is never a decision.
+  fireEvent.click(within(list).getByRole("button", { name: "Not the same person as Bayo Ade" }));
+  expect(await screen.findByText("Ada Obi won't be flagged as Bayo Ade again.")).toBeInTheDocument();
+  expect(calls.find((call) => call.url.includes("/duplicates/"))?.url).toBe("/organizations/a/talent-page/sign-ups/t1/duplicates/t2/dismiss");
+  expect(calls.some((call) => call.url.endsWith("/decision"))).toBe(false);
+  expect(within(list).getAllByText(/^Possible duplicate$/)).toHaveLength(1);
+  expect(within(list).getByText("Ada Obi", { selector: "p" })).toBeInTheDocument();
+
+  fireEvent.click(within(list).getByRole("button", { name: "Show Chi Eze" }));
+  const pool = await screen.findByRole("region", { name: "In your pool" });
+  await waitFor(() => expect(document.activeElement?.id).toBe("signup-t3"));
+  expect(within(pool).getByText("Chi Eze", { selector: "p" })).toBeInTheDocument();
+  expect(scroll).toHaveBeenCalled();
+});
