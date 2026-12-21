@@ -10,7 +10,7 @@ import { Textarea } from "@stechad/ui/textarea";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useRemoteData } from "../../../../hooks/useRemoteData";
-import { MAX_QUESTIONS, SERIES_COLOURS, chartData, contextFor, formatValue, type AskAnswer, type AskOverview, type ThreadEntry } from "./askData";
+import { MAX_QUESTIONS, chartData, colour, contextFor, formatValue, type AskAnswer, type AskOverview, type ThreadEntry } from "./askData";
 
 type Supported = Extract<AskAnswer, { supported: true }>;
 
@@ -126,18 +126,18 @@ function AnswerChart({ answer }: { answer: Supported }) {
   const series = result.columns.slice(1);
   const tick = (value: number) => formatValue(value, result.unit);
   if (answer.chart === "pie") {
-    const config: ChartConfig = Object.fromEntries(data.map((row, index) => [row.label, { label: row.label, color: SERIES_COLOURS[index % SERIES_COLOURS.length] }]));
+    const config: ChartConfig = Object.fromEntries(data.map((row, index) => [row.label, { label: row.label, color: colour(index) }]));
     return <ChartContainer config={config} className="mx-auto aspect-square max-h-72 w-full" aria-label={`Pie chart: ${answer.title}`}>
       <PieChart>
         <ChartTooltip content={<ChartTooltipContent nameKey="label" hideLabel />} />
         <Pie data={data} dataKey="s0" isAnimationActive={false} nameKey="label" innerRadius="45%" strokeWidth={2}>
-          {data.map((row, index) => <Cell key={String(row.label)} fill={SERIES_COLOURS[index % SERIES_COLOURS.length]} />)}
+          {data.map((row, index) => <Cell key={String(row.label)} fill={colour(index)} />)}
         </Pie>
         <ChartLegend content={<ChartLegendContent nameKey="label" />} className="flex-wrap" />
       </PieChart>
     </ChartContainer>;
   }
-  const config: ChartConfig = Object.fromEntries(series.map((name, index) => [`s${index}`, { label: name, color: SERIES_COLOURS[index % SERIES_COLOURS.length] }]));
+  const config: ChartConfig = Object.fromEntries(series.map((name, index) => [`s${index}`, { label: name, color: colour(index) }]));
   const legend = series.length > 1 && <ChartLegend content={<ChartLegendContent />} />;
   if (answer.chart === "line") return <ChartContainer config={config} className="aspect-auto h-64 w-full" aria-label={`Line chart: ${answer.title}`}>
     <LineChart data={data} margin={{ left: 4, right: 12, top: 8 }}>
@@ -145,12 +145,12 @@ function AnswerChart({ answer }: { answer: Supported }) {
       <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} />
       <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={tick} />
       <ChartTooltip content={<ChartTooltipContent />} />
-      {series.map((_, index) => <Line key={index} dataKey={`s${index}`} type="monotone" stroke={SERIES_COLOURS[index % SERIES_COLOURS.length]} strokeWidth={2} dot={data.length <= 24} isAnimationActive={false} />)}
+      {series.map((_, index) => <Line key={index} dataKey={`s${index}`} type="monotone" stroke={colour(index)} strokeWidth={2} dot={data.length <= 24} isAnimationActive={false} />)}
       {legend}
     </LineChart>
   </ChartContainer>;
   // Months and quarters read left to right; named groups (departments, statuses) as horizontal bars so long names fit.
-  const overTime = ["Month", "Quarter"].includes(result.columns[0]);
+  const overTime = answer.plan.group_by === "month" || answer.plan.group_by === "quarter";
   return <ChartContainer config={config} className="aspect-auto w-full" style={{ height: overTime ? 256 : Math.max(160, data.length * (series.length > 1 ? 40 : 28) + 48) }} aria-label={`Bar chart: ${answer.title}`}>
     <BarChart data={data} layout={overTime ? "horizontal" : "vertical"} margin={{ left: 4, right: 12, top: 8 }}>
       <CartesianGrid vertical={!overTime} horizontal={overTime} />
@@ -162,7 +162,7 @@ function AnswerChart({ answer }: { answer: Supported }) {
         <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={120} />
       </>}
       <ChartTooltip content={<ChartTooltipContent />} />
-      {series.map((_, index) => <Bar key={index} dataKey={`s${index}`} fill={SERIES_COLOURS[index % SERIES_COLOURS.length]} radius={3} maxBarSize={36} isAnimationActive={false} />)}
+      {series.map((_, index) => <Bar key={index} dataKey={`s${index}`} fill={colour(index)} radius={3} maxBarSize={36} isAnimationActive={false} />)}
       {legend}
     </BarChart>
   </ChartContainer>;

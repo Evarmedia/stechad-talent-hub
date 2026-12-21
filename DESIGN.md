@@ -623,7 +623,7 @@ AI reads one uploaded file and suggests form values. Both actions share `AiPrevi
   - the question as its heading
   - the short summary
   - the chart (none when the answer is a single number or the server picks a table)
-  - the table: values right-aligned in tabular figures; counts whole, averages to 1 decimal, money to 2; "Showing the top 50." when cut
+  - the table: values right-aligned in tabular figures; counts whole, averages to 1 decimal, money always to 2 decimals (the currency is the column heading); "Showing the top 50." when cut
   - the footer, "How this was worked out: …" (area, measure, period, filters), then "AI can get things wrong. Check figures that matter before you act on them."
 - **Charts** use `@stechad/ui/chart` (Recharts):
   - Months and quarters are a line, or columns when the server picks bar.
