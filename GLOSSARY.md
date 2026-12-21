@@ -121,3 +121,7 @@ _Avoid_: Existing record count, attempted creation
 **AI request**:
 One user action answered by AI (one draft, one CV, one receipt), however many provider calls it took. The unit of an organization's monthly AI cap.
 _Avoid_: Token, API call
+
+**Pinned answer**:
+An "Ask your data" answer a person has put on their own admin dashboard, up to 8. It keeps the question's plan, never the numbers, and shows today's figures with no AI request.
+_Avoid_: PIN (that is a code), widget, saved report

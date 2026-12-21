@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Check, Download, History, Pin, Trash2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@stechad/ui/alert-dialog";
@@ -218,7 +218,7 @@ function AnswerCard({ entry, disabled, onAsk, onRetry, ...pinProps }: { entry: T
 
 // Downloads of the table, and pinning to the admin dashboard (pins re-run there with no AI).
 function AnswerActions({ answer, pinned, pinsFull, pinLimit, onPin }: { answer: Supported } & PinProps) {
-  const [working, setWorking] = useState(false), [error, setError] = useState("");
+  const [working, setWorking] = useState(false), [error, setError] = useState(""), limitId = useId();
   const run = async (action: () => Promise<void>) => {
     setWorking(true); setError("");
     try { await action(); } catch (cause) { setError(getErrorMessage(cause)); } finally { setWorking(false); }
@@ -226,13 +226,13 @@ function AnswerActions({ answer, pinned, pinsFull, pinLimit, onPin }: { answer: 
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2">
       {answer.result.rows.length > 0 && <>
-        <Button type="button" variant="outline" size="sm" onClick={() => void run(() => download(answer, "csv"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download CSV</Button>
+        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "csv"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download CSV</Button>
         <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "xlsx"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download Excel</Button>
       </>}
       {pinned ? <Button type="button" variant="secondary" size="sm" disabled><Check className="mr-2 h-4 w-4" aria-hidden />Pinned</Button>
-        : <Button type="button" variant="outline" size="sm" disabled={working || pinsFull} onClick={() => void run(onPin)}><Pin className="mr-2 h-4 w-4" aria-hidden />Pin to dashboard</Button>}
+        : <Button type="button" variant="outline" size="sm" disabled={working || pinsFull} aria-describedby={pinsFull ? limitId : undefined} onClick={() => void run(onPin)}><Pin className="mr-2 h-4 w-4" aria-hidden />Pin to dashboard</Button>}
     </div>
-    {!pinned && pinsFull && <p className="text-xs text-muted-foreground">You can pin up to {pinLimit}. Remove one from your dashboard first.</p>}
+    {!pinned && pinsFull && <p id={limitId} className="text-xs text-muted-foreground">You can pin up to {pinLimit}. Remove one from your dashboard first.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </div>;
 }

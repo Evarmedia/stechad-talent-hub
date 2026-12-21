@@ -5,6 +5,8 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@stechad/ui/table";
 import { chartData, colour, formatValue, type Figures } from "./askData";
 
+export const HIDDEN_ON_SCREEN = "To protect privacy, values from fewer than 3 people are hidden.";
+
 export function AnswerChart({ answer }: { answer: Figures }) {
   const { result } = answer;
   const data = chartData(result);
@@ -68,6 +70,6 @@ export function AnswerTable({ answer, limit }: { answer: Figures; limit?: number
       </Table>
     </div>
     {truncated && !limit && <p className="text-xs text-muted-foreground">Showing the top 50.</p>}
-    {hidden && <p className="text-xs text-muted-foreground">To protect privacy, values from fewer than 3 people are hidden.</p>}
+    {hidden && <p className="text-xs text-muted-foreground">{HIDDEN_ON_SCREEN}</p>}
   </div>;
 }

@@ -4,16 +4,18 @@
 import type { Supported } from "./askData";
 
 export const HIDDEN_NOTE = "Some values are hidden because they come from fewer than 3 people.";
+export const TOP_NOTE = "Showing the top 50.";
 type Cell = string | number;
 
 export function downloadRows(answer: Supported): Cell[][] {
-  const { columns, rows, hidden } = answer.result;
+  const { columns, rows, hidden, truncated } = answer.result;
+  const notes = [...(truncated ? [TOP_NOTE] : []), ...(hidden ? [HIDDEN_NOTE] : [])];
   return [
     [answer.question, answer.explanation],
     [],
     columns.map((column, index) => (index ? column : column || answer.title)),
     ...rows.map(row => row.map(cell => cell ?? "")),
-    ...(hidden ? [[], [HIDDEN_NOTE]] : []),
+    ...(notes.length ? [[], ...notes.map(note => [note])] : []),
   ];
 }
 

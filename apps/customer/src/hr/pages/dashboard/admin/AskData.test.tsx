@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import api from "@stechad/platform-client/apiService";
 import AskData from "./AskData";
 import { chartData, formatValue, type AskAnswer, type PinSource } from "./askData";
-import { downloadRows, fileName, HIDDEN_NOTE, toCsv } from "./askDownload";
+import { downloadRows, fileName, HIDDEN_NOTE, TOP_NOTE, toCsv } from "./askDownload";
 
 const reply = (config: InternalAxiosRequestConfig, data: unknown, status = 200) => ({ config, status, statusText: "OK", headers: {}, data: status === 200 ? { success: true, data } : data });
 const overview = { areas: ["People", "Leave"], not_in_plan: ["Projects"], suggestions: ["How many leave days did each department take this year?", "How many people are in each department?"], pins: [] as PinSource[], pin_limit: 8 };
@@ -160,6 +160,7 @@ it("downloads hold the question and period on top, blanks for hidden values, and
   expect(rows[0]).toEqual(["Leave by department", leave.explanation]);
   expect(rows.slice(2, 6)).toEqual([["Department", "Leave days"], ["Engineering", 12], ["Sales", 4.5], ["Finance", ""]]);
   expect(rows.at(-1)).toEqual([HIDDEN_NOTE]);
+  expect(downloadRows({ ...leave, result: { ...leave.result, truncated: true } }).slice(-2)).toEqual([[TOP_NOTE], [HIDDEN_NOTE]]);
   expect(fileName("Leave days by department", "xlsx", new Date(2026, 11, 21))).toBe("leave-days-by-department-2026-12-21.xlsx");
   expect(toCsv([["=SUM(A1)", 'Say "hi", ok'], [-3, ""]])).toBe(`'=SUM(A1),"Say ""hi"", ok"\r\n-3,`);
 });
