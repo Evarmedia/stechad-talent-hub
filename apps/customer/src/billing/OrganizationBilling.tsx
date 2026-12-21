@@ -85,6 +85,13 @@ function Meter({ used, total }: { used: number; total: number }) {
 }
 // Mirrors the server's paidPlan: anything chargeable, including metered usage, makes a plan paid.
 const paidPlan = (plan: Plan) => plan.base_amount_minor > 0 || plan.seat_amount_minor > 0 || Object.values(plan.features).some(feature => feature.unit_amount_minor > 0);
+// The seat box takes the total; spell out what the base fee covers and what the extra seats add.
+const seatBreakdown = (plan: Plan, seats: number) => {
+  const limit = plan.max_seats !== null ? ` Up to ${plan.max_seats} seats.` : '';
+  if (plan.seat_amount_minor === 0 || !Number.isInteger(seats) || seats < 1) return `The base fee includes ${plan.included_seats} seats.${plan.seat_amount_minor > 0 ? ` Each extra seat costs ${money(plan.seat_amount_minor, plan.currency)} per month.` : ''}${limit}`;
+  const extra = Math.max(0, seats - plan.included_seats);
+  return `${plan.included_seats} included in the base fee (${money(plan.base_amount_minor, plan.currency)}) + ${extra} extra × ${money(plan.seat_amount_minor, plan.currency)} = ${money(plan.base_amount_minor + extra * plan.seat_amount_minor, plan.currency)} per month.${limit}`;
+};
 const monthly = (subscription: Subscription) => subscription.plan.base_amount_minor + Math.max(0, (subscription.seat_quantity ?? 0) - subscription.plan.included_seats) * subscription.plan.seat_amount_minor;
 const featureName = (key: string) => key === 'hr.core' ? 'Core HR' : key === 'hr.projects' ? 'HR projects' : key === 'hr.jobs' || key === 'hr.job_postings' ? 'Job postings' : sentence(key.replace(/^hr\./, ''));
 // AI requests are capped, not billed; they show under Organization settings › AI features.
@@ -286,8 +293,8 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
               onChoose={() => { setPlanId(plan.plan_id); setQuote(null); setSeats(String(Math.min(plan.max_seats ?? Infinity, Math.max(plan.included_seats, subscription?.seats_used || 1)))); }} />)}
           </div> : <p className="text-sm text-muted-foreground">No plans are available right now.</p>}
           {selected && <><div className="grid items-end gap-4 sm:grid-cols-[12rem_1fr]">
-            <div className="space-y-2"><Label htmlFor="billing-seats">Product seats</Label><Input id="billing-seats" type="number" inputMode="numeric" min={Math.max(1, selected?.included_seats || 1)} max={selected?.max_seats || undefined} value={seats} disabled={busy} onChange={event => { setSeats(event.target.value); setQuote(null); }} /></div>
-            <p className="pb-2 text-sm text-muted-foreground">{`${selected.included_seats} included; each additional seat costs ${money(selected.seat_amount_minor, selected.currency)} per month${selected.max_seats !== null ? `, up to ${selected.max_seats} seats` : ''}.`}</p>
+            <div className="space-y-2"><Label htmlFor="billing-seats">Total seats</Label><Input id="billing-seats" type="number" inputMode="numeric" min={Math.max(1, selected?.included_seats || 1)} max={selected?.max_seats || undefined} value={seats} disabled={busy} onChange={event => { setSeats(event.target.value); setQuote(null); }} /></div>
+            <p className="pb-2 text-sm text-muted-foreground">{seatBreakdown(selected, Number(seats))}</p>
           </div>
           {Object.entries(selected.features).some(([, value]) => value.enabled) && <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">{Object.entries(selected.features).filter(([, value]) => value.enabled).map(([key, value]) => <li className="flex gap-2" key={key}><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /><span>{featureName(key)}{value.included_units !== null ? ` · ${value.included_units} included per period` : ''}{value.unit_amount_minor > 0 ? ` · ${money(value.unit_amount_minor, selected.currency)} per additional` : ''}{value.hard_limit !== null ? ` · limit ${value.hard_limit}` : ''}</span></li>)}</ul>}</>}
           <div className="flex justify-end border-t pt-4"><Button disabled={busy || !data.plans.length} onClick={() => void review()}>Review plan and price</Button></div>

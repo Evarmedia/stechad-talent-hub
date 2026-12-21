@@ -46,8 +46,9 @@ it('reviews server prices before starting an explicit trial and sends no client 
     throw new Error(`Unexpected billing request ${url}`);
   });
   render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
-  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Total seats'), { target: { value: '5' } });
   expect(writes).toEqual([]);
+  expect(screen.getByText(/^3 included in the base fee \(.*1,000.*\) \+ 2 extra × .*100.* = .*1,200.* per month\. Up to 20 seats\.$/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   const confirm = await screen.findByRole('button', { name: 'Start 14-day trial' });
   expect(writes).toEqual(['/organizations/a/billing/products/hr/quote']);
@@ -63,7 +64,7 @@ it('keeps expired billing reachable and creates hosted checkout with explicit re
     throw new Error(`Unexpected request ${url}`);
   });
   render(<App />); await screen.findByText(/Your records are retained/);
-  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Total seats'), { target: { value: '5' } });
   expect(screen.queryByRole('checkbox', { name: /I agree to automatic monthly renewal/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   expect(await screen.findByText('Paystack')).toBeInTheDocument(); expect(screen.queryByLabelText('Payment provider')).not.toBeInTheDocument();
@@ -109,7 +110,7 @@ it('offers each enabled provider and explains manual renewal for FairsurePay', a
     throw new Error(`Unexpected request ${url}`);
   });
   render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
-  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Product seats'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); fireEvent.change(screen.getByLabelText('Total seats'), { target: { value: '5' } });
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   fireEvent.change(await screen.findByLabelText('Payment provider'), { target: { value: 'fairsure' } });
   expect(screen.getByRole('checkbox', { name: /I agree to automatic monthly renewal/ })).toBeDisabled();
@@ -165,10 +166,10 @@ it('shows no seats or payment step before a plan is chosen, and no payment step 
     throw new Error(`Unexpected request ${url}`);
   });
   render(<App />); await screen.findByRole('radiogroup', { name: 'HR plan' });
-  expect(screen.queryByLabelText('Product seats')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Total seats')).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Payment method' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('radio', { name: /HR Free/ }));
-  expect(screen.getByLabelText('Product seats')).toBeInTheDocument();
+  expect(screen.getByLabelText('Total seats')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   expect(await screen.findByRole('button', { name: 'Schedule change at renewal' })).toBeInTheDocument();
   expect(screen.queryByRole('group', { name: 'Payment' })).not.toBeInTheDocument();
@@ -241,7 +242,7 @@ it('warns a legacy organization that a new plan replaces Preserved legacy HR, an
   expect(screen.getByRole('radio', { name: /HR Free/ })).toBeDisabled();
   expect(screen.getByText('Too small: 8 people use HR')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('radio', { name: new RegExp(paid.name) }));
-  expect(screen.getByLabelText('Product seats')).toHaveValue(8);
+  expect(screen.getByLabelText('Total seats')).toHaveValue(8);
   fireEvent.click(screen.getByRole('button', { name: 'Review plan and price' }));
   expect(await screen.findByRole('note')).toHaveTextContent("You're on Preserved legacy HR with unlimited seats. Choosing this plan replaces it, and you can't switch back yourself. Only STECHAD support can restore it.");
 });
