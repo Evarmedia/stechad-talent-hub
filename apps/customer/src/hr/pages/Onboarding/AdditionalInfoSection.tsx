@@ -48,7 +48,7 @@ export const AdditionalInfoSection: React.FC<AdditionalInfoSectionProps> = ({
 
       <div>
         <Label className="block font-semibold text-primary mb-2">Upload Your Updated CV (PDF) *</Label>
-        <Input type="file" accept=".pdf" onChange={handleFileChange} required />
+        <Input type="file" accept=".pdf" onChange={handleFileChange} required={!form.cv} />
         {form.cv && (
           <span className="text-xs text-muted-foreground mt-1 block">{form.cv.name}</span>
         )}

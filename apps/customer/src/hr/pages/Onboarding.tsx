@@ -5,6 +5,7 @@ import { Progress } from "@stechad/ui/progress";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import React from "react";
 import { AdditionalInfoSection } from "./Onboarding/AdditionalInfoSection";
+import CvFillAssist from "./Onboarding/CvFillAssist";
 import { LanguageEligibilitySection } from "./Onboarding/LanguageEligibilitySection";
 import { PersonalInfoSection } from "./Onboarding/PersonalInfoSection";
 import { ProfessionalInfoSection } from "./Onboarding/ProfessionalInfoSection";
@@ -146,6 +147,14 @@ const Onboarding = () => {
                 handleSelectChange={handleSelectChange}
                 handleRadioChange={handleRadioChange}
                 handleDateChange={handleDateChange}
+              />
+            )}
+
+            {currentStep === 2 && (
+              <CvFillAssist
+                form={form}
+                onCvChosen={file => setForm(f => ({ ...f, cv: file }))}
+                onUse={patch => setForm(f => ({ ...f, ...patch }))}
               />
             )}
 

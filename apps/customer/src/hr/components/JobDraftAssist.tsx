@@ -5,7 +5,7 @@ import { Label } from "@stechad/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@stechad/ui/dialog";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
-import { useAuthContext } from "../../hooks/useAuthContext";
+import { useAiAvailable } from "../hooks/useAiAvailable";
 
 export type JobDraft = { description: string; responsibilities: string[]; requirements: string[]; skills: string[] };
 export type JobDraftFields = { title: string; company?: string; location?: string; job_type?: string; experience_level?: string; skills?: string[] };
@@ -13,19 +13,13 @@ export type JobDraftFields = { title: string; company?: string; location?: strin
 // "Draft with AI" for a job post: shown only when the plan includes AI and the organization hasn't
 // turned it off. The draft opens in a preview; nothing changes until the recruiter uses it.
 export default function JobDraftAssist({ fields, skillOptions, onUse }: { fields: JobDraftFields; skillOptions?: string[]; onUse: (draft: JobDraft) => void }) {
-  const { activeOrganizationId } = useAuthContext();
-  const [available, setAvailable] = useState(false), [notes, setNotes] = useState("");
+  const { available, organizationId } = useAiAvailable();
+  const [notes, setNotes] = useState("");
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [draft, setDraft] = useState<JobDraft | null>(null), [error, setError] = useState("");
   const sequence = useRef(0);
   // Drops any draft still on its way, e.g. after Cancel or switching organization.
   const close = () => { sequence.current++; setOpen(false); setBusy(false); };
-  useEffect(() => {
-    let current = true; setAvailable(false); sequence.current++; setOpen(false); setBusy(false);
-    if (activeOrganizationId) void api.get(`organizations/${encodeURIComponent(activeOrganizationId)}/ai`)
-      .then(response => { if (current) setAvailable(Boolean(response.data.included && response.data.enabled)); })
-      .catch(() => {}); // Without the status, the form simply works without AI.
-    return () => { current = false; };
-  }, [activeOrganizationId]);
+  useEffect(() => { sequence.current++; setOpen(false); setBusy(false); }, [organizationId]);
   const generate = async () => {
     const request = ++sequence.current; setBusy(true); setError(""); setDraft(null); setOpen(true);
     try {
