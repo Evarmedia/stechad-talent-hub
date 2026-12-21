@@ -623,7 +623,7 @@ AI reads one uploaded file and suggests form values. Both actions share `AiPrevi
   - the question as its heading
   - the short summary
   - the chart (none when the answer is a single number or the server picks a table)
-  - the table: values right-aligned in tabular figures; counts whole, averages to 1 decimal, money always to 2 decimals (the currency is the column heading); "Showing the top 50." when cut
+  - the table: values right-aligned in tabular figures; a value from fewer than 3 people shows "Fewer than 3 people" in muted text (the chart leaves a gap), with "To protect privacy, values from fewer than 3 people are hidden." under the table; counts whole, averages to 1 decimal, money always to 2 decimals (the currency is the column heading); "Showing the top 50." when cut
   - the footer, "How this was worked out: …" (area, measure, period, filters), then "AI can get things wrong. Check figures that matter before you act on them."
 - **Charts** use `@stechad/ui/chart` (Recharts):
   - Months and quarters are a line, or columns when the server picks bar.
@@ -636,4 +636,4 @@ AI reads one uploaded file and suggests form values. Both actions share `AiPrevi
 - **Errors:** the server's message as an alert (for example, the AI allowance is used up), with **Ask again**.
 - **Thread:** follow-ups send the earlier questions and their plans, never the numbers. After 10 questions the form is disabled: "This thread is full. Start a new thread to ask more." **Start a new thread** (top right, once there's a thread) clears it. Nothing is saved yet: history comes in slice 3b.
 
-**Evidence, 2026-12-21** (mocked API, real component, headless Chrome): [empty](docs/ai/ask-data.png), [bar then line follow-up](docs/ai/ask-data-thread.png), [pie](docs/ai/ask-data-pie.png), [can't answer](docs/ai/ask-data-unsupported.png), [working](docs/ai/ask-data-pending.png), [390 px](docs/ai/ask-data-mobile.png). `AskData.test.tsx` covers suggestions, the table and footer, follow-ups sending plans only, the can't-answer chips, a new thread, the server error with Ask again, the plan message, and the 9-plan context limit.
+**Evidence, 2026-12-21** (mocked API, real component, headless Chrome): [empty](docs/ai/ask-data.png), [bar then line follow-up](docs/ai/ask-data-thread.png), [pie](docs/ai/ask-data-pie.png), [can't answer](docs/ai/ask-data-unsupported.png), [working](docs/ai/ask-data-pending.png), [390 px](docs/ai/ask-data-mobile.png). `AskData.test.tsx` covers suggestions, the table and footer, hidden small-group values, follow-ups sending plans only, the can't-answer chips, a new thread, the server error with Ask again, the plan message, and the 9-plan context limit.

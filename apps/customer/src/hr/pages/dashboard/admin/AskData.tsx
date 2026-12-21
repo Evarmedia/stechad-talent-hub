@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, XAxis, YAxis } from "recharts";
 import { Button } from "@stechad/ui/button";
+import { cn } from "@stechad/ui/lib/utils";
 import { Card, CardContent } from "@stechad/ui/card";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@stechad/ui/chart";
 import { Label } from "@stechad/ui/label";
@@ -169,17 +170,18 @@ function AnswerChart({ answer }: { answer: Supported }) {
 }
 
 function AnswerTable({ answer }: { answer: Supported }) {
-  const { columns, rows, unit, truncated } = answer.result;
+  const { columns, rows, unit, truncated, hidden } = answer.result;
   if (!rows.length) return null;
   return <div className="space-y-1">
     <div className="overflow-x-auto rounded-md border">
       <Table>
         <TableHeader><TableRow>{columns.map((column, index) => <TableHead key={index} className={index ? "text-right" : undefined}>{column || answer.title}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{rows.map((row, rowIndex) => <TableRow key={rowIndex}>
-          {row.map((cell, index) => <TableCell key={index} className={index ? "text-right tabular-nums" : undefined}>{index ? formatValue(cell, unit) : cell}</TableCell>)}
+          {row.map((cell, index) => <TableCell key={index} className={index ? cn("text-right tabular-nums", cell === null && "text-muted-foreground") : undefined}>{index ? formatValue(cell, unit) : cell}</TableCell>)}
         </TableRow>)}</TableBody>
       </Table>
     </div>
     {truncated && <p className="text-xs text-muted-foreground">Showing the top 50.</p>}
+    {hidden && <p className="text-xs text-muted-foreground">To protect privacy, values from fewer than 3 people are hidden.</p>}
   </div>;
 }

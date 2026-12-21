@@ -11,7 +11,7 @@ const plan = { area: "leave", metric: "leave_days", group_by: "department" };
 const leave: AskAnswer = {
   supported: true, question: "Leave by department", title: "Leave days by department", chart: "bar", plan,
   answer: "Engineering took the most leave.", explanation: "Leave · Leave days by department · Jan 2026 to Dec 2026",
-  result: { columns: ["Department", "Leave days"], rows: [["Engineering", 12], ["Sales", 4.5]], unit: "count", truncated: false },
+  result: { columns: ["Department", "Leave days"], rows: [["Engineering", 12], ["Sales", 4.5], ["Finance", null]], unit: "count", truncated: false, hidden: true },
 };
 const serve = (answers: Array<{ status: number; data: unknown }>, first: { status: number; data: unknown } = { status: 200, data: overview }) => {
   const sent: Array<{ question: string; context: unknown[] }> = [];
@@ -38,6 +38,8 @@ it("answers a suggested question with a table, then sends follow-ups with the ea
   const table = screen.getByRole("table");
   expect(within(table).getByText("Engineering")).toBeInTheDocument();
   expect(within(table).getByText("5")).toBeInTheDocument(); // 4.5 days, counts shown whole
+  expect(within(table).getByText("Fewer than 3 people")).toBeInTheDocument();
+  expect(screen.getByText(/values from fewer than 3 people are hidden/)).toBeInTheDocument();
   expect(screen.getByText(/Leave days by department · Jan 2026 to Dec 2026/)).toBeInTheDocument();
   expect(screen.getByText(/AI can get things wrong/)).toBeInTheDocument();
   expect(sent[0]).toEqual({ question: overview.suggestions[0], context: [] });
@@ -78,6 +80,7 @@ it("keeps at most nine earlier plans and shapes rows for the chart", () => {
   expect(contextFor(thread).map(entry => entry.question)).toEqual(["q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10"]);
   expect(contextFor([{ id: 1, question: "x", error: "failed" }])).toEqual([]);
   expect(chartData({ columns: ["Month", "NGN", "USD"], rows: [["Jan 2026", 1000.456, 3]], unit: "money", truncated: false })).toEqual([{ label: "Jan 2026", s0: 1000.46, s1: 3 }]);
+  expect(chartData({ columns: ["Department", "Days"], rows: [["Finance", null]], unit: "count", truncated: false })).toEqual([{ label: "Finance", s0: null }]);
   expect(formatValue(2.25, "average")).toBe((2.25).toLocaleString(undefined, { maximumFractionDigits: 1 }));
   expect(formatValue("Sales", "count")).toBe("Sales");
 });
