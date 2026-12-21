@@ -1,20 +1,20 @@
-import { useRef, useState, type FormEvent } from "react";
-import { History, Trash2 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, XAxis, YAxis } from "recharts";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Check, Download, History, Pin, Trash2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@stechad/ui/alert-dialog";
 import { Button } from "@stechad/ui/button";
 import { cn } from "@stechad/ui/lib/utils";
 import { Card, CardContent } from "@stechad/ui/card";
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@stechad/ui/chart";
 import { Label } from "@stechad/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@stechad/ui/sheet";
 import { Skeleton } from "@stechad/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@stechad/ui/table";
 import { Textarea } from "@stechad/ui/textarea";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useRemoteData } from "../../../../hooks/useRemoteData";
-import { MAX_QUESTIONS, chartData, type Supported, colour, formatValue, fromSaved, shortDate, type AskAnswer, type AskOpenedThread, type AskOverview, type AskThreadList, type ThreadEntry } from "./askData";
+import { MAX_QUESTIONS, fromSaved, shortDate, type AnswerSource, type AskAnswer, type AskOpenedThread, type AskOverview, type AskThreadList, type PinSource, type Supported, type ThreadEntry } from "./askData";
+import { AnswerChart, AnswerTable } from "./askCharts";
+import { download } from "./askDownload";
 
 
 // "Ask your data": a question about the organization's HR data becomes a chart and a table. Only totals
@@ -29,6 +29,10 @@ export default function AskData() {
   const [opening, setOpening] = useState(false), [historyError, setHistoryError] = useState(""), [deleteError, setDeleteError] = useState(""), [sheetOpen, setSheetOpen] = useState(false);
   // `screen` counts what the page shows (a new thread, an opened one): late replies for an earlier screen are dropped.
   const nextId = useRef(0), screen = useRef(0);
+  // Pinned answers: from the overview, then kept up to date as the person pins.
+  const [pinned, setPinned] = useState<PinSource[] | null>(null);
+  const pins = pinned ?? overview.data?.pins ?? [], pinLimit = overview.data?.pin_limit ?? 8;
+  const pinOf = (source?: AnswerSource) => source && pins.find(pin => pin.thread_id === source.thread_id && pin.entry === source.entry);
   const busy = opening || thread.some(entry => !entry.answer && !entry.error && !entry.unavailable);
   const left = MAX_QUESTIONS - thread.length;
 
@@ -41,8 +45,8 @@ export default function AskData() {
     try {
       const response = await api.post("analytics/ask", { question: trimmed, ...(threadId ? { thread_id: threadId } : {}) });
       if (current !== screen.current) return;
-      const answer = response.data as AskAnswer & { thread_id: string };
-      settle({ answer }); setThreadId(answer.thread_id); history.reload();
+      const answer = response.data as AskAnswer & AnswerSource;
+      settle({ answer, source: { thread_id: answer.thread_id, entry: answer.entry } }); setThreadId(answer.thread_id); history.reload();
     } catch (cause) { if (current === screen.current) settle({ error: getErrorMessage(cause) }); }
   };
   const submit = (event: FormEvent) => { event.preventDefault(); void ask(question); };
@@ -52,7 +56,7 @@ export default function AskData() {
     const current = ++screen.current; setOpening(true); setHistoryError(""); setSheetOpen(false); setThread([]); setThreadId(id);
     try {
       const response = await api.get(`analytics/ask/threads/${encodeURIComponent(id)}`);
-      if (current === screen.current) setThread(fromSaved((response.data as AskOpenedThread).entries, () => ++nextId.current));
+      if (current === screen.current) setThread(fromSaved(id, (response.data as AskOpenedThread).entries, () => ++nextId.current));
     } catch (cause) { if (current === screen.current) { setThreadId(null); setHistoryError(getErrorMessage(cause)); history.reload(); } }
     finally { if (current === screen.current) setOpening(false); }
   };
@@ -64,6 +68,20 @@ export default function AskData() {
     } catch (cause) { setDeleteError(getErrorMessage(cause)); }
     history.reload();
   };
+  const pin = async (source: AnswerSource) => {
+    const response = await api.post("analytics/ask/pins", source);
+    const made = response.data as PinSource;
+    setPinned([...pins.filter(item => item.pin_id !== made.pin_id), made]);
+  };
+  // /admin/ask?thread=… (from a pin on the dashboard) opens that thread once the page is ready.
+  const [params, setParams] = useSearchParams();
+  const linked = params.get("thread");
+  useEffect(() => {
+    if (!overview.data || !linked) return;
+    setParams(next => { next.delete("thread"); return next; }, { replace: true });
+    void open(linked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per link
+  }, [overview.data, linked]);
   const historyList = (heading: boolean) => history.data && <HistoryList heading={heading} error={deleteError} list={history.data} openId={threadId} disabled={busy} onOpen={id => void open(id)} onDelete={id => void remove(id)} onDeleteAll={() => void remove()} />;
 
   return <div className="space-y-6 p-4 md:p-8">
@@ -85,7 +103,8 @@ export default function AskData() {
       <div className="min-w-0 space-y-6">
         {historyError && <p role="alert" className="text-sm text-destructive">{historyError}</p>}
         {opening && <Card><CardContent className="pt-6"><div role="status" className="space-y-2"><p className="text-sm text-muted-foreground">Opening the thread…</p><Skeleton className="h-48 w-full" /></div></CardContent></Card>}
-        {thread.map(entry => <AnswerCard key={entry.id} entry={entry} disabled={busy || left <= 0} onAsk={text => void ask(text)} onRetry={() => retry(entry)} />)}
+        {thread.map(entry => <AnswerCard key={entry.id} entry={entry} disabled={busy || left <= 0} onAsk={text => void ask(text)} onRetry={() => retry(entry)}
+          pinned={Boolean(pinOf(entry.source))} pinsFull={pins.length >= pinLimit} pinLimit={pinLimit} onPin={() => entry.source ? pin(entry.source) : Promise.resolve()} />)}
 
         {!opening && <Card>
           <CardContent className="space-y-4 pt-6">
@@ -161,7 +180,8 @@ function Suggestions({ label, items, disabled, onAsk }: { label: string; items: 
   </div>;
 }
 
-function AnswerCard({ entry, disabled, onAsk, onRetry }: { entry: ThreadEntry; disabled: boolean; onAsk: (text: string) => void; onRetry: () => void }) {
+type PinProps = { pinned: boolean; pinsFull: boolean; pinLimit: number; onPin: () => Promise<void> };
+function AnswerCard({ entry, disabled, onAsk, onRetry, ...pinProps }: { entry: ThreadEntry; disabled: boolean; onAsk: (text: string) => void; onRetry: () => void } & PinProps) {
   const { answer, error } = entry;
   return <Card>
     <CardContent className="space-y-4 pt-6">
@@ -190,9 +210,31 @@ function AnswerCard({ entry, disabled, onAsk, onRetry }: { entry: ThreadEntry; d
           <p><span className="font-medium text-foreground">How this was worked out:</span> {answer.explanation}</p>
           <p>AI can get things wrong. Check figures that matter before you act on them.</p>
         </div>
+        {entry.source && <AnswerActions answer={answer} {...pinProps} />}
       </>}
     </CardContent>
   </Card>;
+}
+
+// Downloads of the table, and pinning to the admin dashboard (pins re-run there with no AI).
+function AnswerActions({ answer, pinned, pinsFull, pinLimit, onPin }: { answer: Supported } & PinProps) {
+  const [working, setWorking] = useState(false), [error, setError] = useState(""), limitId = useId();
+  const run = async (action: () => Promise<void>) => {
+    setWorking(true); setError("");
+    try { await action(); } catch (cause) { setError(getErrorMessage(cause)); } finally { setWorking(false); }
+  };
+  return <div className="space-y-2">
+    <div className="flex flex-wrap gap-2">
+      {answer.result.rows.length > 0 && <>
+        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "csv"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download CSV</Button>
+        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "xlsx"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download Excel</Button>
+      </>}
+      {pinned ? <Button type="button" variant="secondary" size="sm" disabled><Check className="mr-2 h-4 w-4" aria-hidden />Pinned</Button>
+        : <Button type="button" variant="outline" size="sm" disabled={working || pinsFull} aria-describedby={pinsFull ? limitId : undefined} onClick={() => void run(onPin)}><Pin className="mr-2 h-4 w-4" aria-hidden />Pin to dashboard</Button>}
+    </div>
+    {!pinned && pinsFull && <p id={limitId} className="text-xs text-muted-foreground">You can pin up to {pinLimit}. Remove one from your dashboard first.</p>}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+  </div>;
 }
 
 // The summary written when a reopened question was first asked; the figures below it are today's.
@@ -200,70 +242,5 @@ function SavedSummary({ askedOn, summary }: { askedOn?: string; summary: string 
   return <div className="space-y-1">
     <p className="text-xs font-medium text-muted-foreground">Summary when asked{askedOn ? `, ${shortDate(askedOn)}` : ""}</p>
     <p className="text-sm leading-relaxed">{summary}</p>
-  </div>;
-}
-
-function AnswerChart({ answer }: { answer: Supported }) {
-  const { result } = answer;
-  const data = chartData(result);
-  const series = result.columns.slice(1);
-  const tick = (value: number) => formatValue(value, result.unit);
-  if (answer.chart === "pie") {
-    const config: ChartConfig = Object.fromEntries(data.map((row, index) => [row.label, { label: row.label, color: colour(index) }]));
-    return <ChartContainer config={config} className="mx-auto aspect-square max-h-72 w-full" aria-label={`Pie chart: ${answer.title}`}>
-      <PieChart>
-        <ChartTooltip content={<ChartTooltipContent nameKey="label" hideLabel />} />
-        <Pie data={data} dataKey="s0" isAnimationActive={false} nameKey="label" innerRadius="45%" strokeWidth={2}>
-          {data.map((row, index) => <Cell key={String(row.label)} fill={colour(index)} />)}
-        </Pie>
-        <ChartLegend content={<ChartLegendContent nameKey="label" />} className="flex-wrap" />
-      </PieChart>
-    </ChartContainer>;
-  }
-  const config: ChartConfig = Object.fromEntries(series.map((name, index) => [`s${index}`, { label: name, color: colour(index) }]));
-  const legend = series.length > 1 && <ChartLegend content={<ChartLegendContent />} />;
-  if (answer.chart === "line") return <ChartContainer config={config} className="aspect-auto h-64 w-full" aria-label={`Line chart: ${answer.title}`}>
-    <LineChart data={data} margin={{ left: 4, right: 12, top: 8 }}>
-      <CartesianGrid vertical={false} />
-      <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} />
-      <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={tick} />
-      <ChartTooltip content={<ChartTooltipContent />} />
-      {series.map((_, index) => <Line key={index} dataKey={`s${index}`} type="monotone" stroke={colour(index)} strokeWidth={2} dot={data.length <= 24} isAnimationActive={false} />)}
-      {legend}
-    </LineChart>
-  </ChartContainer>;
-  // Months and quarters read left to right; named groups (departments, statuses) as horizontal bars so long names fit.
-  const overTime = answer.plan.group_by === "month" || answer.plan.group_by === "quarter";
-  return <ChartContainer config={config} className="aspect-auto w-full" style={{ height: overTime ? 256 : Math.max(160, data.length * (series.length > 1 ? 40 : 28) + 48) }} aria-label={`Bar chart: ${answer.title}`}>
-    <BarChart data={data} layout={overTime ? "horizontal" : "vertical"} margin={{ left: 4, right: 12, top: 8 }}>
-      <CartesianGrid vertical={!overTime} horizontal={overTime} />
-      {overTime ? <>
-        <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} />
-        <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={tick} />
-      </> : <>
-        <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={tick} />
-        <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={120} />
-      </>}
-      <ChartTooltip content={<ChartTooltipContent />} />
-      {series.map((_, index) => <Bar key={index} dataKey={`s${index}`} fill={colour(index)} radius={3} maxBarSize={36} isAnimationActive={false} />)}
-      {legend}
-    </BarChart>
-  </ChartContainer>;
-}
-
-function AnswerTable({ answer }: { answer: Supported }) {
-  const { columns, rows, unit, truncated, hidden } = answer.result;
-  if (!rows.length) return null;
-  return <div className="space-y-1">
-    <div className="overflow-x-auto rounded-md border">
-      <Table>
-        <TableHeader><TableRow>{columns.map((column, index) => <TableHead key={index} className={index ? "text-right" : undefined}>{column || answer.title}</TableHead>)}</TableRow></TableHeader>
-        <TableBody>{rows.map((row, rowIndex) => <TableRow key={rowIndex}>
-          {row.map((cell, index) => <TableCell key={index} className={index ? cn("text-right tabular-nums", cell === null && "text-muted-foreground") : undefined}>{index ? formatValue(cell, unit) : cell}</TableCell>)}
-        </TableRow>)}</TableBody>
-      </Table>
-    </div>
-    {truncated && <p className="text-xs text-muted-foreground">Showing the top 50.</p>}
-    {hidden && <p className="text-xs text-muted-foreground">To protect privacy, values from fewer than 3 people are hidden.</p>}
   </div>;
 }

@@ -1,13 +1,17 @@
 // Shapes and helpers for the "Ask your data" page (analytics/ask and its saved threads).
 
-export type AskOverview = { areas: string[]; not_in_plan: string[]; suggestions: string[] };
+// Where a saved answer sits: its thread and its position there. Pins are made from these.
+export type AnswerSource = { thread_id: string; entry: number };
+export type PinSource = AnswerSource & { pin_id: string };
+export type AskOverview = { areas: string[]; not_in_plan: string[]; suggestions: string[]; pins: PinSource[]; pin_limit: number };
 export type AskResult = { columns: string[]; rows: Array<Array<string | number | null>>; unit: "count" | "money" | "average" | string; truncated: boolean; hidden?: boolean };
 export type AskAnswer =
-  | { supported: true; question: string; title: string; answer: string; chart: "line" | "bar" | "pie" | "table"; plan: { group_by?: string }; explanation: string; result: AskResult }
+  | { supported: true; question: string; title: string; answer: string; chart: "line" | "bar" | "pie" | "table"; plan: AskPlan; explanation: string; result: AskResult }
   | { supported: false; question: string; message: string; suggestions: string[] };
+export type AskPlan = { group_by?: string; period_from?: string; period_to?: string };
 // A question in the thread on screen. `askedOn` marks one reopened from history; `unavailable` holds
-// the saved summary of a question the organization can no longer run.
-export type ThreadEntry = { id: number; question: string; answer?: AskAnswer; error?: string; askedOn?: string; unavailable?: { summary: string } };
+// the saved summary of a question the organization can no longer run; `source` is where it is saved.
+export type ThreadEntry = { id: number; question: string; answer?: AskAnswer; error?: string; askedOn?: string; unavailable?: { summary: string }; source?: AnswerSource };
 export type AskThreadSummary = { thread_id: string; title: string; questions: number; updated_at: string };
 export type AskThreadList = { threads: AskThreadSummary[]; limit: number };
 type Saved = { question: string; asked_at: string };
@@ -17,16 +21,25 @@ export type SavedEntry =
   | Saved & { supported: false; message: string; suggestions: string[] };
 export type AskOpenedThread = { thread_id: string; title: string; entries: SavedEntry[] };
 export type Supported = Extract<AskAnswer, { supported: true }>;
+// What a chart or table needs, from an answer or a pin.
+export type Figures = Pick<Supported, "title" | "chart" | "plan" | "result">;
+export type Pin =
+  | { pin_id: string; title: string; thread_id: string | null; entry: number | null; available: true; chart: Supported["chart"]; plan: AskPlan; explanation: string; result: AskResult }
+  | { pin_id: string; title: string; thread_id: string | null; entry: number | null; available: false };
+export type PinList = { pins: Pin[]; limit: number };
 
 // A reopened thread as cards: today's figures with the summary from when it was asked.
-export const fromSaved = (entries: SavedEntry[], nextId: () => number): ThreadEntry[] => entries.map(entry => {
-  const base = { id: nextId(), question: entry.question, askedOn: entry.asked_at };
+export const fromSaved = (threadId: string, entries: SavedEntry[], nextId: () => number): ThreadEntry[] => entries.map((entry, index) => {
+  const base = { id: nextId(), question: entry.question, askedOn: entry.asked_at, source: { thread_id: threadId, entry: index } };
   // Told apart by their fields: with strict checks off, TypeScript does not narrow on `supported`.
   if ("message" in entry) return { ...base, answer: { supported: false, question: entry.question, message: entry.message, suggestions: entry.suggestions } };
   if (!("result" in entry)) return { ...base, unavailable: { summary: entry.summary } };
   const { title, summary, chart, plan, explanation, result } = entry;
   return { ...base, answer: { supported: true, question: entry.question, title, answer: summary, chart, plan, explanation, result } };
 });
+// "Nov 2026 to Dec 2026", or "As of today" for counts with no period.
+const month = (key: string) => new Date(`${key}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+export const periodOf = (plan: AskPlan) => plan.period_from && plan.period_to ? (plan.period_from === plan.period_to ? month(plan.period_from) : `${month(plan.period_from)} to ${month(plan.period_to)}`) : "As of today";
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export const MAX_QUESTIONS = 10;

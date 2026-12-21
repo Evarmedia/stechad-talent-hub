@@ -5,6 +5,7 @@ import AdminStats from "./components/AdminStats";
 import LatestJobs from "./components/LatestJobs";
 import RecentTalents from "./components/RecentTalents";
 import RecentProjects from "./components/RecentProjects";
+import PinnedAnswers from "./components/PinnedAnswers";
 
 const AdminDashboard = () => {
   const { adminDashboardData, loading } = useDataContext();
@@ -18,6 +19,7 @@ const AdminDashboard = () => {
           <span>Last updated: {new Date().toLocaleDateString()}</span>
         </div>
       </div>
+      <PinnedAnswers />
       <AdminStats loading={loading} statistics={adminDashboardData?.statistics} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
         <RecentTalents loading={loading} talents={adminDashboardData?.recentActivity?.recentTalents} />
