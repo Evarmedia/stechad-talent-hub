@@ -8,7 +8,7 @@ import type { ReviewTalent } from "../../../../types/dashboard";
 
 vi.mock("../../../../hooks/useAuthContext", () => ({ useAuthContext: () => ({ activeOrganizationId: "a" }) }));
 const reply = (config: InternalAxiosRequestConfig, data: unknown, status = 200) => ({ config, status, statusText: "OK", headers: {}, data: status === 200 ? { success: true, data } : data });
-const serve = (answers: Array<{ status: number; data: unknown }>, ai = { enabled: true, included: true }) => {
+const serve = (answers: Array<{ status: number; data: unknown }>, ai = { enabled: true, included: true, platform_enabled: true }) => {
   const urls: string[] = [];
   api.setToken("identity");
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -58,7 +58,7 @@ it("says when there is no CV and shows errors inline", async () => {
 });
 
 it("is not offered without AI", async () => {
-  serve([], { enabled: false, included: true });
+  serve([], { enabled: false, included: true, platform_enabled: true });
   render(<Page />);
   const dialog = await open();
   await new Promise(resolve => setTimeout(resolve, 20));

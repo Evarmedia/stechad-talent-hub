@@ -13,7 +13,7 @@ const serve = (ai: object, answers: Array<{ status: number; data: unknown }>, ac
   api.setToken("identity");
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const url = String(config.url).replace(/^\/+/, "");
-    if (url === "organizations/a/ai") return reply(config, { enabled: true, included: true, ...ai });
+    if (url === "organizations/a/ai") return reply(config, { enabled: true, included: true, platform_enabled: true, ...ai });
     if (other && url !== "assistant") return other(config, url);
     expect(url).toBe("assistant");
     if (config.method === "get") return reply(config, actions);
@@ -66,7 +66,7 @@ it("shows the server's message and tries the same conversation again", async () 
   expect(within(panel).queryByText("My leave?")).not.toBeInTheDocument();
 });
 
-it.each([["AI is off", { enabled: false }, overview], ["the person has no actions", {}, { actions: [], suggestions: [] }]])("is hidden when %s", async (_name, ai, actions) => {
+it.each([["AI is off", { enabled: false }, overview], ["STECHAD paused AI", { platform_enabled: false }, overview], ["the person has no actions", {}, { actions: [], suggestions: [] }]])("is hidden when %s", async (_name, ai, actions) => {
   serve(ai, [], actions);
   renderPanel();
   await new Promise(resolve => setTimeout(resolve, 20));
@@ -121,7 +121,7 @@ it("keeps a card confirmed when the next answer arrives later", async () => {
   let asked = 0;
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const url = String(config.url).replace(/^\/+/, "");
-    if (url === "organizations/a/ai") return reply(config, { enabled: true, included: true });
+    if (url === "organizations/a/ai") return reply(config, { enabled: true, included: true, platform_enabled: true });
     if (url === "staff/attendance/clock-in") return reply(config, {});
     if (config.method === "get") return reply(config, { actions: [{ name: "clock_in", label: "clocking in", changes: true }], suggestions: [] });
     if (++asked === 1) return reply(config, { reply: "Check the details and press Confirm, or Cancel.", used: [], links: [], proposal: { action: "clock_in", ...card } });

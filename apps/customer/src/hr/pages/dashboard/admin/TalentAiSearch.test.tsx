@@ -9,7 +9,7 @@ import { matchesAll, type TalentFilter } from "./talentSearch";
 const auth = vi.hoisted(() => ({ activeOrganizationId: "a" }));
 vi.mock("../../../../hooks/useAuthContext", () => ({ useAuthContext: () => auth }));
 const reply = (config: InternalAxiosRequestConfig, data: unknown, status = 200) => ({ config, status, statusText: "OK", headers: {}, data: status === 200 ? { success: true, data } : data });
-const serve = (answers: Array<{ status: number; data: unknown }>, ai = { enabled: true, included: true }) => {
+const serve = (answers: Array<{ status: number; data: unknown }>, ai = { enabled: true, included: true, platform_enabled: true }) => {
   const sent: unknown[] = [];
   api.setToken("identity");
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -81,7 +81,7 @@ it("explains a description it can't use and searches a suggestion when asked", a
 });
 
 it("stays hidden when the organization has no AI", async () => {
-  serve([], { enabled: false, included: true });
+  serve([], { enabled: false, included: true, platform_enabled: true });
   render(<Page />);
   await screen.findByText("Shown: 2");
   await new Promise(resolve => setTimeout(resolve, 20));

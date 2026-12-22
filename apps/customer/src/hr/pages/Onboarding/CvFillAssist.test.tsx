@@ -14,7 +14,7 @@ const serve = (ai: object, answers: Array<{ status: number; data: unknown }>) =>
   api.setToken("identity");
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const url = String(config.url).replace(/^\/+/, "");
-    if (url === "organizations/a/ai") return reply(config, { enabled: true, included: true, ...ai });
+    if (url === "organizations/a/ai") return reply(config, { enabled: true, included: true, platform_enabled: true, ...ai });
     expect(url).toBe("talents/ai/cv"); sent.push(config.data as FormData);
     const answer = answers.shift()!;
     if (answer.status !== 200) throw Object.assign(new Error("Request failed"), { isAxiosError: true, config, response: reply(config, answer.data, answer.status) });
