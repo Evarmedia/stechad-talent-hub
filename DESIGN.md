@@ -723,3 +723,13 @@ Since 2026-12-22 (Q71-Q75) questions are asked only in the **Stechad Assistant**
 - **Using it:** **Use these** adds the tasks after the existing ones with status Pending, and nothing is saved until **Create/Update Project**. Each draft, Try again included, is one AI request. The task status menus now include **Pending**, the status new tasks start with.
 
 **Evidence, 2026-12-22** (mocked API, real form, headless Chrome): [button](docs/ai/project-tasks-button.png), [preview](docs/ai/project-tasks-preview.png), [390 px preview](docs/ai/project-tasks-mobile.png). `ProjectTaskDraftAssist.test.tsx` covers what is sent, Try again, adding only when asked, the title requirement, the server's message and staying hidden without AI.
+
+## Triage with AI (demo requests)
+
+`apps/platform-admin/src/DemoTriage.tsx`, on each card of **Platform administration → Demo requests** (`PlatformSales.tsx`), next to the "Mark as …" actions. Only staff with `platform.sales.manage` see it, and not on requests whose details were removed.
+- **Button:** an outline **Triage with AI** (small, sparkles). Each click, Try again included, is one AI request. It runs only when staff ask; nothing is saved.
+- **Sends:** the topic, company, team size, country, message and the product's name and status (available or coming soon). Never the name, email or phone. A platform AI task: it obeys the platform master switch and the spend cap, and charges no organization.
+- **Preview:** a dialog titled "Triage: <company>", with "Reading the request…" while it works. It shows a fit badge (**Strong fit** emerald, **Possible fit** amber, **Weak fit** grey) with its one-line reason, then **Summary** (up to 2 sentences) and **Suggested reply** in a muted box. The server's message (AI off, paused at the cap) shows in red.
+- **Actions:** Close, Try again, and **Copy reply** (copies the reply text, toast "Reply copied."; disabled until there is a reply). Staff send the reply from their own email.
+
+**Evidence, 2026-12-22** (mocked API, real page, headless Chrome): [button](docs/ai/demo-triage-button.png), [working](docs/ai/demo-triage-busy.png), [preview](docs/ai/demo-triage-preview.png), [390 px](docs/ai/demo-triage-mobile.png). `PlatformSales.test.tsx` covers the request, the server's message, Try again, copying, and no button for read-only staff.

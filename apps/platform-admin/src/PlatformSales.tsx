@@ -8,6 +8,7 @@ import { getErrorMessage } from '@stechad/platform-client/errors';
 import { notify } from '@stechad/ui/sonner';
 import { isAuthorizationChange } from './authorizationChange';
 import type { PlatformIdentity } from './PlatformApp';
+import DemoTriage from './DemoTriage';
 
 // Demo and sales requests sent from the public marketing sites.
 export type DemoRequest = {
@@ -17,7 +18,7 @@ export type DemoRequest = {
 const statuses = [['new', 'New'], ['contacted', 'Contacted'], ['closed', 'Closed']] as const;
 const time = (value: string) => new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-function RequestCard({ row, canManage, onSaved, fail }: { row: DemoRequest; canManage: boolean; onSaved: () => void; fail: (cause: unknown) => void }) {
+function RequestCard({ row, canManage, onSaved, fail, onAuthorizationChanged }: { row: DemoRequest; canManage: boolean; onSaved: () => void; fail: (cause: unknown) => void; onAuthorizationChanged: () => void }) {
   const [note, setNote] = useState(row.staff_note || ''), [saving, setSaving] = useState(false);
   const save = async (body: Record<string, string>, success: string) => {
     setSaving(true);
@@ -41,6 +42,7 @@ function RequestCard({ row, canManage, onSaved, fail }: { row: DemoRequest; canM
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" disabled={saving || note === (row.staff_note || '')}>Save note</Button>
           {statuses.filter(([key]) => key !== row.status).map(([key, label]) => <Button key={key} type="button" size="sm" variant={key === 'contacted' ? 'default' : 'ghost'} disabled={saving} onClick={() => void save({ status: key }, `Marked as ${label.toLowerCase()}.`)}>Mark as {label.toLowerCase()}</Button>)}
+          <DemoTriage requestId={row.request_id} company={row.company} onAuthorizationChanged={onAuthorizationChanged} />
         </div>
       </form> : row.staff_note && <p className="text-sm"><span className="font-medium">Note:</span> {row.staff_note}</p>}
     </>}
@@ -73,6 +75,6 @@ export default function PlatformSales({ identity, onAuthorizationChanged }: { id
     </div>
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {loading ? <p role="status">Loading demo requests…</p> : !rows.length ? <p className="text-sm">No requests here.</p>
-      : <div className="space-y-3">{rows.map(row => <RequestCard key={`${row.request_id}:${row.status}:${row.staff_note}`} row={row} canManage={canManage} fail={fail} onSaved={() => setReload(value => value + 1)} />)}</div>}
+      : <div className="space-y-3">{rows.map(row => <RequestCard key={`${row.request_id}:${row.status}:${row.staff_note}`} row={row} canManage={canManage} fail={fail} onAuthorizationChanged={onAuthorizationChanged} onSaved={() => setReload(value => value + 1)} />)}</div>}
   </CardContent></Card>;
 }
