@@ -11,7 +11,7 @@ it("turns a table into headers and padded rows, dropping blank rows, with clear 
   expect(toSheet([["Email", "", "Team"], ["ada@x.co", "Ada"], ["", "", ""], ["tunde@x.co", null, "Ops", "extra"]])).toEqual({ headers: ["Email", "Column 2", "Team", "Column 4"], rows: [["ada@x.co", "Ada", "", ""], ["tunde@x.co", "", "Ops", "extra"]] });
   expect(() => toSheet([])).toThrow(/empty/);
   expect(() => toSheet([["Email"]])).toThrow(/no people/);
-  expect(() => toSheet([["Email"], ...Array.from({ length: MAX_ROWS + 1 }, () => ["a@b.co"])])).toThrow(/up to 500/);
+  expect(() => toSheet([["Email"], ...Array.from({ length: MAX_ROWS + 1 }, () => ["a@b.co"])])).toThrow(/up to 100/);
 });
 
 it("refuses other file types and files over 2 MB", async () => {
