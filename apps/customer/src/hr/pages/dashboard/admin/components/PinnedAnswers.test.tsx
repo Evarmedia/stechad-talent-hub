@@ -32,7 +32,7 @@ it("shows each pin with its months, a table pin's first 6 rows and link, and a p
   expect(screen.getByText("As of today")).toBeInTheDocument();
   expect(screen.getByText("Team 5")).toBeInTheDocument();
   expect(screen.queryByText("Team 6")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open in Ask your data" })).toHaveAttribute("href", "/admin/ask?thread=t2");
+  expect(screen.getByRole("link", { name: "Open in Data answers" })).toHaveAttribute("href", "/admin/ask?thread=t2");
   expect(screen.getByText(/No longer available/)).toBeInTheDocument();
 });
 

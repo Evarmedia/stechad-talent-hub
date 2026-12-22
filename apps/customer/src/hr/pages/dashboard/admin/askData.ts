@@ -1,4 +1,4 @@
-// Shapes and helpers for the "Ask your data" page (analytics/ask and its saved threads).
+// Shapes and helpers for data answers: the Data answers page (analytics/ask and its saved threads), the Stechad Assistant and pins.
 
 // Where a saved answer sits: its thread and its position there. Pins are made from these.
 export type AnswerSource = { thread_id: string; entry: number };
@@ -9,9 +9,9 @@ export type AskAnswer =
   | { supported: true; question: string; title: string; answer: string; chart: "line" | "bar" | "pie" | "table"; plan: AskPlan; explanation: string; result: AskResult }
   | { supported: false; question: string; message: string; suggestions: string[] };
 export type AskPlan = { group_by?: string; period_from?: string; period_to?: string };
-// A question in the thread on screen. `askedOn` marks one reopened from history; `unavailable` holds
+// A saved question on screen. `askedOn` marks one reopened from history; `unavailable` holds
 // the saved summary of a question the organization can no longer run; `source` is where it is saved.
-export type ThreadEntry = { id: number; question: string; answer?: AskAnswer; error?: string; askedOn?: string; unavailable?: { summary: string }; source?: AnswerSource };
+export type ThreadEntry = { id: number; question: string; answer?: AskAnswer; askedOn?: string; unavailable?: { summary: string }; source?: AnswerSource };
 export type AskThreadSummary = { thread_id: string; title: string; questions: number; updated_at: string };
 export type AskThreadList = { threads: AskThreadSummary[]; limit: number };
 type Saved = { question: string; asked_at: string };
@@ -42,7 +42,6 @@ const month = (key: string) => new Date(`${key}-01T00:00:00Z`).toLocaleDateStrin
 export const periodOf = (plan: AskPlan) => plan.period_from && plan.period_to ? (plan.period_from === plan.period_to ? month(plan.period_from) : `${month(plan.period_from)} to ${month(plan.period_to)}`) : "As of today";
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-export const MAX_QUESTIONS = 10;
 // Burgundy first, then slate, amber, teal and grey (DESIGN.md: no violet).
 export const SERIES_COLOURS = ["#8B0000", "#475569", "#B45309", "#0F766E", "#6B7280"];
 export const colour = (index: number) => SERIES_COLOURS[index % SERIES_COLOURS.length];

@@ -1,9 +1,14 @@
-// The chart and table of an "Ask your data" answer, shared by the Ask page and the dashboard's pins.
+// The chart, table and actions of a data answer, shared by the Data answers page, the Stechad Assistant and the dashboard's pins.
+import { useId, useState } from "react";
+import { Check, Download, Pin } from "lucide-react";
+import { Button } from "@stechad/ui/button";
+import { getErrorMessage } from "@stechad/platform-client/errors";
+import { download } from "./askDownload";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, XAxis, YAxis } from "recharts";
 import { cn } from "@stechad/ui/lib/utils";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@stechad/ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@stechad/ui/table";
-import { chartData, colour, formatValue, type Figures } from "./askData";
+import { chartData, colour, formatValue, type Figures, type Supported } from "./askData";
 
 export const HIDDEN_ON_SCREEN = "To protect privacy, values from fewer than 3 people are hidden.";
 
@@ -71,5 +76,27 @@ export function AnswerTable({ answer, limit }: { answer: Figures; limit?: number
     </div>
     {truncated && !limit && <p className="text-xs text-muted-foreground">Showing the top 50.</p>}
     {hidden && <p className="text-xs text-muted-foreground">{HIDDEN_ON_SCREEN}</p>}
+  </div>;
+}
+
+export type PinProps = { pinned: boolean; pinsFull: boolean; pinLimit: number; onPin: () => Promise<void> };
+// Downloads of the table, and pinning to the admin dashboard (pins re-run there with no AI).
+export function AnswerActions({ answer, pinned, pinsFull, pinLimit, onPin, canPin = true }: { answer: Supported; canPin?: boolean } & PinProps) {
+  const [working, setWorking] = useState(false), [error, setError] = useState(""), limitId = useId();
+  const run = async (action: () => Promise<void>) => {
+    setWorking(true); setError("");
+    try { await action(); } catch (cause) { setError(getErrorMessage(cause)); } finally { setWorking(false); }
+  };
+  return <div className="space-y-2">
+    <div className="flex flex-wrap gap-2">
+      {answer.result.rows.length > 0 && <>
+        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "csv"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download CSV</Button>
+        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "xlsx"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download Excel</Button>
+      </>}
+      {!canPin ? null : pinned ? <Button type="button" variant="secondary" size="sm" disabled><Check className="mr-2 h-4 w-4" aria-hidden />Pinned</Button>
+        : <Button type="button" variant="outline" size="sm" disabled={working || pinsFull} aria-describedby={pinsFull ? limitId : undefined} onClick={() => void run(onPin)}><Pin className="mr-2 h-4 w-4" aria-hidden />Pin to dashboard</Button>}
+    </div>
+    {canPin && !pinned && pinsFull && <p id={limitId} className="text-xs text-muted-foreground">You can pin up to {pinLimit}. Remove one from your dashboard first.</p>}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </div>;
 }
