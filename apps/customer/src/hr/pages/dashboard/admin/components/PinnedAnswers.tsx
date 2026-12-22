@@ -36,7 +36,7 @@ export default function PinnedAnswers() {
   return <section aria-labelledby="pinned-answers" className="mb-8 space-y-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h2 id="pinned-answers" className="text-lg font-semibold">Pinned answers</h2>
-      <Link to="/admin/ask" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Ask your data</Link>
+      <Link to="/admin/ask" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Data answers</Link>
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -76,7 +76,7 @@ function PinCard({ pin, saving, first, last, onMove, onRemove }: { pin: Pin; sav
         </>
         : <div className="space-y-2">
           <AnswerTable answer={pin} limit={6} />
-          <Link to={link} className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">Open in Ask your data</Link>
+          <Link to={link} className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">Open in Data answers</Link>
         </div>}
     </CardContent>
   </Card>;

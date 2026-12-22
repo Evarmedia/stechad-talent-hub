@@ -1,57 +1,36 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, Download, History, Pin, Trash2 } from "lucide-react";
+import { History, Sparkles, Trash2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@stechad/ui/alert-dialog";
 import { Button } from "@stechad/ui/button";
 import { cn } from "@stechad/ui/lib/utils";
 import { Card, CardContent } from "@stechad/ui/card";
-import { Label } from "@stechad/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@stechad/ui/sheet";
 import { Skeleton } from "@stechad/ui/skeleton";
-import { Textarea } from "@stechad/ui/textarea";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useRemoteData } from "../../../../hooks/useRemoteData";
-import { MAX_QUESTIONS, fromSaved, shortDate, type AnswerSource, type AskAnswer, type AskOpenedThread, type AskOverview, type AskThreadList, type PinSource, type Supported, type ThreadEntry } from "./askData";
-import { AnswerChart, AnswerTable } from "./askCharts";
-import { download } from "./askDownload";
+import { useAiAvailable } from "../../../hooks/useAiAvailable";
+import { openAssistant } from "../../../../lib/openAssistant";
+import { fromSaved, shortDate, type AnswerSource, type AskOpenedThread, type AskOverview, type AskThreadList, type PinSource, type ThreadEntry } from "./askData";
+import { AnswerActions, AnswerChart, AnswerTable, type PinProps } from "./askCharts";
 
-
-// "Ask your data": a question about the organization's HR data becomes a chart and a table. Only totals
-// are worked out, never figures about one person. Each question is saved in the asker's private
-// history; a thread holds up to 10 questions, and follow-ups name the saved thread, not the numbers.
+// Data answers (was Ask your data): the answers to data questions asked in the Stechad Assistant (Q71), saved per
+// person. Opening one runs its saved plan on today's data with no AI; answers can be pinned and downloaded here.
 export default function AskData() {
   const overview = useRemoteData<AskOverview>("analytics/ask");
   const history = useRemoteData<AskThreadList>(overview.data ? "analytics/ask/threads" : null);
-  const [question, setQuestion] = useState("");
+  const { available } = useAiAvailable();
   const [thread, setThread] = useState<ThreadEntry[]>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [opening, setOpening] = useState(false), [historyError, setHistoryError] = useState(""), [deleteError, setDeleteError] = useState(""), [sheetOpen, setSheetOpen] = useState(false);
-  // `screen` counts what the page shows (a new thread, an opened one): late replies for an earlier screen are dropped.
-  const nextId = useRef(0), screen = useRef(0);
-  // Pinned answers: from the overview, then kept up to date as the person pins.
+  // `screen` counts what the page shows: late replies for an earlier one are dropped.
+  const screen = useRef(0), nextId = useRef(0);
   const [pinned, setPinned] = useState<PinSource[] | null>(null);
   const pins = pinned ?? overview.data?.pins ?? [], pinLimit = overview.data?.pin_limit ?? 8;
   const pinOf = (source?: AnswerSource) => source && pins.find(pin => pin.thread_id === source.thread_id && pin.entry === source.entry);
-  const busy = opening || thread.some(entry => !entry.answer && !entry.error && !entry.unavailable);
-  const left = MAX_QUESTIONS - thread.length;
 
-  const ask = async (text: string, earlier = thread) => {
-    const trimmed = text.trim();
-    if (trimmed.length < 3 || busy || earlier.length >= MAX_QUESTIONS) return;
-    const id = ++nextId.current, current = screen.current;
-    setThread([...earlier, { id, question: trimmed }]); setQuestion("");
-    const settle = (patch: Partial<ThreadEntry>) => setThread(entries => entries.map(entry => entry.id === id ? { ...entry, ...patch } : entry));
-    try {
-      const response = await api.post("analytics/ask", { question: trimmed, ...(threadId ? { thread_id: threadId } : {}) });
-      if (current !== screen.current) return;
-      const answer = response.data as AskAnswer & AnswerSource;
-      settle({ answer, source: { thread_id: answer.thread_id, entry: answer.entry } }); setThreadId(answer.thread_id); history.reload();
-    } catch (cause) { if (current === screen.current) settle({ error: getErrorMessage(cause) }); }
-  };
-  const submit = (event: FormEvent) => { event.preventDefault(); void ask(question); };
-  const retry = (entry: ThreadEntry) => void ask(entry.question, thread.filter(other => other.id !== entry.id));
-  const startNew = () => { screen.current++; setThread([]); setThreadId(null); setHistoryError(""); };
+  const close = () => { screen.current++; setThread([]); setThreadId(null); setHistoryError(""); };
   const open = async (id: string) => {
     const current = ++screen.current; setOpening(true); setHistoryError(""); setSheetOpen(false); setThread([]); setThreadId(id);
     try {
@@ -64,16 +43,15 @@ export default function AskData() {
     const current = screen.current, shown = threadId; setDeleteError("");
     try {
       await (id ? api.delete("analytics/ask/threads", encodeURIComponent(id)) : api.deleteCollection("analytics/ask/threads"));
-      if (current === screen.current && (!id || id === shown)) startNew();
+      if (current === screen.current && (!id || id === shown)) close();
     } catch (cause) { setDeleteError(getErrorMessage(cause)); }
     history.reload();
   };
   const pin = async (source: AnswerSource) => {
-    const response = await api.post("analytics/ask/pins", source);
-    const made = response.data as PinSource;
+    const made = (await api.post("analytics/ask/pins", source)).data as PinSource;
     setPinned([...pins.filter(item => item.pin_id !== made.pin_id), made]);
   };
-  // /admin/ask?thread=… (from a pin on the dashboard) opens that thread once the page is ready.
+  // /admin/ask?thread=… (from a pin or the Assistant's "Open full size") opens that answer once the page is ready.
   const [params, setParams] = useSearchParams();
   const linked = params.get("thread");
   useEffect(() => {
@@ -82,17 +60,19 @@ export default function AskData() {
     void open(linked);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per link
   }, [overview.data, linked]);
-  const historyList = (heading: boolean) => history.data && <HistoryList heading={heading} error={deleteError} list={history.data} openId={threadId} disabled={busy} onOpen={id => void open(id)} onDelete={id => void remove(id)} onDeleteAll={() => void remove()} />;
+  const historyList = (heading: boolean) => history.data && <HistoryList heading={heading} error={deleteError} list={history.data} openId={threadId} disabled={opening} onOpen={id => void open(id)} onDelete={id => void remove(id)} onDeleteAll={() => void remove()} />;
+  const askButton = available && <Button type="button" onClick={openAssistant}><Sparkles className="mr-2 h-4 w-4" aria-hidden />Ask in the Assistant</Button>;
 
   return <div className="space-y-6 p-4 md:p-8">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold text-primary">Ask your data</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Ask about leave, attendance, expenses, hiring and more. Answers come back as a short summary, a chart and a table, built from totals only, never from one person's records.</p>
+        <h1 className="text-2xl font-bold text-primary">Data answers</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Answers to the data questions you ask the Stechad Assistant, with today's figures: a chart and a table, built from totals only, never from one person's records. Pin them to your dashboard or download them.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {history.data && <Button type="button" variant="outline" className="lg:hidden" onClick={() => setSheetOpen(true)}><History className="mr-2 h-4 w-4" aria-hidden />History</Button>}
-        {(thread.length > 0 || threadId) && <Button type="button" variant="outline" disabled={busy} onClick={startNew}>Start a new thread</Button>}
+        {threadId && <Button type="button" variant="outline" disabled={opening} onClick={close}>Close answer</Button>}
+        {askButton}
       </div>
     </div>
 
@@ -102,32 +82,15 @@ export default function AskData() {
     </CardContent></Card> : <div className={cn("grid gap-6", history.data && "lg:grid-cols-[minmax(0,1fr)_18rem]")}>
       <div className="min-w-0 space-y-6">
         {historyError && <p role="alert" className="text-sm text-destructive">{historyError}</p>}
-        {opening && <Card><CardContent className="pt-6"><div role="status" className="space-y-2"><p className="text-sm text-muted-foreground">Opening the thread…</p><Skeleton className="h-48 w-full" /></div></CardContent></Card>}
-        {thread.map(entry => <AnswerCard key={entry.id} entry={entry} disabled={busy || left <= 0} onAsk={text => void ask(text)} onRetry={() => retry(entry)}
+        {opening && <Card><CardContent className="pt-6"><div role="status" className="space-y-2"><p className="text-sm text-muted-foreground">Opening the answer…</p><Skeleton className="h-48 w-full" /></div></CardContent></Card>}
+        {thread.map(entry => <AnswerCard key={entry.id} entry={entry}
           pinned={Boolean(pinOf(entry.source))} pinsFull={pins.length >= pinLimit} pinLimit={pinLimit} onPin={() => entry.source ? pin(entry.source) : Promise.resolve()} />)}
-
-        {!opening && <Card>
-          <CardContent className="space-y-4 pt-6">
-            <form onSubmit={submit} className="space-y-2">
-              <Label htmlFor="ask-question">{thread.length ? "Ask a follow-up" : "Your question"}</Label>
-              <Textarea id="ask-question" rows={2} maxLength={500} value={question} disabled={busy || left <= 0}
-                placeholder="For example: How many leave days did each department take this year?"
-                onChange={event => setQuestion(event.target.value)}
-                onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void ask(question); } }} />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground" aria-live="polite">{left > 0 ? `${left} of ${MAX_QUESTIONS} questions left in this thread. Each question uses one AI request.` : "This thread is full. Start a new thread to ask more."}</p>
-                <Button type="submit" disabled={busy || left <= 0 || question.trim().length < 3}>Ask question</Button>
-              </div>
-            </form>
-            {thread.length === 0 && overview.data && <>
-              <Suggestions label="Try one of these" items={overview.data.suggestions} disabled={busy} onAsk={text => void ask(text)} />
-              <p className="text-xs text-muted-foreground">
-                Covers {overview.data.areas.join(", ")}.
-                {overview.data.not_in_plan.length > 0 && ` Not in your plan: ${overview.data.not_in_plan.join(", ")}.`}
-              </p>
-            </>}
-          </CardContent>
-        </Card>}
+        {!opening && !threadId && <Card><CardContent className="space-y-3 pt-6">
+          <h2 className="text-base font-semibold">Ask in the Stechad Assistant</h2>
+          <p className="text-sm text-muted-foreground">Ask the Assistant a question such as "How many leave days did each department take this year?". Its answer shows there with a chart and table, and is saved here. Open a saved answer from your history to see today's figures.</p>
+          {overview.data && <p className="text-xs text-muted-foreground">Covers {overview.data.areas.join(", ")}.{overview.data.not_in_plan.length > 0 && ` Not in your plan: ${overview.data.not_in_plan.join(", ")}.`}</p>}
+          {askButton}
+        </CardContent></Card>}
       </div>
       {history.data && <aside className="hidden lg:block"><Card><CardContent className="pt-6">{historyList(true)}</CardContent></Card></aside>}
     </div>}
@@ -147,7 +110,7 @@ const PRIVACY = "Only you see your history here. Organization data exports inclu
 function HistoryList({ heading, error, list, openId, disabled, onOpen, onDelete, onDeleteAll }: { heading: boolean; error: string; list: AskThreadList; openId: string | null; disabled: boolean; onOpen: (id: string) => void; onDelete: (id: string) => void; onDeleteAll: () => void }) {
   return <div className="space-y-3">
     {heading && <h2 className="text-base font-semibold">Your history</h2>}
-    {list.threads.length === 0 ? <p className="text-sm text-muted-foreground">Questions you ask are saved here.</p> : <ul className="-mx-2 space-y-1">
+    {list.threads.length === 0 ? <p className="text-sm text-muted-foreground">Data questions you ask the Assistant are saved here.</p> : <ul className="-mx-2 space-y-1">
       {list.threads.map(item => <li key={item.thread_id} className={cn("flex items-start gap-1 rounded-md", item.thread_id === openId && "bg-muted")}>
         <button type="button" disabled={disabled} aria-current={item.thread_id === openId ? "true" : undefined}
           className="min-h-11 min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
@@ -170,40 +133,18 @@ function HistoryList({ heading, error, list, openId, disabled, onOpen, onDelete,
   </div>;
 }
 
-function Suggestions({ label, items, disabled, onAsk }: { label: string; items: string[]; disabled: boolean; onAsk: (text: string) => void }) {
-  if (!items.length) return null;
-  return <div className="space-y-2">
-    <p className="text-sm font-medium">{label}</p>
-    <div className="flex flex-wrap gap-2">
-      {items.map(item => <Button key={item} type="button" variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal text-left" disabled={disabled} onClick={() => onAsk(item)}>{item}</Button>)}
-    </div>
-  </div>;
-}
-
-type PinProps = { pinned: boolean; pinsFull: boolean; pinLimit: number; onPin: () => Promise<void> };
-function AnswerCard({ entry, disabled, onAsk, onRetry, ...pinProps }: { entry: ThreadEntry; disabled: boolean; onAsk: (text: string) => void; onRetry: () => void } & PinProps) {
-  const { answer, error } = entry;
+function AnswerCard({ entry, ...pinProps }: { entry: ThreadEntry } & PinProps) {
+  const { answer } = entry;
   return <Card>
     <CardContent className="space-y-4 pt-6">
       <h2 className="text-base font-semibold">{entry.question}</h2>
-      {!answer && !error && !entry.unavailable && <div role="status" className="space-y-2">
-        <p className="text-sm text-muted-foreground">Working it out…</p>
-        <Skeleton className="h-48 w-full" />
-      </div>}
-      {error && <div className="space-y-3">
-        <p role="alert" className="text-sm text-destructive">{error}</p>
-        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onRetry}>Ask again</Button>
-      </div>}
-      {answer?.supported === false && <>
-        <p className="text-sm">{answer.message}</p>
-        <Suggestions label="Try asking" items={answer.suggestions} disabled={disabled} onAsk={onAsk} />
-      </>}
+      {answer?.supported === false && <p className="text-sm">{answer.message}</p>}
       {entry.unavailable && <>
         <p className="text-sm">No longer available. Your organization's plan or your access no longer covers this question.</p>
         <SavedSummary askedOn={entry.askedOn} summary={entry.unavailable.summary} />
       </>}
       {answer?.supported && <>
-        {entry.askedOn ? <SavedSummary askedOn={entry.askedOn} summary={answer.answer} /> : <p className="text-sm leading-relaxed">{answer.answer}</p>}
+        <SavedSummary askedOn={entry.askedOn} summary={answer.answer} />
         {answer.chart !== "table" && <AnswerChart answer={answer} />}
         <AnswerTable answer={answer} />
         <div className="space-y-1 border-t pt-3 text-xs text-muted-foreground">
@@ -214,27 +155,6 @@ function AnswerCard({ entry, disabled, onAsk, onRetry, ...pinProps }: { entry: T
       </>}
     </CardContent>
   </Card>;
-}
-
-// Downloads of the table, and pinning to the admin dashboard (pins re-run there with no AI).
-function AnswerActions({ answer, pinned, pinsFull, pinLimit, onPin }: { answer: Supported } & PinProps) {
-  const [working, setWorking] = useState(false), [error, setError] = useState(""), limitId = useId();
-  const run = async (action: () => Promise<void>) => {
-    setWorking(true); setError("");
-    try { await action(); } catch (cause) { setError(getErrorMessage(cause)); } finally { setWorking(false); }
-  };
-  return <div className="space-y-2">
-    <div className="flex flex-wrap gap-2">
-      {answer.result.rows.length > 0 && <>
-        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "csv"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download CSV</Button>
-        <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "xlsx"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download Excel</Button>
-      </>}
-      {pinned ? <Button type="button" variant="secondary" size="sm" disabled><Check className="mr-2 h-4 w-4" aria-hidden />Pinned</Button>
-        : <Button type="button" variant="outline" size="sm" disabled={working || pinsFull} aria-describedby={pinsFull ? limitId : undefined} onClick={() => void run(onPin)}><Pin className="mr-2 h-4 w-4" aria-hidden />Pin to dashboard</Button>}
-    </div>
-    {!pinned && pinsFull && <p id={limitId} className="text-xs text-muted-foreground">You can pin up to {pinLimit}. Remove one from your dashboard first.</p>}
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-  </div>;
 }
 
 // The summary written when a reopened question was first asked; the figures below it are today's.

@@ -142,3 +142,23 @@ it("keeps a card confirmed when the next answer arrives later", async () => {
   expect(within(region).getByText("You're clocked in.")).toBeInTheDocument();
   expect(within(region).queryByRole("button", { name: "Clock in" })).not.toBeInTheDocument();
 });
+
+it("shows a data answer with its table, pins it, and opens it full size", async () => {
+  const pins: unknown[] = [];
+  const answer = { thread_id: "t1", entry: 0, question: "Leave days by department this year", title: "Leave days by department", answer: "Engineering took the most.", chart: "table", plan: {}, explanation: "Leave · Leave days by department · Jan 2026 to Dec 2026", result: { columns: ["Department", "Leave days"], rows: [["Engineering", 12], ["Sales", 4]], unit: "count", truncated: false }, full_size: true };
+  serve({}, [{ status: 200, data: { reply: "Engineering took the most leave this year.", used: [{ action: "ask_data", label: "your organization's data" }], links: [], answers: [answer] } }],
+    { actions: [{ name: "ask_data", label: "your organization's data" }], suggestions: [] }, (config, url) => { pins.push({ url, body: JSON.parse(config.data) }); return reply(config, { pin_id: "p1", thread_id: "t1", entry: 0 }); });
+  render(<MemoryRouter><Routes><Route path="/" element={<AssistantPanel />} /><Route path="/admin/ask" element={<p>Data answers page</p>} /></Routes></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
+  const panel = await screen.findByRole("dialog");
+  fireEvent.change(within(panel).getByLabelText("Your message"), { target: { value: "Leave by department?" } });
+  fireEvent.click(within(panel).getByRole("button", { name: "Send" }));
+  const figures = await within(panel).findByRole("region", { name: "Leave days by department" });
+  expect(within(within(figures).getByRole("table")).getByText("Engineering")).toBeInTheDocument();
+  expect(within(figures).getByRole("button", { name: "Download CSV" })).toBeInTheDocument();
+  fireEvent.click(within(figures).getByRole("button", { name: "Pin to dashboard" }));
+  expect(await within(figures).findByRole("button", { name: "Pinned" })).toBeDisabled();
+  expect(pins).toEqual([{ url: "analytics/ask/pins", body: { thread_id: "t1", entry: 0 } }]);
+  fireEvent.click(within(figures).getByRole("link", { name: "Open full size" }));
+  expect(await screen.findByText("Data answers page")).toBeInTheDocument();
+});

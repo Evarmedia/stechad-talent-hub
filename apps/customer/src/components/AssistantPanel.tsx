@@ -10,12 +10,18 @@ import { Textarea } from "@stechad/ui/textarea";
 import { useAiAvailable } from "../hr/hooks/useAiAvailable";
 import { useAuthContext } from "../hooks/useAuthContext";
 import { announceWorkforceChange } from "../hr/lib/workforceChanged";
+import { OPEN_ASSISTANT } from "../lib/openAssistant";
+import { AnswerActions, AnswerChart, AnswerTable } from "../hr/pages/dashboard/admin/askCharts";
+import type { AnswerSource, Supported } from "../hr/pages/dashboard/admin/askData";
 
 type Overview = { actions: { name: string; label: string; changes?: boolean }[]; suggestions: string[] };
 // A change the assistant proposes (8c): built by the server from real records; Confirm sends `request`, the page's own request.
 type Proposal = { title: string; lines: [string, string][]; confirm: string; done: string; request: { method: "post" | "put"; path: string; body: Record<string, unknown>; location?: boolean } };
 type CardState = { status: "open" | "sending" | "done" | "cancelled"; error?: string };
-type Turn = { role: "user" | "assistant"; text: string; used?: { label: string }[]; links?: { label: string; path: string }[]; proposal?: Proposal; card?: CardState };
+// A data answer (Q72): the saved Ask your data answer, shown with its chart and table; `full_size` when the person can open Data answers.
+type DataAnswer = AnswerSource & Omit<Supported, "supported"> & { full_size: boolean };
+type Turn = { role: "user" | "assistant"; text: string; used?: { label: string }[]; links?: { label: string; path: string }[]; answers?: DataAnswer[]; proposal?: Proposal; card?: CardState };
+
 const list = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items.join("");
 
 // The browser location, only when the person shares it: the same rule as the Clock in button.
@@ -39,15 +45,22 @@ function Assistant() {
   const { user } = useAuthContext();
   const sequence = useRef(0), conversationId = useRef(0), log = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { void api.get("assistant").then(response => setOverview(response.data as Overview)).catch(() => {}); }, []);
-  useEffect(() => { log.current?.scrollTo?.({ top: log.current.scrollHeight }); }, [turns, busy, error]);
+  // A new answer scrolls into view from its top, so a long one (a chart, a card) never hides its own reply.
+  const count = turns.length, answered = turns.at(-1)?.role === "assistant";
+  useEffect(() => {
+    const answer = answered && !busy && !error ? [...(log.current?.querySelectorAll<HTMLElement>("[data-turn]") ?? [])].at(-1) : null;
+    if (answer && log.current) log.current.scrollTo?.({ top: answer.offsetTop - log.current.offsetTop - 16 });
+    else log.current?.scrollTo?.({ top: log.current.scrollHeight });
+  }, [count, answered, busy, error]);
+  useEffect(() => { const show = () => setOpen(true); window.addEventListener(OPEN_ASSISTANT, show); return () => window.removeEventListener(OPEN_ASSISTANT, show); }, []);
   if (!overview?.actions.length) return null;
 
   const send = async (conversation: Turn[]) => {
     const id = ++sequence.current; setBusy(true); setError("");
     try {
-      const answer = (await api.post("assistant", { messages: conversation.map(turn => ({ role: turn.role, text: forAi(turn) })) })).data as Pick<Turn, "used" | "links" | "proposal"> & { reply: string };
+      const answer = (await api.post("assistant", { messages: conversation.map(turn => ({ role: turn.role, text: forAi(turn) })) })).data as Pick<Turn, "used" | "links" | "answers" | "proposal"> & { reply: string };
       // Merge into the latest turns: a card may have been confirmed or cancelled while this answer was on its way.
-      if (id === sequence.current) setTurns(current => [...current, { role: "assistant", text: answer.reply, used: answer.used, links: answer.links, ...(answer.proposal && { proposal: answer.proposal, card: { status: "open" } }) }]);
+      if (id === sequence.current) setTurns(current => [...current, { role: "assistant", text: answer.reply, used: answer.used, links: answer.links, answers: answer.answers, ...(answer.proposal && { proposal: answer.proposal, card: { status: "open" } }) }]);
     } catch (cause) { if (id === sequence.current) setError(getErrorMessage(cause)); }
     finally { if (id === sequence.current) setBusy(false); }
   };
@@ -90,10 +103,11 @@ function Assistant() {
           </div>}
           {turns.map((turn, index) => turn.role === "user"
             ? <p key={index} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-primary-light px-3 py-2 text-sm">{turn.text}</p>
-            : <div key={index} className={`${turn.proposal ? "w-full" : "max-w-[85%]"} space-y-2`}>
+            : <div key={index} data-turn className={`${turn.proposal || turn.answers?.length ? "w-full" : "max-w-[85%]"} space-y-2`}>
               <p className="whitespace-pre-wrap break-words rounded-lg border bg-white px-3 py-2 text-sm">{turn.text}</p>
               {turn.proposal && turn.card && <ConfirmCard proposal={turn.proposal} card={turn.card} onConfirm={() => void confirm(index, turn.proposal!)} onCancel={() => settle(index, { status: "cancelled" })} />}
               {!!turn.used?.length && <p className="text-xs text-muted-foreground">Looked at {list(turn.used.map(item => item.label))}.</p>}
+              {turn.answers?.map(answer => <DataAnswerView key={`${answer.thread_id}-${answer.entry}`} answer={answer} onLeave={() => setOpen(false)} />)}
               {!!turn.links?.length && <div className="flex flex-wrap gap-2">{turn.links.map(link => <Button key={link.path} asChild variant="outline" size="sm" className="min-h-11"><Link to={link.path} onClick={() => setOpen(false)}>{link.label}</Link></Button>)}</div>}
             </div>)}
           {busy && <p role="status" className="text-sm text-muted-foreground motion-safe:animate-pulse">Working it out…</p>}
@@ -139,5 +153,21 @@ function ConfirmCard({ proposal, card, onConfirm, onCancel }: { proposal: Propos
     </div>}
     {card.status === "done" && <p role="status" className="flex items-center gap-2 text-sm font-medium text-green-700"><CheckCircle2 className="h-4 w-4" aria-hidden />{proposal.done}</p>}
     {card.status === "cancelled" && <p role="status" className="text-sm text-muted-foreground">Cancelled. Nothing was changed.</p>}
+  </section>;
+}
+
+// A data answer's chart and table, with Pin, downloads and Open full size (the Data answers page). Pins are made
+// from the saved answer; the server refuses past the limit, and that message shows here.
+function DataAnswerView({ answer, onLeave }: { answer: DataAnswer; onLeave: () => void }) {
+  const [pinned, setPinned] = useState(false), heading = useId();
+  const supported: Supported = { ...answer, supported: true };
+  return <section aria-labelledby={heading} className="min-w-0 space-y-3 rounded-lg border bg-white p-4">
+    <h3 id={heading} className="text-sm font-semibold">{answer.title}</h3>
+    {answer.chart !== "table" && <AnswerChart answer={supported} />}
+    <AnswerTable answer={supported} limit={8} />
+    <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">How this was worked out:</span> {answer.explanation}</p>
+    <AnswerActions answer={supported} pinned={pinned} pinsFull={false} pinLimit={8}
+      onPin={async () => { await api.post("analytics/ask/pins", { thread_id: answer.thread_id, entry: answer.entry }); setPinned(true); }} />
+    {answer.full_size && <Button asChild variant="outline" size="sm" className="min-h-11"><Link to={`/admin/ask?thread=${encodeURIComponent(answer.thread_id)}`} onClick={onLeave}>Open full size</Link></Button>}
   </section>;
 }

@@ -54,7 +54,6 @@ const pmMenu: MenuItem[] = [
 
 const adminMenu: MenuItem[] = [
   { icon: Home, label: "Overview", to: "/admin" },
-  { icon: Sparkles, label: "Ask your data", to: "/admin/ask" },
   { icon: Pickaxe, label: "Talents", to: "/admin/talents" },
   { icon: User, label: "Project Managers", to: "/admin/project-managers" },
   { icon: FolderKanban, label: "Projects", to: "/admin/projects" },
@@ -69,6 +68,7 @@ const adminMenu: MenuItem[] = [
   { icon: CalendarDays, label: "Notifications", to: "/admin/notifications" },
   { icon: User, label: "Admin Profile", to: "/admin/profile" },
   { icon: MessageSquare, label: "Messages", to: "/admin/messages" },
+  { icon: Sparkles, label: "Data answers", to: "/admin/ask" },
 ];
 
 function getRoleMenu(pathname: string): MenuItem[] {
