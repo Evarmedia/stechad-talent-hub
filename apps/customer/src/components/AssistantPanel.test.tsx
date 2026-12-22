@@ -49,7 +49,7 @@ it("answers with what it looked at and links, sending the whole conversation", a
 
 it("shows the server's message and tries the same conversation again", async () => {
   const sent = serve({}, [
-    { status: 429, data: { success: false, code: "ASSISTANT_DAILY_LIMIT", message: "You've used today's 100 assistant messages. Try again tomorrow." } },
+    { status: 429, data: { success: false, code: "ASSISTANT_DAILY_LIMIT", message: "You've sent 100 messages to the assistant today. It's available again tomorrow." } },
     { status: 200, data: { reply: "You have 12 days left.", used: [], links: [] } },
   ]);
   renderPanel();
@@ -57,7 +57,7 @@ it("shows the server's message and tries the same conversation again", async () 
   const panel = await screen.findByRole("dialog");
   fireEvent.change(within(panel).getByLabelText("Your message"), { target: { value: "My leave?" } });
   fireEvent.click(within(panel).getByRole("button", { name: "Send" }));
-  expect(await within(panel).findByText(/used today's 100 assistant messages/)).toBeInTheDocument();
+  expect(await within(panel).findByText(/sent 100 messages to the assistant today/)).toBeInTheDocument();
   fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));
   expect(await within(panel).findByText("You have 12 days left.")).toBeInTheDocument();
   expect(sent[1]).toEqual(sent[0]);

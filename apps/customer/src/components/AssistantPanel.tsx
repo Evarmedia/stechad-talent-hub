@@ -45,9 +45,9 @@ function Assistant() {
   const restart = () => { sequence.current++; setTurns([]); setBusy(false); setError(""); setText(""); };
 
   return <>
-    <button type="button" onClick={() => setOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-md border-0 bg-transparent px-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 md:px-3">
+    <Button type="button" variant="ghost" className="min-h-11 gap-2 px-2 md:px-3" onClick={() => setOpen(true)}>
       <Sparkles className="h-5 w-5 text-primary" aria-hidden /><span className="sr-only md:not-sr-only">Assistant</span>
-    </button>
+    </Button>
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md" onOpenAutoFocus={event => { event.preventDefault(); box.current?.focus(); }}>
         <SheetHeader className="space-y-1 border-b px-5 py-4 pr-12 text-left">
