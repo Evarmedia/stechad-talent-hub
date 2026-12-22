@@ -5,6 +5,7 @@ import { Textarea } from "@stechad/ui/textarea";
 import { Label } from "@stechad/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@stechad/ui/select";
 import { Button } from "@stechad/ui/button";
+import ProjectTaskDraftAssist from "../../../../components/ProjectTaskDraftAssist";
 import { Badge } from "@stechad/ui/badge";
 import { Plus, Trash2, CheckCircle, AlertCircle, Circle, Edit, OctagonPause, CircleOff } from "lucide-react";
 
@@ -42,7 +43,7 @@ interface ProjectFormProps {
 const getTaskIcon = (status: string) => {
   switch (status) {
     case "completed": return <CheckCircle className="w-4 h-4 text-green-600" />;
-    case "in_progresss": return <AlertCircle className="w-4 h-4 text-blue-600" />;
+    case "in_progress": return <AlertCircle className="w-4 h-4 text-blue-600" />;
     case "pending": return <Circle className="w-4 h-4 text-gray-400" />;
     case "on_hold": return <OctagonPause className="w-4 h-4 text-gray-400" />;
     case "cancelled": return <CircleOff className="w-4 h-4 text-gray-400" />;
@@ -220,6 +221,9 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
 
       <div>
         <Label>Tasks</Label>
+        <div className="mb-2">
+          <ProjectTaskDraftAssist fields={formData} onUse={(drafts) => setFormData(prev => ({ ...prev, tasks: [...prev.tasks, ...drafts.map((task, index) => ({ ...task, id: Date.now() + index }))] }))} />
+        </div>
         <div className="space-y-2 mb-2">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
             <Input
@@ -237,8 +241,9 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-white">
+                <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="planning">Planning</SelectItem>
-                <SelectItem value="in_progress">In Progres</SelectItem>
+                <SelectItem value="in_progress">In Progress</SelectItem>
                 <SelectItem value="completed">Completed</SelectItem>
                 <SelectItem value="on_hold">On Hold</SelectItem>
                 <SelectItem value="cancelled">Cancelled</SelectItem>
@@ -272,6 +277,7 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-white">
+                      <SelectItem value="pending">Pending</SelectItem>
                       <SelectItem value="planning">Planning</SelectItem>
                       <SelectItem value="in_progress">In Progress</SelectItem>
                       <SelectItem value="completed">Completed</SelectItem>
