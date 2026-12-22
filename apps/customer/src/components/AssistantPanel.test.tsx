@@ -118,7 +118,7 @@ it("previews the work report PDF in a new tab, sending nothing, and shows why a 
   const requests: string[] = [];
   serve({}, [{ status: 200, data: { reply: "Check the details and press Confirm, or Cancel.", used: [], links: [], proposal: { action: "email_work_report", ...report } } }], { actions: [{ name: "email_work_report", label: "emailing your work report", changes: true }], suggestions: [] }, (config, url) => {
     requests.push(url);
-    if (requests.length === 2) throw Object.assign(new Error("Request failed"), { isAxiosError: true, config, response: { config, status: 409, statusText: "", headers: {}, data: { success: false, message: "Failed" } } });
+    if (requests.length === 2) throw Object.assign(new Error("Request failed"), { isAxiosError: true, config, response: { config, status: 409, statusText: "", headers: {}, data: new Blob([JSON.stringify({ success: false, message: "You have no work summaries for November 2026." })], { type: "application/json" }) } });
     return { config, status: 200, statusText: "OK", headers: {}, data: new Blob(["%PDF-"], { type: "application/pdf" }) };
   });
   const tab = { location: { href: "" }, close: vi.fn() };
@@ -137,7 +137,7 @@ it("previews the work report PDF in a new tab, sending nothing, and shows why a 
   expect(open).toHaveBeenCalledWith("", "_blank");
   expect(made[0].type).toBe("application/pdf");
   fireEvent.click(within(card).getByRole("button", { name: "Preview PDF" }));
-  expect(await within(card).findByText("The preview could not be opened. Try again, or ask the Assistant for a new draft.")).toBeInTheDocument();
+  expect(await within(card).findByText("You have no work summaries for November 2026.")).toBeInTheDocument();
   expect(tab.close).toHaveBeenCalled();
   expect(requests).toEqual(["staff/attendance/work-report/preview", "staff/attendance/work-report/preview"]);
   expect(within(card).getByRole("button", { name: "Send report" })).toBeEnabled();
