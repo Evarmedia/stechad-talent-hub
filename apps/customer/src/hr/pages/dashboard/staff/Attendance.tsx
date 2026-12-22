@@ -1,4 +1,5 @@
 import ServerDataState from "../../../../components/ServerDataState";
+import { onWorkforceChange } from "../../../lib/workforceChanged";
 import { useServerState } from "../../../../hooks/useServerState";
 import AttendanceTimer from "../../../components/AttendanceTimer";
 import { Badge } from "@stechad/ui/badge";
@@ -71,8 +72,9 @@ const StaffAttendancePage = () => {
   useEffect(() => {
     loadAttendance();
     const interval = window.setInterval(loadAttendance, 60_000);
+    const stop = onWorkforceChange(loadAttendance);
 
-    return () => window.clearInterval(interval);
+    return () => { window.clearInterval(interval); stop(); };
   }, [loadAttendance]);
 
   const submitClock = async (clockOut: boolean) => {

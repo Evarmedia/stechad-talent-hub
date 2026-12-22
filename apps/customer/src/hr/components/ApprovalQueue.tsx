@@ -1,6 +1,7 @@
 import { can, canAny, approvalPermission, approvalPermissions } from "../lib/permissions";
 import { useAuthContext } from "../../hooks/useAuthContext";
 import ServerDataState from "../../components/ServerDataState";
+import { onWorkforceChange } from "../lib/workforceChanged";
 import { useRemoteData } from "../../hooks/useRemoteData";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import ReviewActionDialog from "./ReviewActionDialog";
@@ -26,6 +27,7 @@ export default function ApprovalQueue() {
   const remote = useRemoteData<any[]>(scope ? "staff/approvals" : null);
   const previousScope = useRef(scope);
   useEffect(() => { if (previousScope.current !== scope) { previousScope.current = scope; remote.reload(); } }, [scope, remote.reload]);
+  useEffect(() => onWorkforceChange(remote.reload), [remote.reload]);
   const items = remote.data || [];
   const visibleItems = items.filter((item) => item.actions?.some((action: string) => can(user, approvalPermission(item.type, action))));
   const [reviewDialog, setReviewDialog] = useState<{

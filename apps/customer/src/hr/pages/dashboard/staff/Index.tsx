@@ -18,6 +18,7 @@ import {
 } from "@stechad/ui/table";
 import { Textarea } from "@stechad/ui/textarea";
 import { useToast } from "@stechad/ui/hooks/use-toast";
+import { onWorkforceChange } from "../../../lib/workforceChanged";
 import apiService from "@stechad/platform-client/apiService";
 import { requestBrowserLocationPermission } from "../../../../utils/locationPermission";
 import {
@@ -66,8 +67,10 @@ const StaffDashboard = () => {
     loadDashboard();
     const interval = window.setInterval(loadDashboard, 60_000);
     window.addEventListener("stechad:location-updated", loadDashboard);
+    const stop = onWorkforceChange(loadDashboard);
 
     return () => {
+      stop();
       window.clearInterval(interval);
       window.removeEventListener("stechad:location-updated", loadDashboard);
     };

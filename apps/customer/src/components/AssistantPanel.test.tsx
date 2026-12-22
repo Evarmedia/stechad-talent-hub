@@ -8,12 +8,13 @@ import AssistantPanel from "./AssistantPanel";
 vi.mock("../hooks/useAuthContext", () => ({ useAuthContext: () => ({ activeOrganizationId: "a" }) }));
 const reply = (config: InternalAxiosRequestConfig, data: unknown, status = 200) => ({ config, status, statusText: "OK", headers: {}, data: status === 200 ? { success: true, data } : data });
 const overview = { actions: [{ name: "my_leave", label: "your leave" }, { name: "my_approvals", label: "your approval queue" }], suggestions: ["How many leave days do I have left?"] };
-const serve = (ai: object, answers: Array<{ status: number; data: unknown }>, actions = overview) => {
+const serve = (ai: object, answers: Array<{ status: number; data: unknown }>, actions: { actions: { name: string; label: string; changes?: boolean }[]; suggestions: string[] } = overview, other?: (config: InternalAxiosRequestConfig, url: string) => unknown) => {
   const sent: unknown[] = [];
   api.setToken("identity");
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const url = String(config.url).replace(/^\/+/, "");
     if (url === "organizations/a/ai") return reply(config, { enabled: true, included: true, ...ai });
+    if (other && url !== "assistant") return other(config, url);
     expect(url).toBe("assistant");
     if (config.method === "get") return reply(config, actions);
     sent.push(JSON.parse(config.data));
@@ -70,4 +71,44 @@ it.each([["AI is off", { enabled: false }, overview], ["the person has no action
   renderPanel();
   await new Promise(resolve => setTimeout(resolve, 20));
   expect(screen.queryByRole("button", { name: "Assistant" })).not.toBeInTheDocument();
+});
+
+it("shows a change as a Confirm card: Cancel changes nothing, Confirm sends the page's own request once", async () => {
+  const leave = { title: "Request leave", lines: [["Type", "Annual Leave"], ["Dates", "4 Jan 2027 – 6 Jan 2027 (3 days)"]], confirm: "Send request", done: "Your leave request is sent for approval.", request: { method: "post", path: "staff/leave", body: { leave_type: "Annual Leave", start_date: "2027-01-04", end_date: "2027-01-06", reason: "" } } };
+  const requests: unknown[] = [];
+  const changed = vi.fn();
+  window.addEventListener("stechad:workforce-changed", changed);
+  const sent = serve({}, [
+    { status: 200, data: { reply: "Check the details and press Confirm, or Cancel.", used: [], links: [], proposal: { action: "request_leave", ...leave } } },
+    { status: 200, data: { reply: "Check the details and press Confirm, or Cancel.", used: [], links: [], proposal: { action: "request_leave", ...leave } } },
+  ], { actions: [{ name: "my_leave", label: "your leave" }, { name: "request_leave", label: "requesting leave", changes: true }], suggestions: [] }, (config, url) => {
+    requests.push({ url, method: config.method, body: JSON.parse(config.data) });
+    if (requests.length === 1) throw Object.assign(new Error("Request failed"), { isAxiosError: true, config, response: reply(config, { success: false, message: "End date cannot be before start date" }, 400) });
+    return reply(config, {});
+  });
+  renderPanel();
+  fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
+  const panel = await screen.findByRole("dialog");
+  expect(within(panel).getByText("Looks up your leave and helps with requesting leave, with your own access. Nothing changes until you press Confirm.")).toBeInTheDocument();
+  const ask = (text: string) => { fireEvent.change(within(panel).getByLabelText("Your message"), { target: { value: text } }); fireEvent.click(within(panel).getByRole("button", { name: "Send" })); };
+
+  ask("Book annual leave 4 to 6 January");
+  const first = await within(panel).findByRole("region", { name: "Request leave" });
+  expect(within(first).getByText("4 Jan 2027 – 6 Jan 2027 (3 days)")).toBeInTheDocument();
+  fireEvent.click(within(first).getByRole("button", { name: "Cancel" }));
+  expect(within(first).getByText("Cancelled. Nothing was changed.")).toBeInTheDocument();
+  expect(within(first).queryByRole("button", { name: "Send request" })).not.toBeInTheDocument();
+
+  ask("Actually, book it");
+  await within(panel).findAllByRole("region", { name: "Request leave" });
+  const second = within(panel).getAllByRole("region", { name: "Request leave" })[1];
+  expect(sent[1]).toEqual({ messages: [{ role: "user", text: "Book annual leave 4 to 6 January" }, { role: "assistant", text: "Check the details and press Confirm, or Cancel. [Request leave: cancelled by the person]" }, { role: "user", text: "Actually, book it" }] });
+  fireEvent.click(within(second).getByRole("button", { name: "Send request" }));
+  expect(await within(second).findByText("End date cannot be before start date")).toBeInTheDocument();
+  fireEvent.click(within(second).getByRole("button", { name: "Send request" }));
+  expect(await within(second).findByText("Your leave request is sent for approval.")).toBeInTheDocument();
+  expect(within(second).queryByRole("button", { name: "Send request" })).not.toBeInTheDocument();
+  expect(requests).toEqual([1, 2].map(() => ({ url: "staff/leave", method: "post", body: leave.request.body })));
+  expect(changed).toHaveBeenCalledTimes(1);
+  window.removeEventListener("stechad:workforce-changed", changed);
 });

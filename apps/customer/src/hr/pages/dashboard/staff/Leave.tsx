@@ -1,4 +1,5 @@
 import ServerDataState from "../../../../components/ServerDataState";
+import { onWorkforceChange } from "../../../lib/workforceChanged";
 import { useServerState } from "../../../../hooks/useServerState";
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
@@ -63,6 +64,7 @@ const StaffLeavePage = () => {
   }, [toast, start, resolve, reject]);
   useEffect(() => {
     void loadLeaves();
+    return onWorkforceChange(loadLeaves);
   }, [loadLeaves]);
 
   const handleSubmit = async (event: React.FormEvent) => {
