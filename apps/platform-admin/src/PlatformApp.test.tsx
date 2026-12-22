@@ -63,6 +63,7 @@ it('limits viewer actions and returns expired MFA to verification without ending
     let data: unknown;
     if (config.url === '/platform/me') data = { user: { user_id: 'viewer', email: 'viewer@example.test' }, roles: [], permissions: ['platform.organizations.read', 'platform.users.read', 'platform.audit.read'], mfa: { enrolled: true, verified: !expired, assurance_expires_at: new Date(Date.now()+900000).toISOString() }, requires_mfa_enrollment: false };
     else if (config.url === '/platform/organizations') data = { organizations: [{ organization_id: 'org-a', name: 'Alpha', slug: 'alpha', status: 'active', active_member_count: 3, owner_count: 1 }], pagination: { page: 1, total: 1, totalPages: 1 } };
+    else if (config.url === '/platform/accounts-to-watch') data = { churn: [], upsell: [] };
     else { expired = true; throw { config, response: { status: 403, data: { code: 'MFA_EXPIRED', message: 'Verify platform access again.' } } }; }
     return { config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} };
   };

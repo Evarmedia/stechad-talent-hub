@@ -733,3 +733,14 @@ Since 2026-12-22 (Q71-Q75) questions are asked only in the **Stechad Assistant**
 - **Actions:** Close, Try again, and **Copy reply** (copies the reply text, toast "Reply copied."; disabled until there is a reply). Staff send the reply from their own email.
 
 **Evidence, 2026-12-22** (mocked API, real page, headless Chrome): [button](docs/ai/demo-triage-button.png), [working](docs/ai/demo-triage-busy.png), [preview](docs/ai/demo-triage-preview.png), [390 px](docs/ai/demo-triage-mobile.png). `PlatformSales.test.tsx` covers the request, the server's message, Try again, copying, and no button for read-only staff.
+
+## Accounts to watch (platform Organizations page)
+
+`apps/platform-admin/src/AccountsToWatch.tsx`, at the top of **Platform administration → Organizations** (`platform.organizations.read`), above the search and the table. Fixed rules on the server (`GET /api/platform/accounts-to-watch`), no AI, checked each time the page opens. Read-only.
+- **Layout:** an h2 "Accounts to watch" with "From fixed rules, checked when you open this page. Choose an organization to show it below.", then two bordered panels side by side (stacked below `md`): **Churn risk** (amber warning icon) and **Upsell** (emerald trend icon), each with its count.
+- **Rows:** the organization's name as a text button in the primary colour, its reasons under it in muted text, joined with " · ". Churn reasons: "Trial ends in N days", "Payment is past due", "Subscription is suspended", "No one has signed in for N days" (or "since it was created N days ago"). Upsell reasons: "Seats: 48 of 50 in use", "Projects/Job posts: 9 of 10 this period" (80% or more of the plan limit), "AI requests used up: 200 of 200 this period".
+- **Choosing an organization** puts its slug in the search, clears the status filter and shows its row in the table below, with its usual actions (Suspend and so on).
+- **Empty and errors:** "No accounts at risk." and "No accounts near their plan limits."; "Checking accounts…" while it loads; the server's message in red if the check fails (the table still works).
+
+**Evidence, 2026-12-22** (mocked API, real workspace, headless Chrome): [page](docs/ai/accounts-to-watch.png), [organization chosen](docs/ai/accounts-to-watch-shown.png), [390 px](docs/ai/accounts-to-watch-mobile.png). `AccountsToWatch.test.tsx` covers the reasons, the empty panel, choosing an organization and an inline error.
+
