@@ -26,7 +26,7 @@ const serve = (answers: Reply[], { first = { status: 200, data: overview } as Re
   api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const url = String(config.url).replace(/^\/+/, "").split("?")[0], method = String(config.method);
     calls.push({ method, url, body: config.data ? JSON.parse(config.data) : undefined });
-    const answer: Reply = url === "organizations/a/ai" ? { status: 200, data: { enabled: true, included: true } }
+    const answer: Reply = url === "organizations/a/ai" ? { status: 200, data: { enabled: true, included: true, platform_enabled: true } }
       : url === "analytics/ask" && method === "get" ? first
       : url === "analytics/ask/threads" && method === "get" ? { status: 200, data: { threads, limit: 100 } }
       : url === "analytics/ask/threads" && method === "delete" ? { status: 200, data: { deleted: threads.splice(0).length } }

@@ -55,7 +55,7 @@ it("shows the server's message when the allowance is used up, and changes nothin
   expect(onUse).not.toHaveBeenCalled();
 });
 
-it.each([["a plan without AI", { included: false }], ["an organization that turned AI off", { enabled: false }]])("is hidden for %s", async (_name, ai) => {
+it.each([["a plan without AI", { included: false }], ["an organization that turned AI off", { enabled: false }], ["AI paused by STECHAD", { platform_enabled: false }]])("is hidden for %s", async (_name, ai) => {
   serve(ai, []);
   render(<JobDraftAssist fields={{ title: "Payments engineer" }} onUse={() => {}} />);
   await new Promise(resolve => setTimeout(resolve, 50));
