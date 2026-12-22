@@ -10,6 +10,7 @@ import apiService from "@stechad/platform-client/apiService";
 import { Clock3, Loader2, LogIn, LogOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { onWorkforceChange } from "../../../lib/workforceChanged";
 
 type AttendanceSummary = {
   currentStatus?: string;
@@ -57,7 +58,8 @@ const ProjectManagerAttendanceWidget = () => {
   useEffect(() => {
     void loadAttendance();
     const interval = window.setInterval(() => void loadAttendance(false), 60_000);
-    return () => window.clearInterval(interval);
+    const stop = onWorkforceChange(() => void loadAttendance(false));
+    return () => { window.clearInterval(interval); stop(); };
   }, [loadAttendance]);
 
   const submitClock = async (clockOut: boolean) => {
