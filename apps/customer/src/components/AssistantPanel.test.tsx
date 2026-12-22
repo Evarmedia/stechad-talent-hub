@@ -113,6 +113,37 @@ it("shows a change as a Confirm card: Cancel changes nothing, Confirm sends the 
   window.removeEventListener("stechad:workforce-changed", changed);
 });
 
+it("previews the work report PDF in a new tab, sending nothing, and shows why a preview failed", async () => {
+  const report = { title: "Email your work report", lines: [["To", "Mia Member (mia@example.test)"], ["Report", "Overview\nI built the payroll export."]], confirm: "Send report", done: "Your work report is sent to Mia Member.", request: { method: "post", path: "staff/attendance/work-report", body: { month: "2026-11" } }, preview: { method: "post", path: "staff/attendance/work-report/preview", body: { month: "2026-11" } } };
+  const requests: string[] = [];
+  serve({}, [{ status: 200, data: { reply: "Check the details and press Confirm, or Cancel.", used: [], links: [], proposal: { action: "email_work_report", ...report } } }], { actions: [{ name: "email_work_report", label: "emailing your work report", changes: true }], suggestions: [] }, (config, url) => {
+    requests.push(url);
+    if (requests.length === 2) throw Object.assign(new Error("Request failed"), { isAxiosError: true, config, response: { config, status: 409, statusText: "", headers: {}, data: { success: false, message: "Failed" } } });
+    return { config, status: 200, statusText: "OK", headers: {}, data: new Blob(["%PDF-"], { type: "application/pdf" }) };
+  });
+  const tab = { location: { href: "" }, close: vi.fn() };
+  const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+  const made: Blob[] = [];
+  URL.createObjectURL = vi.fn((file: Blob) => { made.push(file); return "blob:report"; });
+  renderPanel();
+  fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
+  const panel = await screen.findByRole("dialog");
+  fireEvent.change(within(panel).getByLabelText("Your message"), { target: { value: "Email my work report" } });
+  fireEvent.click(within(panel).getByRole("button", { name: "Send" }));
+  const card = await within(panel).findByRole("region", { name: "Email your work report" });
+
+  fireEvent.click(within(card).getByRole("button", { name: "Preview PDF" }));
+  await vi.waitFor(() => expect(tab.location.href).toBe("blob:report"));
+  expect(open).toHaveBeenCalledWith("", "_blank");
+  expect(made[0].type).toBe("application/pdf");
+  fireEvent.click(within(card).getByRole("button", { name: "Preview PDF" }));
+  expect(await within(card).findByText("The preview could not be opened. Try again, or ask the Assistant for a new draft.")).toBeInTheDocument();
+  expect(tab.close).toHaveBeenCalled();
+  expect(requests).toEqual(["staff/attendance/work-report/preview", "staff/attendance/work-report/preview"]);
+  expect(within(card).getByRole("button", { name: "Send report" })).toBeEnabled();
+  open.mockRestore();
+});
+
 it("keeps a card confirmed when the next answer arrives later", async () => {
   const card = { title: "Clock in", lines: [["When", "Now (09:02)"]], confirm: "Clock in", done: "You're clocked in.", request: { method: "post", path: "staff/attendance/clock-in", body: {} } };
   let release!: () => void;

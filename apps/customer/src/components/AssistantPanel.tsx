@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, RotateCcw, Send, Sparkles } from "lucide-react";
+import { CheckCircle2, FileText, RotateCcw, Send, Sparkles } from "lucide-react";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { Button } from "@stechad/ui/button";
@@ -16,7 +16,8 @@ import type { AnswerSource, Supported } from "../hr/pages/dashboard/admin/askDat
 
 type Overview = { actions: { name: string; label: string; changes?: boolean }[]; suggestions: string[] };
 // A change the assistant proposes (8c): built by the server from real records; Confirm sends `request`, the page's own request.
-type Proposal = { title: string; lines: [string, string][]; confirm: string; done: string; request: { method: "post" | "put"; path: string; body: Record<string, unknown>; location?: boolean } };
+// `preview` (8e work report) returns the exact PDF Confirm would send, and changes nothing.
+type Proposal = { title: string; lines: [string, string][]; confirm: string; done: string; request: { method: "post" | "put"; path: string; body: Record<string, unknown>; location?: boolean }; preview?: { method: "post"; path: string; body: Record<string, unknown> } };
 type CardState = { status: "open" | "sending" | "done" | "cancelled"; error?: string };
 // A data answer (Q72): the saved Ask your data answer, shown with its chart and table; `full_size` when the person can open Data answers.
 type DataAnswer = AnswerSource & Omit<Supported, "supported"> & { full_size: boolean };
@@ -139,17 +140,36 @@ function describe({ actions }: Overview) {
   return helps ? `Looks up ${looks} and helps with ${helps}, with your own access. Nothing changes until you press Confirm.` : `Looks up ${looks}, with your own access.`;
 }
 
+// Opens the PDF in a new tab. The tab is opened on the click itself, before the request, so popup blockers allow it.
+async function openPreview({ path, body }: NonNullable<Proposal["preview"]>) {
+  const tab = window.open("", "_blank");
+  try {
+    const file = await api.api.post(`/${path}`, body, { responseType: "blob" }) as unknown as Blob; // the client's interceptor returns the body
+    const url = URL.createObjectURL(file);
+    if (tab) tab.location.href = url; else window.location.assign(url);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (cause) { tab?.close(); throw cause; }
+}
+
 function ConfirmCard({ proposal, card, onConfirm, onCancel }: { proposal: Proposal; card: CardState; onConfirm: () => void; onCancel: () => void }) {
   const open = card.status === "open" || card.status === "sending";
   const heading = useId();
+  const [previewing, setPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const preview = async () => {
+    setPreviewing(true); setPreviewError("");
+    // shortcut: a blob request's error body is dropped by the shared client, so one message for every failure.
+    try { await openPreview(proposal.preview!); } catch { setPreviewError("The preview could not be opened. Try again, or ask the Assistant for a new draft."); } finally { setPreviewing(false); }
+  };
   return <section aria-labelledby={heading} className={`space-y-3 rounded-lg border bg-white p-4 ${open ? "border-primary/40 shadow-sm" : ""}`}>
     <h3 id={heading} className="text-sm font-semibold">{proposal.title}</h3>
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
       {proposal.lines.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div>)}
     </dl>
-    {card.error && <p role="alert" className="text-sm text-destructive">{card.error}</p>}
+    {(card.error || previewError) && <p role="alert" className="text-sm text-destructive">{card.error || previewError}</p>}
     {open && <div className="flex flex-wrap gap-2">
       <Button type="button" className="min-h-11" disabled={card.status === "sending"} onClick={onConfirm}>{card.status === "sending" ? "Confirming…" : proposal.confirm}</Button>
+      {proposal.preview && <Button type="button" variant="outline" className="min-h-11 gap-2" disabled={card.status === "sending" || previewing} onClick={() => void preview()}><FileText className="h-4 w-4" aria-hidden />{previewing ? "Opening…" : "Preview PDF"}</Button>}
       <Button type="button" variant="outline" className="min-h-11" disabled={card.status === "sending"} onClick={onCancel}>Cancel</Button>
     </div>}
     {card.status === "done" && <p role="status" className="flex items-center gap-2 text-sm font-medium text-green-700"><CheckCircle2 className="h-4 w-4" aria-hidden />{proposal.done}</p>}
