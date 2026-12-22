@@ -70,3 +70,11 @@ it("deletes one item by id, and a whole collection only when asked", async () =>
   await api.delete("analytics/ask/threads", undefined);
   expect(urls).toEqual(["/analytics/ask/threads", "/analytics/ask/threads/t1", "/analytics/ask/threads/undefined"]);
 });
+it("reads a file request's JSON error body, so the server's message and code reach the caller", async () => {
+  api.setToken("identity-token"); api.setOrganization("org-a");
+  const body = (data: unknown) => new Blob([JSON.stringify(data)], { type: "application/json" });
+  api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => { throw { config, response: { status: 409, data: body({ success: false, message: "No work summaries for November.", code: "NO_SUMMARIES" }) } }; };
+  await expect(api.api.post("/report/preview", {}, { responseType: "blob" })).rejects.toMatchObject({ status: 409, message: "No work summaries for November.", code: "NO_SUMMARIES" });
+  api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => { throw { config, response: { status: 500, data: new Blob(["<html>oops</html>"]) } }; };
+  await expect(api.api.post("/report/preview", {}, { responseType: "blob" })).rejects.toMatchObject({ status: 500, message: "Request failed" });
+});

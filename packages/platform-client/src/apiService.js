@@ -66,6 +66,11 @@ class ApiService {
       },
       async (error) => {
         if (["ORGANIZATION_CHANGED", "IDENTITY_CHANGED"].includes(error.code)) return Promise.reject(error);
+        // A file request's error body is a Blob too: read it as JSON so its message and code reach the caller.
+        if (error.config?.responseType === "blob" && error.response?.data instanceof Blob) {
+          const text = await new Promise((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => resolve(""); reader.readAsText(error.response.data); });
+          try { error.response.data = JSON.parse(text); } catch { error.response.data = {}; }
+        }
         const originalRequest = error.config || {};
         this.assertIdentity(originalRequest);
         if (!originalRequest._globalIdentity && originalRequest._organizationRevision !== undefined && originalRequest._organizationRevision !== this.organizationRevision) {

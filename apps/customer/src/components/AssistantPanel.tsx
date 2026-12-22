@@ -158,8 +158,7 @@ function ConfirmCard({ proposal, card, onConfirm, onCancel }: { proposal: Propos
   const [previewError, setPreviewError] = useState("");
   const preview = async () => {
     setPreviewing(true); setPreviewError("");
-    // shortcut: a blob request's error body is dropped by the shared client, so one message for every failure.
-    try { await openPreview(proposal.preview!); } catch { setPreviewError("The preview could not be opened. Try again, or ask the Assistant for a new draft."); } finally { setPreviewing(false); }
+    try { await openPreview(proposal.preview!); } catch (cause) { setPreviewError(getErrorMessage(cause)); } finally { setPreviewing(false); }
   };
   return <section aria-labelledby={heading} className={`space-y-3 rounded-lg border bg-white p-4 ${open ? "border-primary/40 shadow-sm" : ""}`}>
     <h3 id={heading} className="text-sm font-semibold">{proposal.title}</h3>
