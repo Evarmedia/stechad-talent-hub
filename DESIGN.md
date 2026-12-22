@@ -744,3 +744,14 @@ Since 2026-12-22 (Q71-Q75) questions are asked only in the **Stechad Assistant**
 
 **Evidence, 2026-12-22** (mocked API, real workspace, headless Chrome): [page](docs/ai/accounts-to-watch.png), [organization chosen](docs/ai/accounts-to-watch-shown.png), [390 px](docs/ai/accounts-to-watch-mobile.png). `AccountsToWatch.test.tsx` covers the reasons, the empty panel, choosing an organization and an inline error.
 
+## Draft with AI (HR broadcast notifications)
+
+`apps/customer/src/hr/components/BroadcastDraftAssist.tsx`, at the top of the **Custom notification** form on the HR **Send notification** page (`hr/pages/dashboard/admin/Notifications.tsx`, `/admin/notifications`, HR admins). There is no separate page.
+- **When it shows:** only when AI is available for the organization (`useAiAvailable`). Without AI the form is unchanged.
+- **Panel:** a dashed box like the job post draft: "What is it about?" with a one-line brief (up to 500 characters) and an outline **Draft with AI** button, disabled until the brief has text. Hint: "Writes a title and message in the tone of the type below. You check them before they go in the form; nothing is sent."
+- **Sends:** the brief, the chosen type (Information, Success, Warning sets the tone) and the organization's name. One AI request per draft, Try again included, from the organization's allowance.
+- **Preview:** the shared `AiPreviewDialog`, titled "AI draft: notification", "Drafting…" while it works, the title and message in a bordered box like the send confirmation, and "Replaces the title and message in the form. Edit them, then preview and send as usual." The server's message (allowance used up, AI paused) shows in red.
+- **Using it:** **Use these** fills Title and Message and keeps the chosen type. Nothing goes out until **Preview notification** and **Send to all users**, as before.
+
+**Evidence, 2026-12-22** (mocked API, real page, headless Chrome): [form](docs/ai/broadcast-draft-form.png), [working](docs/ai/broadcast-draft-busy.png), [preview](docs/ai/broadcast-draft-preview.png), [draft used](docs/ai/broadcast-draft-used.png), [390 px](docs/ai/broadcast-draft-mobile.png). `BroadcastDraftAssist.test.tsx` and `Notifications.test.tsx` cover what is sent, the server's message, Try again, filling the form only when asked, keeping the type, and staying hidden without AI.
+
