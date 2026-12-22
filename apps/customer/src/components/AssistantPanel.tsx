@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, RotateCcw, Send, Sparkles } from "lucide-react";
 import api from "@stechad/platform-client/apiService";
@@ -19,12 +19,12 @@ type Turn = { role: "user" | "assistant"; text: string; used?: { label: string }
 const list = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items.join("");
 
 // The browser location, only when the person shares it: the same rule as the Clock in button.
-const location = (shared: boolean | undefined) => new Promise<Record<string, number>>((resolve) => {
+const browserLocation = (shared: boolean | undefined) => new Promise<Record<string, number>>((resolve) => {
   if (!shared || !navigator.geolocation) return resolve({});
   navigator.geolocation.getCurrentPosition(({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy }), () => resolve({}), { enableHighAccuracy: true, timeout: 10000 });
 });
 // What the AI reads back about a card, so it never claims an unconfirmed change was made.
-const sent = (turn: Turn) => !turn.proposal ? turn.text : `${turn.text} [${turn.proposal.title}: ${turn.card?.status === "done" ? `confirmed. ${turn.proposal.done}` : turn.card?.status === "cancelled" ? "cancelled by the person" : "not confirmed"}]`;
+const forAi = (turn: Turn) => !turn.proposal ? turn.text : `${turn.text} [${turn.proposal.title}: ${turn.card?.status === "done" ? `confirmed. ${turn.proposal.done}` : turn.card?.status === "cancelled" ? "cancelled by the person" : "not confirmed"}]`;
 
 // Stechad Assistant (#43): a side panel from the shared header on HR pages, shown when AI is on and the person has actions.
 // The conversation lives only in this component: nothing is saved, and switching organization starts over.
@@ -37,7 +37,7 @@ function Assistant() {
   const [overview, setOverview] = useState<Overview | null>(null), [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]), [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const { user } = useAuthContext();
-  const sequence = useRef(0), log = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null);
+  const sequence = useRef(0), conversationId = useRef(0), log = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { void api.get("assistant").then(response => setOverview(response.data as Overview)).catch(() => {}); }, []);
   useEffect(() => { log.current?.scrollTo?.({ top: log.current.scrollHeight }); }, [turns, busy, error]);
   if (!overview?.actions.length) return null;
@@ -45,8 +45,9 @@ function Assistant() {
   const send = async (conversation: Turn[]) => {
     const id = ++sequence.current; setBusy(true); setError("");
     try {
-      const answer = (await api.post("assistant", { messages: conversation.map(turn => ({ role: turn.role, text: sent(turn) })) })).data as Pick<Turn, "used" | "links" | "proposal"> & { reply: string };
-      if (id === sequence.current) setTurns([...conversation, { role: "assistant", text: answer.reply, used: answer.used, links: answer.links, ...(answer.proposal && { proposal: answer.proposal, card: { status: "open" } }) }]);
+      const answer = (await api.post("assistant", { messages: conversation.map(turn => ({ role: turn.role, text: forAi(turn) })) })).data as Pick<Turn, "used" | "links" | "proposal"> & { reply: string };
+      // Merge into the latest turns: a card may have been confirmed or cancelled while this answer was on its way.
+      if (id === sequence.current) setTurns(current => [...current, { role: "assistant", text: answer.reply, used: answer.used, links: answer.links, ...(answer.proposal && { proposal: answer.proposal, card: { status: "open" } }) }]);
     } catch (cause) { if (id === sequence.current) setError(getErrorMessage(cause)); }
     finally { if (id === sequence.current) setBusy(false); }
   };
@@ -56,17 +57,20 @@ function Assistant() {
     setTurns(conversation); setText(""); void send(conversation);
   };
   const submit = (event: FormEvent) => { event.preventDefault(); ask(text); };
-  const setCard = (index: number, card: CardState) => setTurns(current => current.map((turn, at) => at === index ? { ...turn, card } : turn));
+  // `conversationId` changes on New conversation, so a confirm still running never touches the new conversation's cards.
+  const setCard = (index: number, card: CardState, from = conversationId.current) => { if (from === conversationId.current) setTurns(current => current.map((turn, at) => at === index ? { ...turn, card } : turn)); };
+  const settle = (index: number, card: CardState) => { setCard(index, card); box.current?.focus(); }; // the card's buttons go: keep focus in the panel
   const confirm = async (index: number, { request }: Proposal) => {
+    const from = conversationId.current;
     setCard(index, { status: "sending" });
     try {
-      const body = { ...request.body, ...(request.location ? await location(user?.location_sharing_enabled) : {}) };
+      const body = { ...request.body, ...(request.location ? await browserLocation(user?.location_sharing_enabled) : {}) };
       await (request.method === "put" ? api.putNoId(request.path, body) : api.post(request.path, body));
-      setCard(index, { status: "done" });
       announceWorkforceChange();
-    } catch (cause) { setCard(index, { status: "open", error: getErrorMessage(cause) }); }
+      if (from === conversationId.current) settle(index, { status: "done" });
+    } catch (cause) { setCard(index, { status: "open", error: getErrorMessage(cause) }, from); }
   };
-  const restart = () => { sequence.current++; setTurns([]); setBusy(false); setError(""); setText(""); };
+  const restart = () => { sequence.current++; conversationId.current++; setTurns([]); setBusy(false); setError(""); setText(""); };
 
   return <>
     <Button type="button" variant="ghost" className="min-h-11 gap-2 px-2 md:px-3" onClick={() => setOpen(true)}>
@@ -88,7 +92,7 @@ function Assistant() {
             ? <p key={index} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-primary-light px-3 py-2 text-sm">{turn.text}</p>
             : <div key={index} className={`${turn.proposal ? "w-full" : "max-w-[85%]"} space-y-2`}>
               <p className="whitespace-pre-wrap break-words rounded-lg border bg-white px-3 py-2 text-sm">{turn.text}</p>
-              {turn.proposal && turn.card && <ConfirmCard proposal={turn.proposal} card={turn.card} onConfirm={() => void confirm(index, turn.proposal!)} onCancel={() => setCard(index, { status: "cancelled" })} />}
+              {turn.proposal && turn.card && <ConfirmCard proposal={turn.proposal} card={turn.card} onConfirm={() => void confirm(index, turn.proposal!)} onCancel={() => settle(index, { status: "cancelled" })} />}
               {!!turn.used?.length && <p className="text-xs text-muted-foreground">Looked at {list(turn.used.map(item => item.label))}.</p>}
               {!!turn.links?.length && <div className="flex flex-wrap gap-2">{turn.links.map(link => <Button key={link.path} asChild variant="outline" size="sm" className="min-h-11"><Link to={link.path} onClick={() => setOpen(false)}>{link.label}</Link></Button>)}</div>}
             </div>)}
@@ -115,14 +119,16 @@ function Assistant() {
 }
 
 function describe({ actions }: Overview) {
-  const looks = list(actions.filter(action => !action.changes).map(action => action.label)), helps = list(actions.filter(action => action.changes).map(action => action.label));
+  const labels = (changes: boolean) => list(actions.filter(action => Boolean(action.changes) === changes).map(action => action.label));
+  const looks = labels(false), helps = labels(true);
   return helps ? `Looks up ${looks} and helps with ${helps}, with your own access. Nothing changes until you press Confirm.` : `Looks up ${looks}, with your own access.`;
 }
 
 function ConfirmCard({ proposal, card, onConfirm, onCancel }: { proposal: Proposal; card: CardState; onConfirm: () => void; onCancel: () => void }) {
   const open = card.status === "open" || card.status === "sending";
-  return <section aria-label={proposal.title} className={`space-y-3 rounded-lg border bg-white p-4 ${open ? "border-primary/40 shadow-sm" : ""}`}>
-    <h3 className="text-sm font-semibold">{proposal.title}</h3>
+  const heading = useId();
+  return <section aria-labelledby={heading} className={`space-y-3 rounded-lg border bg-white p-4 ${open ? "border-primary/40 shadow-sm" : ""}`}>
+    <h3 id={heading} className="text-sm font-semibold">{proposal.title}</h3>
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
       {proposal.lines.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div>)}
     </dl>

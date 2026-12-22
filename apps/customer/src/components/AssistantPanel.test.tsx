@@ -112,3 +112,33 @@ it("shows a change as a Confirm card: Cancel changes nothing, Confirm sends the 
   expect(changed).toHaveBeenCalledTimes(1);
   window.removeEventListener("stechad:workforce-changed", changed);
 });
+
+it("keeps a card confirmed when the next answer arrives later", async () => {
+  const card = { title: "Clock in", lines: [["When", "Now (09:02)"]], confirm: "Clock in", done: "You're clocked in.", request: { method: "post", path: "staff/attendance/clock-in", body: {} } };
+  let release!: () => void;
+  const later = new Promise<void>(resolve => { release = resolve; });
+  api.setToken("identity");
+  let asked = 0;
+  api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    const url = String(config.url).replace(/^\/+/, "");
+    if (url === "organizations/a/ai") return reply(config, { enabled: true, included: true });
+    if (url === "staff/attendance/clock-in") return reply(config, {});
+    if (config.method === "get") return reply(config, { actions: [{ name: "clock_in", label: "clocking in", changes: true }], suggestions: [] });
+    if (++asked === 1) return reply(config, { reply: "Check the details and press Confirm, or Cancel.", used: [], links: [], proposal: { action: "clock_in", ...card } });
+    await later;
+    return reply(config, { reply: "Anything else?", used: [], links: [] });
+  };
+  renderPanel();
+  fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
+  const panel = await screen.findByRole("dialog");
+  const ask = (text: string) => { fireEvent.change(within(panel).getByLabelText("Your message"), { target: { value: text } }); fireEvent.click(within(panel).getByRole("button", { name: "Send" })); };
+  ask("Clock me in");
+  const region = await within(panel).findByRole("region", { name: "Clock in" });
+  ask("Thanks");
+  fireEvent.click(within(region).getByRole("button", { name: "Clock in" }));
+  expect(await within(region).findByText("You're clocked in.")).toBeInTheDocument();
+  release();
+  expect(await within(panel).findByText("Anything else?")).toBeInTheDocument();
+  expect(within(region).getByText("You're clocked in.")).toBeInTheDocument();
+  expect(within(region).queryByRole("button", { name: "Clock in" })).not.toBeInTheDocument();
+});
