@@ -6,7 +6,7 @@ import type { PlatformIdentity } from './PlatformApp';
 
 const slot = (model: string) => ({ model, input_usd_per_mtok: 0, output_usd_per_mtok: 0 });
 const view = (): AiView => ({
-  settings: { enabled: true, primary: 'gemini', fallback_enabled: true, fallback_order: ['groq', 'anthropic'], spend_cap_usd: 50, legacy_cap: 50, default_cap: 50,
+  settings: { enabled: true, primary: 'gemini', fallback_enabled: true, fallback_order: ['groq', 'anthropic'], spend_cap_usd: 50, legacy_cap: 50, default_cap: 50, assistant_daily_messages: 100,
     providers: { gemini: { enabled: true, fast: slot('gemini-2.5-flash'), smart: slot('gemini-2.5-pro') }, groq: { enabled: true, fast: slot('llama-3.1-8b-instant'), smart: slot('llama-3.3-70b-versatile') }, anthropic: { enabled: true, fast: slot('claude-haiku-5-5'), smart: slot('claude-opus-5-5') } } },
   providers: [{ key: 'gemini', name: 'Google Gemini', capabilities: ['text'], configured: true }, { key: 'groq', name: 'Groq', capabilities: ['text'], configured: true }, { key: 'anthropic', name: 'Anthropic Claude', capabilities: ['text'], configured: false }],
   spend: { month_start: '2026-12-01T00:00:00Z', spent_usd: 1.5, cap_usd: 50 },
@@ -37,12 +37,13 @@ it('saves the whole record with the fallback order and an audit reason', async (
   fireEvent.change(primary, { target: { value: 'groq' } });
   fireEvent.click(within(screen.getByRole('list', { name: 'Fallback order' })).getByRole('button', { name: /Move up Google Gemini/ }));
   fireEvent.change(screen.getByLabelText('Monthly spend cap (USD)'), { target: { value: '80' } });
+  fireEvent.change(screen.getByLabelText('Assistant messages per person a day'), { target: { value: '40' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save AI settings' }));
   const dialog = await screen.findByRole('alertdialog');
   fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Gemini quota exhausted' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(sent).toHaveLength(1));
-  expect(sent[0]).toMatchObject({ reason: 'Gemini quota exhausted', settings: { primary: 'groq', fallback_order: ['gemini', 'anthropic'], spend_cap_usd: 80 } });
+  expect(sent[0]).toMatchObject({ reason: 'Gemini quota exhausted', settings: { primary: 'groq', fallback_order: ['gemini', 'anthropic'], spend_cap_usd: 80, assistant_daily_messages: 40 } });
   expect(Object.keys(sent[0].settings.providers)).toEqual(['gemini', 'groq', 'anthropic']);
 });
 

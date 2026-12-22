@@ -14,7 +14,7 @@ type Slot = { model: string; input_usd_per_mtok: number; output_usd_per_mtok: nu
 export type AiSettings = {
   enabled: boolean; primary: string; fallback_enabled: boolean; fallback_order: string[];
   providers: Record<string, { enabled: boolean; fast: Slot; smart: Slot }>;
-  spend_cap_usd: number; legacy_cap: number; default_cap: number;
+  spend_cap_usd: number; legacy_cap: number; default_cap: number; assistant_daily_messages: number;
 };
 type Usage = { requests: number; cost_usd: number };
 export type AiView = {
@@ -54,7 +54,7 @@ export default function PlatformAI({ identity, onAuthorizationChanged }: { ident
     const ok = (value: number, whole = false) => Number.isFinite(value) && value >= 0 && (!whole || Number.isInteger(value));
     const fields: [string, boolean][] = [
       ...data.providers.filter(provider => draft.providers[provider.key]).flatMap(({ key }) => (['fast', 'smart'] as const).flatMap(slot => { const value = draft.providers[key][slot]; return [[`ai-${key}-${slot}-model`, /^[\w.:/-]{1,100}$/.test(value.model)], [`ai-${key}-${slot}-input`, ok(value.input_usd_per_mtok)], [`ai-${key}-${slot}-output`, ok(value.output_usd_per_mtok)]] as [string, boolean][]; })),
-      ['ai-spend-cap', ok(draft.spend_cap_usd)], ['ai-default-cap', ok(draft.default_cap, true)], ['ai-legacy-cap', ok(draft.legacy_cap, true)],
+      ['ai-spend-cap', ok(draft.spend_cap_usd)], ['ai-default-cap', ok(draft.default_cap, true)], ['ai-legacy-cap', ok(draft.legacy_cap, true)], ['ai-assistant-cap', ok(draft.assistant_daily_messages, true)],
     ];
     const bad = fields.find(([, valid]) => !valid)?.[0];
     if (bad) { setInvalid(bad); document.getElementById(bad)?.focus(); return false; }
@@ -92,10 +92,10 @@ export default function PlatformAI({ identity, onAuthorizationChanged }: { ident
             </div>; })}
           </fieldset>)}</div>
           <section aria-labelledby="ai-caps" className="space-y-3"><h2 id="ai-caps" className="text-xl font-semibold">Caps</h2>
-            <div className="grid gap-3 sm:grid-cols-3">{numeric('ai-spend-cap', 'Monthly spend cap (USD)', draft.spend_cap_usd, value => set({ spend_cap_usd: value }), 'any')}{numeric('ai-default-cap', 'Requests per organization a month, plans without their own limit', draft.default_cap, value => set({ default_cap: value }))}{numeric('ai-legacy-cap', 'Requests per organization a month, Preserved legacy HR', draft.legacy_cap, value => set({ legacy_cap: value }))}</div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{numeric('ai-spend-cap', 'Monthly spend cap (USD)', draft.spend_cap_usd, value => set({ spend_cap_usd: value }), 'any')}{numeric('ai-default-cap', 'Requests per organization a month, plans without their own limit', draft.default_cap, value => set({ default_cap: value }))}{numeric('ai-legacy-cap', 'Requests per organization a month, Preserved legacy HR', draft.legacy_cap, value => set({ legacy_cap: value }))}{numeric('ai-assistant-cap', 'Assistant messages per person a day', draft.assistant_daily_messages, value => set({ assistant_daily_messages: value }))}</div>
             <p className="text-sm text-muted-foreground">Super admins are emailed at 80% and 100% of the spend cap; at 100% AI pauses until next month. New plan versions set their own request limit in the plan editor.</p>
           </section>
-          {invalid && <p role="alert" className="text-sm text-destructive">{invalid.endsWith('-model') ? 'Enter a model name using letters, numbers and . : / - _ only.' : invalid.endsWith('-cap') && invalid !== 'ai-spend-cap' ? 'Enter a whole number of requests, 0 or more.' : 'Enter an amount of 0 or more.'}</p>}
+          {invalid && <p role="alert" className="text-sm text-destructive">{invalid.endsWith('-model') ? 'Enter a model name using letters, numbers and . : / - _ only.' : invalid === 'ai-assistant-cap' ? 'Enter a whole number of messages, 0 or more.' : invalid.endsWith('-cap') && invalid !== 'ai-spend-cap' ? 'Enter a whole number of requests, 0 or more.' : 'Enter an amount of 0 or more.'}</p>}
           {canManage && <div className="flex gap-2"><Button disabled={!changed}>Save AI settings</Button><Button type="button" variant="ghost" disabled={!changed} onClick={() => { setDraft(structuredClone(data.settings)); setInvalid(''); }}>Discard changes</Button></div>}
         </fieldset>
       </form>
