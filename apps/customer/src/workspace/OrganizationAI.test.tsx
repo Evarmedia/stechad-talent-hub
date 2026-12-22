@@ -15,7 +15,7 @@ const serve = (initial: OrganizationAi) => {
   };
   return sent;
 };
-const on: OrganizationAi = { enabled: true, can_manage: true, platform_enabled: true, included: true, allowance: { used: 12, limit: 50, period_end: '2027-01-14T00:00:00Z' } };
+const on: OrganizationAi = { enabled: true, can_manage: true, platform_enabled: true, spend_paused: false, included: true, allowance: { used: 12, limit: 50, period_end: '2027-01-14T00:00:00Z' } };
 
 it('an owner turns AI off for the organization after confirming', async () => {
   const sent = serve(on);
@@ -40,4 +40,10 @@ it('a plan without AI says so and offers no switch', async () => {
   render(<OrganizationAI base="organizations/a" />);
   expect(await screen.findByText('Your plan does not include AI features.')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
+});
+
+it('a reached spend cap says AI is paused until next month', async () => {
+  serve({ ...on, spend_paused: true });
+  render(<OrganizationAI base="organizations/a" />);
+  expect(await screen.findByText('AI is paused until next month. Everything else works as usual.')).toBeInTheDocument();
 });

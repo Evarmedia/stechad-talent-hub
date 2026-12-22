@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import api from "@stechad/platform-client/apiService";
 import { useAuthContext } from "../../hooks/useAuthContext";
 
-// Whether AI is on for the active organization: in its plan, not turned off by the organization, and not paused by STECHAD (master switch or spend cap).
+// Whether AI is on for the active organization: in its plan, not turned off by the organization, and STECHAD's master switch on. A reached spend cap keeps the buttons; requests then say AI is paused.
 // False until known, and on any error: without the status, forms simply work without AI.
 export function useAiAvailable() {
   const { activeOrganizationId } = useAuthContext();
