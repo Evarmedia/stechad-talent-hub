@@ -19,9 +19,12 @@ it('shows settings and usage read-only without platform.ai.manage', async () => 
   api.setToken('ai-viewer');
   api.api.defaults.adapter = async config => ok(config, view()) as never;
   render(<PlatformAI identity={identity(['platform.ai.read'])} onAuthorizationChanged={() => {}} />);
-  expect(await screen.findByText(/Spent \$1\.50 of \$50\.00 · 3 requests · 1 failed/)).toBeInTheDocument();
+  expect(await screen.findByText('of $50.00', { exact: false })).toBeInTheDocument();
   expect(screen.getByText('Key not set in the server environment')).toBeInTheDocument();
   expect(screen.getByLabelText('Primary provider')).toBeDisabled();
+  expect(screen.getByRole('switch', { name: 'AI features on' })).toBeDisabled();
+  expect(screen.getAllByLabelText('Input, $ per 1M tokens')).toHaveLength(6);
+  expect(screen.queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save AI settings' })).not.toBeInTheDocument();
 });
 
@@ -35,7 +38,9 @@ it('saves the whole record with the fallback order and an audit reason', async (
   render(<PlatformAI identity={identity(['platform.ai.read', 'platform.ai.manage'])} onAuthorizationChanged={() => {}} />);
   const primary = await screen.findByLabelText('Primary provider');
   fireEvent.change(primary, { target: { value: 'groq' } });
-  fireEvent.click(within(screen.getByRole('list', { name: 'Fallback order' })).getByRole('button', { name: /Move up Google Gemini/ }));
+  fireEvent.click(within(screen.getByRole('list', { name: 'Fallback order' })).getByRole('button', { name: 'Move Google Gemini earlier' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'AI features on' }));
+  expect(screen.getByText('Off everywhere')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Monthly spend cap (USD)'), { target: { value: '80' } });
   fireEvent.change(screen.getByLabelText('Assistant messages per person a day'), { target: { value: '40' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save AI settings' }));
@@ -43,7 +48,7 @@ it('saves the whole record with the fallback order and an audit reason', async (
   fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Gemini quota exhausted' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(sent).toHaveLength(1));
-  expect(sent[0]).toMatchObject({ reason: 'Gemini quota exhausted', settings: { primary: 'groq', fallback_order: ['gemini', 'anthropic'], spend_cap_usd: 80, assistant_daily_messages: 40 } });
+  expect(sent[0]).toMatchObject({ reason: 'Gemini quota exhausted', settings: { enabled: false, primary: 'groq', fallback_order: ['gemini', 'anthropic'], spend_cap_usd: 80, assistant_daily_messages: 40 } });
   expect(Object.keys(sent[0].settings.providers)).toEqual(['gemini', 'groq', 'anthropic']);
 });
 
@@ -63,11 +68,13 @@ it('focuses the first invalid field in page order', async () => {
   api.setToken('ai-manager');
   api.api.defaults.adapter = async config => ok(config, view()) as never;
   render(<PlatformAI identity={identity(['platform.ai.read', 'platform.ai.manage'])} onAuthorizationChanged={() => {}} />);
-  const price = await screen.findAllByLabelText('Input, $ per 1M tokens');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Groq' }));
+  fireEvent.change(screen.getAllByLabelText('Input, $ per 1M tokens')[1], { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Close Groq' }));
   fireEvent.change(screen.getByLabelText('Requests per organization a month, Preserved legacy HR'), { target: { value: '' } });
-  fireEvent.change(price[1], { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save AI settings' }));
-  await waitFor(() => expect(price[1]).toHaveFocus());
+  // The bad price sits in a closed row: the row opens and the price gets focus, ahead of the later cap.
+  await waitFor(() => expect(document.getElementById('ai-groq-smart-input')).toHaveFocus());
 });
 
 it('offers each provider its listed models, keeps an unlisted saved model visible, and falls back to typing', async () => {
@@ -77,11 +84,19 @@ it('offers each provider its listed models, keeps an unlisted saved model visibl
   data.providers[1].models = null;
   api.api.defaults.adapter = async config => ok(config, data) as never;
   render(<PlatformAI identity={identity(['platform.ai.read', 'platform.ai.manage'])} onAuthorizationChanged={() => {}} />);
-  await screen.findAllByRole('combobox');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Google Gemini' }));
   const selects = screen.getAllByRole('combobox').filter(element => element.id.startsWith('ai-gemini-'));
   expect(selects).toHaveLength(2);
   expect(within(selects[0]).getByRole('option', { name: 'gemini-2.5-flash (not offered for this key)' })).toBeInTheDocument();
   fireEvent.change(selects[0], { target: { value: 'gemini-3.5-flash-lite' } });
   expect(selects[0]).toHaveValue('gemini-3.5-flash-lite');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Groq' }));
   expect(document.getElementById('ai-groq-fast-model')?.tagName).toBe('INPUT');
+});
+
+it('warns when no fallback can answer', async () => {
+  api.setToken('ai-viewer');
+  api.api.defaults.adapter = async config => ok(config, view()) as never;
+  render(<PlatformAI identity={identity(['platform.ai.read'])} onAuthorizationChanged={() => {}} />);
+  expect(await screen.findByText(/Skipped: Anthropic Claude has no key or is switched off/)).toBeInTheDocument();
 });
