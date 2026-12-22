@@ -29,6 +29,7 @@ import AdminProjects from "./pages/dashboard/admin/Projects";
 import AdminRoles from "./pages/dashboard/admin/Roles";
 import AdminSettings from "./pages/dashboard/admin/Settings";
 import AdminWorkforce from "./pages/dashboard/admin/Workforce";
+import WorkforceImport from "./pages/dashboard/admin/WorkforceImport";
 import TalentApplications from "./pages/dashboard/talent/Applications";
 import TalentIndex from "./pages/dashboard/talent/Index";
 import TalentInterviews from "./pages/dashboard/talent/Interviews";
@@ -269,6 +270,11 @@ export default function HRApplication() {
                     <Route path="/admin/workforce" element={
                       <ProtectedRoute requiredRole={["admin", "super_admin"]}>
                         <AdminWorkforce />
+                      </ProtectedRoute>
+                    } />
+                    <Route path="/admin/workforce/import" element={
+                      <ProtectedRoute requiredRole={["admin", "super_admin"]}>
+                        <WorkforceImport />
                       </ProtectedRoute>
                     } />
                     <Route path="/admin/jobs" element={
