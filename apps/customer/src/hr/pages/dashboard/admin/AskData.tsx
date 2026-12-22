@@ -11,7 +11,7 @@ import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useRemoteData } from "../../../../hooks/useRemoteData";
 import { useAiAvailable } from "../../../hooks/useAiAvailable";
-import { openAssistant } from "../../../../lib/openAssistant";
+import { DATA_ANSWERS_CHANGED, openAssistant } from "../../../../lib/openAssistant";
 import { fromSaved, shortDate, type AnswerSource, type AskOpenedThread, type AskOverview, type AskThreadList, type PinSource, type ThreadEntry } from "./askData";
 import { AnswerActions, AnswerChart, AnswerTable, type PinProps } from "./askCharts";
 
@@ -61,7 +61,14 @@ export default function AskData() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per link
   }, [overview.data, linked]);
   const historyList = (heading: boolean) => history.data && <HistoryList heading={heading} error={deleteError} list={history.data} openId={threadId} disabled={opening} onOpen={id => void open(id)} onDelete={id => void remove(id)} onDeleteAll={() => void remove()} />;
-  const askButton = available && <Button type="button" onClick={openAssistant}><Sparkles className="mr-2 h-4 w-4" aria-hidden />Ask in the Assistant</Button>;
+  // Answers asked or pinned in the panel show up here without a reload.
+  const reloadHistory = history.reload;
+  useEffect(() => {
+    const reload = () => { reloadHistory(); void api.get("analytics/ask").then(response => setPinned((response.data as AskOverview).pins)).catch(() => {}); }; // quietly: no skeleton over an open answer
+    window.addEventListener(DATA_ANSWERS_CHANGED, reload);
+    return () => window.removeEventListener(DATA_ANSWERS_CHANGED, reload);
+  }, [reloadHistory]);
+  const askButton = available && overview.data && <Button type="button" onClick={openAssistant}><Sparkles className="mr-2 h-4 w-4" aria-hidden />Ask in the Assistant</Button>;
 
   return <div className="space-y-6 p-4 md:p-8">
     <div className="flex flex-wrap items-start justify-between gap-3">

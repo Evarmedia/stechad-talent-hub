@@ -81,7 +81,7 @@ export function AnswerTable({ answer, limit }: { answer: Figures; limit?: number
 
 export type PinProps = { pinned: boolean; pinsFull: boolean; pinLimit: number; onPin: () => Promise<void> };
 // Downloads of the table, and pinning to the admin dashboard (pins re-run there with no AI).
-export function AnswerActions({ answer, pinned, pinsFull, pinLimit, onPin }: { answer: Supported } & PinProps) {
+export function AnswerActions({ answer, pinned, pinsFull, pinLimit, onPin, canPin = true }: { answer: Supported; canPin?: boolean } & PinProps) {
   const [working, setWorking] = useState(false), [error, setError] = useState(""), limitId = useId();
   const run = async (action: () => Promise<void>) => {
     setWorking(true); setError("");
@@ -93,11 +93,10 @@ export function AnswerActions({ answer, pinned, pinsFull, pinLimit, onPin }: { a
         <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "csv"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download CSV</Button>
         <Button type="button" variant="outline" size="sm" disabled={working} onClick={() => void run(() => download(answer, "xlsx"))}><Download className="mr-2 h-4 w-4" aria-hidden />Download Excel</Button>
       </>}
-      {pinned ? <Button type="button" variant="secondary" size="sm" disabled><Check className="mr-2 h-4 w-4" aria-hidden />Pinned</Button>
+      {!canPin ? null : pinned ? <Button type="button" variant="secondary" size="sm" disabled><Check className="mr-2 h-4 w-4" aria-hidden />Pinned</Button>
         : <Button type="button" variant="outline" size="sm" disabled={working || pinsFull} aria-describedby={pinsFull ? limitId : undefined} onClick={() => void run(onPin)}><Pin className="mr-2 h-4 w-4" aria-hidden />Pin to dashboard</Button>}
     </div>
-    {!pinned && pinsFull && <p id={limitId} className="text-xs text-muted-foreground">You can pin up to {pinLimit}. Remove one from your dashboard first.</p>}
+    {canPin && !pinned && pinsFull && <p id={limitId} className="text-xs text-muted-foreground">You can pin up to {pinLimit}. Remove one from your dashboard first.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </div>;
 }
-

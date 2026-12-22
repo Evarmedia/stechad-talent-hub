@@ -10,7 +10,7 @@ import { Textarea } from "@stechad/ui/textarea";
 import { useAiAvailable } from "../hr/hooks/useAiAvailable";
 import { useAuthContext } from "../hooks/useAuthContext";
 import { announceWorkforceChange } from "../hr/lib/workforceChanged";
-import { OPEN_ASSISTANT } from "../lib/openAssistant";
+import { OPEN_ASSISTANT, announceDataAnswers } from "../lib/openAssistant";
 import { AnswerActions, AnswerChart, AnswerTable } from "../hr/pages/dashboard/admin/askCharts";
 import type { AnswerSource, Supported } from "../hr/pages/dashboard/admin/askData";
 
@@ -60,6 +60,7 @@ function Assistant() {
     try {
       const answer = (await api.post("assistant", { messages: conversation.map(turn => ({ role: turn.role, text: forAi(turn) })) })).data as Pick<Turn, "used" | "links" | "answers" | "proposal"> & { reply: string };
       // Merge into the latest turns: a card may have been confirmed or cancelled while this answer was on its way.
+      if (id === sequence.current && answer.answers?.length) announceDataAnswers();
       if (id === sequence.current) setTurns(current => [...current, { role: "assistant", text: answer.reply, used: answer.used, links: answer.links, answers: answer.answers, ...(answer.proposal && { proposal: answer.proposal, card: { status: "open" } }) }]);
     } catch (cause) { if (id === sequence.current) setError(getErrorMessage(cause)); }
     finally { if (id === sequence.current) setBusy(false); }
@@ -96,7 +97,7 @@ function Assistant() {
           <SheetDescription>{describe(overview)}</SheetDescription>
           {turns.length > 0 && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={restart}><RotateCcw className="mr-2 h-4 w-4" aria-hidden />New conversation</Button>}
         </SheetHeader>
-        <div ref={log} role="log" aria-label="Conversation" className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div ref={log} role="log" aria-label="Conversation" className="relative flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {turns.length === 0 && overview.suggestions.length > 0 && <div className="space-y-2">
             <p className="text-sm font-medium">Try one of these</p>
             {overview.suggestions.map(suggestion => <Button key={suggestion} type="button" variant="outline" className="h-auto min-h-11 w-full justify-start whitespace-normal py-2 text-left font-normal" disabled={busy} onClick={() => ask(suggestion)}>{suggestion}</Button>)}
@@ -165,9 +166,11 @@ function DataAnswerView({ answer, onLeave }: { answer: DataAnswer; onLeave: () =
     <h3 id={heading} className="text-sm font-semibold">{answer.title}</h3>
     {answer.chart !== "table" && <AnswerChart answer={supported} />}
     <AnswerTable answer={supported} limit={8} />
+    {answer.result.rows.length > 8 && <p className="text-xs text-muted-foreground">First 8 of {answer.result.rows.length} rows. {answer.full_size ? "Open full size or download" : "Download"} to see them all.</p>}
     <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">How this was worked out:</span> {answer.explanation}</p>
-    <AnswerActions answer={supported} pinned={pinned} pinsFull={false} pinLimit={8}
-      onPin={async () => { await api.post("analytics/ask/pins", { thread_id: answer.thread_id, entry: answer.entry }); setPinned(true); }} />
+    {/* Pins live on the admin dashboard: only for people who can open it, like Open full size. */}
+    <AnswerActions answer={supported} pinned={pinned} pinsFull={false} pinLimit={8} canPin={answer.full_size}
+      onPin={async () => { await api.post("analytics/ask/pins", { thread_id: answer.thread_id, entry: answer.entry }); setPinned(true); announceDataAnswers(); }} />
     {answer.full_size && <Button asChild variant="outline" size="sm" className="min-h-11"><Link to={`/admin/ask?thread=${encodeURIComponent(answer.thread_id)}`} onClick={onLeave}>Open full size</Link></Button>}
   </section>;
 }

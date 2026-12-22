@@ -135,3 +135,14 @@ it("downloads hold the question and period on top, blanks for hidden values, and
   expect(fileName("Leave days by department", "xlsx", new Date(2026, 11, 21))).toBe("leave-days-by-department-2026-12-21.xlsx");
   expect(toCsv([["=SUM(A1)", 'Say "hi", ok'], [-3, ""]])).toBe(`'=SUM(A1),"Say ""hi"", ok"\r\n-3,`);
 });
+
+it("shows an answer saved in the Assistant without a reload", async () => {
+  const threads: Thread[] = [];
+  const { calls } = serve([], { threads });
+  show();
+  expect(await screen.findByText(/Data questions you ask the Assistant are saved here/)).toBeInTheDocument();
+  threads.push({ thread_id: "t1", title: "Leave days by department this year", questions: 1, updated_at: "2026-12-22T09:00:00Z" });
+  window.dispatchEvent(new Event("stechad:data-answers-changed"));
+  expect(await screen.findByRole("button", { name: /^Leave days by department this year/ })).toBeInTheDocument();
+  expect(calls.filter(call => call.url === "analytics/ask").length).toBe(2);
+});
