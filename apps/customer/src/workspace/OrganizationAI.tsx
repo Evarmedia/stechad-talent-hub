@@ -5,7 +5,7 @@ import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import { notify } from '@stechad/ui/sonner';
 
-export type OrganizationAi = { enabled: boolean; can_manage: boolean; platform_enabled: boolean; included: boolean; allowance: { used: number; limit: number; period_end: string } | null };
+export type OrganizationAi = { enabled: boolean; can_manage: boolean; platform_enabled: boolean; spend_paused: boolean; included: boolean; allowance: { used: number; limit: number; period_end: string } | null };
 const day = (value: string) => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 
 // AI features for the whole organization: on by default; owners and admins can turn them off.
@@ -18,7 +18,7 @@ export default function OrganizationAI({ base }: { base: string }) {
     catch (cause) { if (request === sequence.current) setError(getErrorMessage(cause)); }
   }, [base]);
   useEffect(() => { void load(); const request = sequence.current; return () => { sequence.current = request + 1; }; }, [load]);
-  const status = !state ? '' : !state.included ? 'Your plan does not include AI features.' : !state.platform_enabled ? 'AI features are paused for everyone by STECHAD. Everything else works as usual.' : state.enabled ? 'On for everyone in this organization.' : 'Off for everyone in this organization.';
+  const status = !state ? '' : !state.included ? 'Your plan does not include AI features.' : !state.platform_enabled ? 'AI features are paused for everyone by STECHAD. Everything else works as usual.' : !state.enabled ? 'Off for everyone in this organization.' : state.spend_paused ? 'AI is paused until next month. Everything else works as usual.' : 'On for everyone in this organization.';
   return <section id="ai-features" className="workspace-section" aria-labelledby="ai-features-title">
     <h2 id="ai-features-title">AI features</h2>
     <p className="mb-4 max-w-prose text-sm text-text-muted">AI drafts text and reads documents to save time; a person always reviews the result. What a feature needs is sent to an AI provider listed in the Privacy Policy, and only a record of the request is kept.</p>
