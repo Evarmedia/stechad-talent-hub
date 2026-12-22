@@ -1,7 +1,7 @@
 // Reads a staff list in the browser (13d): CSV or Excel (.xlsx), first sheet, first row = headers.
 // The file never leaves the browser; only the mapped rows are sent to the server.
 export const MAX_BYTES = 2 * 1024 * 1024;
-export const MAX_ROWS = 500;
+export const MAX_ROWS = 100;
 export type Sheet = { headers: string[]; rows: string[][] };
 
 // RFC 4180 CSV: quoted fields, doubled quotes, commas and line breaks inside quotes, CRLF or LF. A leading

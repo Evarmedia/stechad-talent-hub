@@ -126,7 +126,7 @@ export default function WorkforceImport() {
       <div className="space-y-3">
         <Link to="/admin/workforce" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Workforce</Link>
         <h1 className="text-2xl font-bold tracking-tight text-primary">Import staff</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">Invite up to 500 people from a CSV or Excel file. Each person gets an invitation email that lasts 7 days. Your file stays on this device: only the rows you send are shared.</p>
+        <p className="max-w-2xl text-sm text-muted-foreground">Invite up to 100 people from a CSV or Excel file. Each person gets an invitation email that lasts 7 days. Your file stays on this device: only the rows you send are shared.</p>
         {!outcome && <Steps step={step} />}
       </div>
 
@@ -157,7 +157,7 @@ export default function WorkforceImport() {
               onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files[0]); }}>
               {busy ? <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden="true" /> : <Upload className="h-8 w-8 text-muted-foreground" aria-hidden="true" />}
               <span className="font-medium">{busy ? "Reading the file…" : "Choose a file or drop it here"}</span>
-              <span className="text-sm text-muted-foreground">CSV or Excel (.xlsx), up to 2 MB and 500 people. The first row must be the column names.</span>
+              <span className="text-sm text-muted-foreground">CSV or Excel (.xlsx), up to 2 MB and 100 people. The first row must be the column names.</span>
             </label>
             <input ref={fileInput} id="import-file" type="file" accept=".csv,.xlsx" className="sr-only" disabled={busy} onChange={event => choose(event.target.files?.[0])} />
             <div className="flex flex-col gap-2 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
