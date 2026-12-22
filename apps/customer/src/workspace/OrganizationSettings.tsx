@@ -6,12 +6,13 @@ import ReasonDialog from '@stechad/ui/ReasonDialog';
 import JoinAccess from './JoinAccess';
 import SupportAccess from './SupportAccess';
 import OrganizationAI from './OrganizationAI';
+import HRPolicy from './HRPolicy';
 import DataExport from '../components/DataExport';
 import OrganizationDangerZone from '../dangerZone/OrganizationDangerZone';
 import { notify } from '@stechad/ui/sonner';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
-type Organization = { organization_id: string; name: string; slug: string };
+type Organization = { organization_id: string; name: string; slug: string; settings?: { hr_policy?: string } };
 type Member = { membership_id: string; user_id: string; status: string; membership_role: string; user: { email: string; first_name?: string; last_name?: string } };
 // A deleted account has no user; it must never blank the page.
 const withUsers = (rows: Array<Omit<Member, 'user'> & { user: Member['user'] | null }> = []) => rows.filter((row): row is Member => Boolean(row.user));
@@ -71,7 +72,7 @@ export default function OrganizationSettings({ section = 'settings' }: { section
   };
   const filtered = members.filter(member => `${member.user.email} ${member.user.first_name || ''} ${member.user.last_name || ''}`.toLowerCase().includes(search.toLowerCase()));
   return <main id="workspace-main" className="workspace-page" tabIndex={-1}>
-    {section === 'members' ? <><h1>Members</h1><p>People in your organization. Membership does not grant product access; assign roles on each product's Access tab.</p></> : <><h1>Organization settings</h1><p>Your organization's details, AI features, support access, data export and membership.</p></>}
+    {section === 'members' ? <><h1>Members</h1><p>People in your organization. Membership does not grant product access; assign roles on each product's Access tab.</p></> : <><h1>Organization settings</h1><p>Your organization's details, AI features, HR policy, support access, data export and membership.</p></>}
     {loading && <p role="status" className="mt-6">{section === 'members' ? 'Loading members…' : 'Loading organization settings…'}</p>}
     {error && <div role="alert" className="mt-6 text-destructive"><p>{error}</p><Button variant="outline" onClick={() => void load()}>Retry settings</Button></div>}
     {organization && section === 'members' && !canManage && <p className="mt-6">Only an organization owner or administrator can manage members.</p>}
@@ -88,6 +89,7 @@ export default function OrganizationSettings({ section = 'settings' }: { section
     </>}
     {organization && section === 'settings' && <>
       <OrganizationAI base={base} />
+      <HRPolicy key={organization.organization_id} base={base} canManage={canManage} policy={organization.settings?.hr_policy || ''} onSaved={hr_policy => setOrganization(current => current && { ...current, settings: { ...current.settings, hr_policy } })} />
       {canManage && <SupportAccess base={base} />}
       {ownRole === 'owner' && <section className="workspace-section"><h2>Export organization data</h2><DataExport path={`${base}/exports`} scope="organization" /></section>}
       <section className="workspace-section"><h2>Leave organization</h2><p className="mb-4 max-w-prose text-sm text-text-muted">Leaving removes your access to this organization. Your global account and other memberships remain available. An organization must retain an active owner.</p><Button variant="outline" disabled={busy} onClick={() => setLeaving(true)}>Leave {organization.name}</Button></section>

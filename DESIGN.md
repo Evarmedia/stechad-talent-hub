@@ -609,6 +609,16 @@ The customer app can be installed to the home screen on Android (Chrome, Edge, S
   - `OrganizationAI.test.tsx`: an owner turns AI off; members have no switch; plans without AI.
   - `PlatformBilling.test.tsx`: a new plan sends its AI request cap.
 
+## HR policy (Organization settings)
+
+A section under the AI card in Organization settings, shown whether AI is on or off: h2 "HR policy" and one line on what it is ("Everyone in the organization can read it, and the Assistant answers questions from it").
+
+- **Members** see the policy rendered in a white bordered box (max 3xl wide), in page flow with no inner scroll, so the whole policy reads on a phone. With no policy: "Your organization has not added an HR policy yet. Ask an organization owner or administrator."
+- **Owners and admins** get **Write** and **Preview** tabs. Write is a labelled monospace text box (16 rows) with a hint under it: the markdown they can use and "N of 20,000 characters"; over the limit the hint turns red, the box is marked invalid and **Save policy** is disabled. Preview shows exactly what members see. Save policy (44 px) is disabled until the text changes; a refused save shows the server's message in red and keeps the text. Saving an empty box removes the policy.
+- **Markdown** (`workspace/markdown.tsx`): # headings (rendered one level under the section, h3 to h5), paragraphs, bullet and numbered lists, **bold**, *italic*, and http(s)/mailto links opening in a new tab. It builds elements, never HTML, so pasted HTML shows as text. No tables, images or code blocks.
+
+**Evidence, 2026-12-22** (mocked, headless Chrome): [member](docs/ai/hr-policy-member.png), [admin, Write tab](docs/ai/hr-policy-admin.png), [390 px](docs/ai/hr-policy-mobile.png). `HRPolicy.test.tsx` covers the member view, no policy, Write and Preview, a refused save, saving, and the length limit; `markdown.test.tsx` covers the subset, unsafe links and HTML as text.
+
 ## Draft with AI (job posts)
 
 `apps/customer/src/hr/components/JobDraftAssist.tsx`, on the Post Job form and in the Manage Jobs edit dialog, just above Description.
