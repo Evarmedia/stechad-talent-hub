@@ -1,5 +1,5 @@
 import EmploymentEditor, { type EmploymentPerson } from "../../../components/EmploymentEditor";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { can, approvalPermission } from "../../../lib/permissions";
 import ReviewActionDialog from "../../../components/ReviewActionDialog"; import HRRolePermissionMatrix from "../../../../products/HRRolePermissionMatrix";
 import ServerDataState from "../../../../components/ServerDataState";
@@ -19,7 +19,7 @@ import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { useServerState } from "../../../../hooks/useServerState";
 import apiService from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
-import { ChevronDown, Loader2, MapPin, UserPlus } from "lucide-react";
+import { ChevronDown, Loader2, MapPin, Upload, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const emptyInvite = { first_name: "", last_name: "", email: "", department_id: "", job_title: "", role: "staff" };
@@ -295,11 +295,18 @@ const AdminWorkforce = () => {
                   </div>
                   <p className="text-sm text-muted-foreground">Manage departments, roles and account access across your team.</p>
                 </div>
-                <DialogTrigger asChild>
-                  <Button disabled={busy || !can(user, "manage_staff")} className="w-full shrink-0 gap-2 sm:w-auto">
-                    <UserPlus className="h-4 w-4" aria-hidden="true" />Invite member
-                  </Button>
-                </DialogTrigger>
+                <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+                  {can(user, "manage_staff") && !busy ? (
+                    <Button asChild variant="outline" className="gap-2"><Link to="/admin/workforce/import"><Upload className="h-4 w-4" aria-hidden="true" />Import staff</Link></Button>
+                  ) : (
+                    <Button variant="outline" disabled className="gap-2"><Upload className="h-4 w-4" aria-hidden="true" />Import staff</Button>
+                  )}
+                  <DialogTrigger asChild>
+                    <Button disabled={busy || !can(user, "manage_staff")} className="gap-2">
+                      <UserPlus className="h-4 w-4" aria-hidden="true" />Invite member
+                    </Button>
+                  </DialogTrigger>
+                </div>
               </CardHeader>
               <CardContent className="min-w-0">
               <Table className="min-w-[960px]"><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Department</TableHead><TableHead>Role</TableHead><TableHead>Location</TableHead><TableHead>Attendance</TableHead><TableHead>Delegated access</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
