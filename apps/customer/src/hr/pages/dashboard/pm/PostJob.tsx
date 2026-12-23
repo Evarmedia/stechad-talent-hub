@@ -94,7 +94,7 @@ const PostJob = () => {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!form.title || !form.location || !form.description || !form.duration || !form.openings) {
+    if (!form.title || !form.location || !form.description) {
       toast({
         title: "Error",
         description: "Please fill in all required fields.",
@@ -112,9 +112,9 @@ const PostJob = () => {
         description: form.description,
         employment_type: form.employment_type,
         salary: form.salary || "Competitive",
-        duration: form.duration,
-        openings: Number(form.openings),
-        experience_level: form.experience_level,
+        duration: form.duration || undefined,
+        openings: form.openings ? Number(form.openings) : undefined,
+        experience_level: form.experience_level || undefined,
         skills_required: form.skills_required,
         // remote: form.remote,
         requirements: toArray(form.requirements, DEFAULT_REQUIREMENTS),
@@ -142,7 +142,7 @@ const PostJob = () => {
         remote: false,
         employment_type: "fulltime",
         salary: "",
-        experience_level: "intermediate",
+        experience_level: "",
         requirements: "",
         responsibilities: "",
         deadline: "",
@@ -246,7 +246,7 @@ const PostJob = () => {
             {/* META */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
               <div>
-                <Label>Duration <span className="text-red-700">*</span></Label>
+                <Label>Duration</Label>
                 <Input
                   name="duration"
                   placeholder="Duration"
@@ -257,7 +257,7 @@ const PostJob = () => {
 
               <div>
 
-                <Label>Openings <span className="text-red-700">*</span></Label>
+                <Label>Openings</Label>
                 <Input
                   name="openings"
                   type="number"
@@ -268,7 +268,7 @@ const PostJob = () => {
               </div>
 
               <div>
-                <Label>Experience Level <span className="text-red-700">*</span></Label>
+                <Label>Experience Level</Label>
                 <Select
                   value={form.experience_level}
                   onValueChange={(value) =>
