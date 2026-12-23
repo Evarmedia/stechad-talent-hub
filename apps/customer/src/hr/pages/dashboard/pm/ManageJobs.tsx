@@ -120,7 +120,7 @@ const ManageJobs = () => {
       requirements: asList(editForm.requirements),
       responsibilities: asList(editForm.responsibilities),
       duration: editForm.duration,
-      openings: editForm.openings ? Number(editForm.openings) : undefined,
+      openings: editForm.openings ? Number(editForm.openings) : null, // null so clearing the field saves
       experience_level: editForm.experience_level,
       // Sent only when it changes, so editing other fields never needs the publish permission.
       ...(canPublish && editForm.show_on_talent_page !== (editingJob.show_on_talent_page !== false) ? { show_on_talent_page: editForm.show_on_talent_page } : {}),

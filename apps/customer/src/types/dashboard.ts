@@ -25,7 +25,7 @@ export interface DashboardJob {
   experience_level?: string;
   application_deadline?: string;
   duration?: string | number;
-  openings?: number;
+  openings?: number | null;
 }
 
 export interface DashboardApplication {
