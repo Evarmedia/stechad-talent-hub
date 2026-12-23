@@ -21,7 +21,7 @@ test('only link-preview bots asking for a talent page are sent to the backend, w
 });
 
 test('marketing pages, the landing redirect, real files and the app fallback', () => {
-  for (const path of ['/', '/pricing', '/terms/', '/hr', '/hr/features/leave', '/hr/demo']) assert.deepEqual(route(path), { file: '/marketing.html' }, path);
+  for (const path of ['/', '/pricing', '/terms/', '/hr', '/hr/features/leave', '/hr/ai', '/hr/demo']) assert.deepEqual(route(path), { file: '/marketing.html' }, path);
   assert.deepEqual(route('/landing'), { status: 301, location: '/hr' });
   for (const path of ['/platform-admin.html', '/assets/customer-abc123.js', '/marketing/hr-people.png']) assert.deepEqual(route(path), { file: path }, path);
   for (const path of ['/login', '/workspace', '/hr/admin', '/organization/billing', '/assets/missing.js']) assert.deepEqual(route(path), { file: '/index.html' }, path);

@@ -10,7 +10,7 @@ export const PREVIEW_BOT_AGENTS = 'facebookexternalhit|Facebot|Twitterbot|Linked
 // The marketing site's paths (apps/marketing/src/routes.ts), with an optional trailing slash.
 export const MARKETING_PATTERNS = [
   '^(?:(?:products|pricing|security|about|contact|demo|careers|terms|privacy|crm|finance|projects)/?)?$',
-  '^hr(?:/(?:features(?:/[a-z-]+)?|pricing|demo))?/?$',
+  '^hr(?:/(?:features(?:/[a-z-]+)?|ai|pricing|demo))?/?$',
 ];
 
 // Where bots are sent: TALENT_PREVIEW_ORIGIN, else the origin of an absolute VITE_BACKEND_URL.

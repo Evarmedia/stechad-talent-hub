@@ -2,7 +2,7 @@ import { BrowserRouter, MemoryRouter, Navigate, Route, Routes } from 'react-rout
 import { SiteLayout } from './components/Layout';
 import { products } from './content/site';
 import { hostConfig, type HostConfig } from './hosts';
-import { HRDemo, HRFeatures, HRHome, HRModulePage, HRPricing } from './pages/hr';
+import { HRAI, HRDemo, HRFeatures, HRHome, HRModulePage, HRPricing } from './pages/hr';
 import { AboutPage, CareersPage, ComingSoonPage, ContactPage, NotFoundPage, PricingPage, ProductsPage, SecurityPage, SuiteHome } from './pages/suite';
 import { PrivacyPage, TermsPage } from './pages/legal';
 import './marketing.css';
@@ -27,6 +27,7 @@ export function MarketingRoutes({ config }: { config: HostConfig }) {
       <Route index element={<HRHome config={config} />} />
       <Route path="features" element={<HRFeatures config={config} />} />
       <Route path="features/:module" element={<HRModulePage config={config} />} />
+      <Route path="ai" element={<HRAI config={config} />} />
       <Route path="pricing" element={<HRPricing config={config} />} />
       <Route path="demo" element={<HRDemo />} />
       <Route path="*" element={<NotFoundPage />} />

@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Bot, FileScan, MessageSquareText, PenLine } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import DemoForm from '../components/DemoForm';
@@ -6,7 +6,7 @@ import PlanCatalog, { PricingFAQ } from '../components/PlanCatalog';
 import { BrowserFrame, CheckItem, Section, SmartLink } from '../components/ui';
 import { eyebrow, primaryButton, quietButton, textLink, wrap } from '../components/styles';
 import { usePage } from '../lib/page';
-import { hrExtras, hrHome, hrModules, moduleByKey, type HRModule } from '../content/hr';
+import { hrAi, hrExtras, hrHome, hrModules, moduleByKey, type AIGroupKey, type HRModule } from '../content/hr';
 import { brand, pricing, suite } from '../content/site';
 import { appLink, type HostConfig } from '../hosts';
 
@@ -49,6 +49,21 @@ function ModuleExplorer() {
   </Section>;
 }
 
+const aiIcons: Record<AIGroupKey, typeof Bot> = { ask: MessageSquareText, assistant: Bot, drafts: PenLine, documents: FileScan };
+
+// The four kinds of AI help, each linking to its part of /hr/ai.
+function AIOverview() {
+  return <Section id="ai" title={hrAi.homeTitle} lead={`${hrAi.lead} ${hrAi.homeLead}`}>
+    <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{hrAi.groups.map((group) => { const Icon = aiIcons[group.key]; return <SmartLink key={group.key} to={`/hr/ai#${group.key}`} className="m-lift group flex flex-col rounded-xl border border-border bg-background p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="h-5 w-5" aria-hidden /></span>
+      <h3 className="mt-5 font-montserrat text-lg font-bold text-text-main">{group.name}</h3>
+      <p className="mt-2 flex-1 text-text-muted">{group.summary}</p>
+      <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary">How it works <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
+    </SmartLink>; })}</div>
+    <p className="mt-8 text-sm text-text-muted">{hrAi.trust[0]} <SmartLink className={textLink} to="/hr/ai">See all AI features</SmartLink></p>
+  </Section>;
+}
+
 export function HRHome({ config }: { config: HostConfig }) {
   usePage(`${brand.hr} | HR software for growing teams`, hrHome.lead);
   return <>
@@ -65,6 +80,7 @@ export function HRHome({ config }: { config: HostConfig }) {
       </div>
     </section>
     <ModuleExplorer />
+    <AIOverview />
     <Section id="outcomes" title={hrHome.outcomesTitle}>
       <div className="mt-10 grid gap-10 md:grid-cols-3">{hrHome.outcomes.map((item, index) => <div key={item.title} className="border-t-2 border-primary pt-6"><p className="font-montserrat text-sm font-bold text-primary">0{index + 1}</p><h3 className="mt-2 font-montserrat text-xl font-bold text-text-main">{item.title}</h3><p className="mt-2 leading-relaxed text-text-muted">{item.body}</p></div>)}</div>
       <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{hrExtras.map((item) => <div key={item.title} className="rounded-lg border border-border p-5"><h3 className="font-semibold text-text-main">{item.title}</h3><p className="mt-1 text-sm text-text-muted">{item.body}</p></div>)}</div>
@@ -123,6 +139,32 @@ export function HRModulePage({ config }: { config: HostConfig }) {
       </div>
     </Section>
     <HRCallToAction config={config} title={`See ${module.name} with your own team.`} />
+  </>;
+}
+
+// AI in STECHAD HR: one section per kind of help, then how records are handled.
+export function HRAI({ config }: { config: HostConfig }) {
+  usePage(`AI | ${brand.hr}`, hrAi.lead);
+  return <>
+    <section aria-labelledby="ai-title" className={`${wrap} flex items-center py-16 md:py-20 lg:min-h-[calc(100svh-var(--header-h))]`}>
+      <div className="m-enter grid w-full items-center gap-12 lg:grid-cols-[1fr_1.25fr]">
+        <div><p className={eyebrow}>AI in {brand.hr}</p><h1 id="ai-title" className="mt-4 font-montserrat text-4xl font-extrabold leading-tight tracking-tight text-text-main md:text-5xl">{hrAi.title}</h1><p className="mt-6 text-lg leading-relaxed text-text-muted">{hrAi.lead}</p>
+          <div className="mt-8 flex flex-wrap gap-3"><a className={primaryButton} href={start(config)}>Start free</a><SmartLink className={quietButton} to="/hr/demo">Request a demo</SmartLink></div>
+          <p className="mt-4 text-sm text-text-muted">{hrAi.homeLead} <SmartLink className={textLink} to="/hr/pricing">See pricing</SmartLink></p></div>
+        <div><BrowserFrame src={hrAi.image} alt={hrAi.imageAlt} priority /></div>
+      </div>
+    </section>
+    {hrAi.groups.map((group, index) => <Section key={group.key} id={group.key} tone={index % 2 ? undefined : 'muted'} title={group.title} lead={group.lead}>
+      {group.image ? <div className="mt-10 grid items-start gap-10 lg:grid-cols-[1.25fr_1fr]">
+        <BrowserFrame src={group.image} alt={group.imageAlt!} />
+        <div className="space-y-6">{group.points.map((point) => <div key={point.title} className="border-l-2 border-primary pl-5"><h3 className="font-montserrat text-lg font-bold text-text-main">{point.title}</h3><p className="mt-1 leading-relaxed text-text-muted">{point.body}</p></div>)}</div>
+      </div> : <div className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-2 lg:grid-cols-3">{group.points.map((point) => <div key={point.title} className="border-l-2 border-primary pl-5"><h3 className="font-montserrat text-lg font-bold text-text-main">{point.title}</h3><p className="mt-1 leading-relaxed text-text-muted">{point.body}</p></div>)}</div>}
+    </Section>)}
+    <Section id="trust" title={hrAi.trustTitle}>
+      <ul className="mt-8 grid gap-4 text-text-muted md:grid-cols-2">{hrAi.trust.map((item) => <CheckItem key={item}>{item}</CheckItem>)}</ul>
+      <p className="mt-8"><SmartLink className={`${textLink} py-2`} to="/security">How we protect your data</SmartLink></p>
+    </Section>
+    <HRCallToAction config={config} title="Try AI in STECHAD HR with your team." />
   </>;
 }
 
