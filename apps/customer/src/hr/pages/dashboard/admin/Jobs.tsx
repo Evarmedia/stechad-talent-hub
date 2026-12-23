@@ -5,6 +5,9 @@ import { Button } from "@stechad/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
 import { Skeleton } from "@stechad/ui/skeleton";
 import { useDataContext } from "../../../hooks/useDataContext";
+import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { PublicJobOption, NotPublicBadge } from "../../../components/PublicJobOption";
+import { useToast } from "@stechad/ui/hooks/use-toast";
 import { Calendar, Eye, MapPin } from "lucide-react";
 import { useState } from "react";
 import type { DashboardJob } from "../../../../types/dashboard";
@@ -14,9 +17,28 @@ const AdminJobs = () => {
   const [selectedJob, setSelectedJob] = useState<DashboardJob | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
-  const { jobs, jobsLoading: loading } = useDataContext() as {
+  const [savingPublic, setSavingPublic] = useState(false);
+  const canPublish = Boolean(useAuthContext().user?.can_publish_jobs);
+  const { toast } = useToast();
+
+  const { jobs, jobsLoading: loading, updateJob } = useDataContext() as {
     jobs: DashboardJob[];
     jobsLoading: boolean;
+    updateJob: (id: string, data: Partial<DashboardJob>) => Promise<DashboardJob>;
+  };
+
+  const setPublic = async (show_on_talent_page: boolean) => {
+    if (!selectedJob || savingPublic) return;
+    setSavingPublic(true);
+    try {
+      await updateJob(selectedJob.jobs_id, { show_on_talent_page });
+      setSelectedJob({ ...selectedJob, show_on_talent_page });
+      toast({ title: show_on_talent_page ? "Job is now public" : "Job is no longer public" });
+    } catch {
+      toast({ title: "Could not change who sees this job", description: "Please try again.", variant: "destructive" });
+    } finally {
+      setSavingPublic(false);
+    }
   };
 
   const filteredJobs = statusFilter === "All" 
@@ -95,9 +117,12 @@ const AdminJobs = () => {
                     </div>
 
                     <div className="flex justify-between items-center">
-                      <Badge className={getStatusColor(job.status)}>
-                        {job.status}
-                      </Badge>
+                      <span className="flex items-center gap-2">
+                        <Badge className={getStatusColor(job.status)}>
+                          {job.status}
+                        </Badge>
+                        <NotPublicBadge job={job} />
+                      </span>
                       <Button size="sm" variant="outline" onClick={() => handleViewJob(job)}>
                         <Eye className="w-3 h-3 mr-1" />
                         View
@@ -146,9 +171,12 @@ const AdminJobs = () => {
                         <td className="p-3 text-sm">{job.location}</td>
                         <td className="p-3 text-center">{job.applications}</td>
                         <td className="p-3">
-                          <Badge className={getStatusColor(job.status)}>
-                            {job.status}
-                          </Badge>
+                          <span className="flex items-center gap-2">
+                            <Badge className={getStatusColor(job.status)}>
+                              {job.status}
+                            </Badge>
+                            <NotPublicBadge job={job} />
+                          </span>
                         </td>
                         <td className="p-3 text-sm text-muted-foreground">{job.posted_at?.split("T")[0]}</td>
                         <td className="p-3">
@@ -169,7 +197,17 @@ const AdminJobs = () => {
         job={selectedJob}
         isOpen={isDetailsOpen}
         onClose={() => setIsDetailsOpen(false)}
-      />
+      >
+        {selectedJob && (
+          <PublicJobOption
+            id="admin-job-public"
+            checked={selectedJob.show_on_talent_page !== false}
+            onChange={setPublic}
+            canPublish={canPublish}
+            current={selectedJob.show_on_talent_page !== false}
+          />
+        )}
+      </JobDetailsDialog>
     </div>
   );
 };
