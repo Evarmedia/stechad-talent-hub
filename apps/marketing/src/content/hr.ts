@@ -80,7 +80,7 @@ export const hrModules: HRModule[] = [
     lead: 'Employees submit a claim with its category, amount and receipt. It goes through approval before anyone pays it.',
     image: '/marketing/hr-expenses.png', imageAlt: 'The expenses page in STECHAD HR with a claim form and claim history.',
     points: [
-      { title: 'Receipts on every claim', body: 'Attach the receipt when you submit, so approvers see what they approve.' },
+      { title: 'Receipts on every claim', body: 'Attach the receipt when you submit; AI can fill in the amount, date and category from it.' },
       { title: 'Categories', body: 'Sort claims by category to see where money goes.' },
       { title: 'Approval before payment', body: 'Claims wait in the approvals queue until someone allowed to decide does.' },
       { title: 'Status for the employee', body: 'People see whether each claim is pending, approved or declined.' },
@@ -108,7 +108,7 @@ export const hrModules: HRModule[] = [
     lead: 'Post jobs, review applicants and schedule interviews without leaving HR. New hires join the same organization.',
     image: '/marketing/hr-recruitment.png', imageAlt: 'The job list in STECHAD HR with three open roles.',
     points: [
-      { title: 'Job posts', body: 'Write the role, location and type, then publish it.' },
+      { title: 'Job posts', body: 'Write the role, location and type, or let AI draft the description from the title, then publish it.' },
       { title: 'Applicants per job', body: 'Review each applicant’s profile and move them forward.' },
       { title: 'Interviews', body: 'Schedule, reschedule or cancel interviews; candidates see the change.' },
       { title: 'Included job posts', body: 'Each paid plan includes a number of job posts a month, shown on the pricing page.' },
@@ -125,3 +125,75 @@ export const hrExtras = [
   { title: 'Analytics', body: 'See headcount and activity at a glance.' },
   { title: 'Audit log', body: 'Every sensitive change is recorded with who made it.' },
 ];
+
+// AI in STECHAD HR (/hr/ai and the HR home section). Every line describes what the app does today.
+export type AIGroupKey = 'ask' | 'assistant' | 'drafts' | 'documents';
+export const hrAi = {
+  title: 'AI that answers, drafts and fills in HR forms for your team.',
+  lead: 'Ask about your HR data in plain words, get first drafts of job posts and announcements, and fill claims from a receipt photo. Nothing is saved, sent or changed until a person checks it.',
+  image: '/marketing/hr-ai-assistant.png',
+  imageAlt: 'The Stechad Assistant panel beside HR, answering a leave balance question and showing a leave request to confirm, for a demo company.',
+  homeTitle: 'AI that does the busywork and waits for your OK',
+  homeLead: 'Included on plans with AI features, each with a monthly number of AI requests.',
+  groups: [
+    {
+      key: 'ask', name: 'Ask about your data', title: 'Questions in plain words, answers as a chart.',
+      summary: 'Ask how many leave days each department took, and get a chart and table back.',
+      lead: 'Admins ask a question such as “leave days by department last quarter” or “travel spend by month”. HR counts only your own organization’s records and shows a chart with the table under it.',
+      image: '/marketing/hr-ai-data.png',
+      imageAlt: 'Data answers showing a bar chart of approved leave days by department, with the table below, for a demo company.',
+      points: [
+        { title: 'Charts you can keep', body: 'Every answer is saved to your own history, so you can open it again without asking twice.' },
+        { title: 'Pinned to the dashboard', body: 'Pin up to 8 answers to the admin dashboard. They update for rolling periods such as “last 3 months”.' },
+        { title: 'Downloads', body: 'Download any answer as CSV or Excel.' },
+        { title: 'Counted inside your organization', body: 'AI only picks which count to run. HR does the counting, on your organization’s records alone.' },
+      ],
+    },
+    {
+      key: 'assistant', name: 'Stechad Assistant', title: 'An assistant on every HR page, with your own access.',
+      summary: 'Looks things up and clocks you in or requests leave when you press Confirm.',
+      lead: 'Open the Assistant from the header. It sees only what your role already lets you see, and nothing changes until you press Confirm on the card it shows.',
+      points: [
+        { title: 'Looks things up', body: 'Your leave balance, company holidays, upcoming birthdays, project status and attendance.' },
+        { title: 'Does it after you confirm', body: 'Clock in or out, request leave, or approve and decline leave requests from a card you check first.' },
+        { title: 'Answers from your HR policy', body: 'Owners write the policy once in Organization settings; the Assistant answers questions from it.' },
+        { title: 'Work report to your manager', body: 'Drafts a report from your daily work summaries and sends it as a PDF you preview first.' },
+        { title: 'Explains admin screens', body: 'What a role allows, what an audit log entry means, and what is left to set up.' },
+        { title: 'Nothing kept', body: 'Conversations are not saved. Close the panel and it starts again.' },
+      ],
+    },
+    {
+      key: 'drafts', name: 'Drafts you check first', title: 'First drafts in seconds, edited by you.',
+      summary: 'Job posts, project task lists and announcements, drafted for you to edit.',
+      lead: 'Give a job title, a project brief or one line about an announcement, and AI writes a first draft in a preview. Use it, try again, or close it; nothing goes in the form until you choose.',
+      image: '/marketing/hr-ai-draft.png',
+      imageAlt: 'A job post form with an AI draft preview showing a description, responsibilities and requirements for a demo company.',
+      points: [
+        { title: 'Job posts', body: 'A description, responsibilities, requirements and skills from the title and your notes, written in inclusive language.' },
+        { title: 'Project tasks', body: 'Up to 12 tasks in working order, assigned only to people on the project team.' },
+        { title: 'Announcements', body: 'A title and message for a notification to everyone, in the tone of the type you pick.' },
+      ],
+    },
+    {
+      key: 'documents', name: 'Read documents', title: 'Fill a claim from a receipt photo.',
+      summary: 'Receipts, CVs and staff spreadsheets read into the right fields.',
+      lead: 'Take a photo of a receipt and AI fills in the amount, currency, date and category, and warns you when the same claim looks like it was already sent.',
+      image: '/marketing/hr-ai-receipt.png',
+      imageAlt: 'An expense claim form with an AI preview of the amount, date and category read from a receipt, for a demo company.',
+      points: [
+        { title: 'Receipts', body: 'Amount, currency, date, category and a short description, with likely duplicate claims flagged.' },
+        { title: 'CVs', body: 'Specializations, certifications, languages and years of experience read into a talent profile.' },
+        { title: 'Staff spreadsheets', body: 'Import up to 100 people from CSV or Excel; AI matches your columns to HR fields before anything is imported.' },
+        { title: 'Talent search', body: 'Describe who you need, and the talent list filters to match. Vetting notes summarize a profile and CV.' },
+      ],
+    },
+  ] as { key: AIGroupKey; name: string; title: string; summary: string; lead: string; image?: string; imageAlt?: string; points: { title: string; body: string }[] }[],
+  trustTitle: 'How AI handles your records',
+  trust: [
+    'A person checks every draft, answer and change before it is used.',
+    'Prompts and answers are not stored; only who asked, when and the cost are logged.',
+    'Names and contact details are never sent when reading a CV or writing vetting notes.',
+    'Owners and admins can turn AI off for the whole organization at any time.',
+  ],
+};
+

@@ -15,7 +15,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 afterEach(() => vi.unstubAllGlobals());
 
 it('recognises exactly the marketing paths (tooling/htaccess.test.mjs checks the host serves the same list)', () => {
-  const marketing = ['/', '/products', '/demo', '/terms/', '/pricing', '/security', '/about', '/contact', '/careers', '/terms', '/privacy', '/crm', '/hr', '/hr/features', '/hr/features/leave', '/hr/pricing', '/hr/demo'];
+  const marketing = ['/', '/products', '/demo', '/terms/', '/pricing', '/security', '/about', '/contact', '/careers', '/terms', '/privacy', '/crm', '/hr', '/hr/features', '/hr/features/leave', '/hr/ai', '/hr/pricing', '/hr/demo'];
   const app = ['/login', '/get-started', '/workspace', '/organization/billing', '/hr/admin', '/dashboard/staff'];
   for (const path of marketing) expect(isMarketingPath(path), path).toBe(true);
   for (const path of app) expect(isMarketingPath(path), path).toBe(false);
@@ -47,6 +47,19 @@ it('the module explorer changes module only when chosen, by click or arrow keys'
   expect(screen.getByRole('tabpanel')).toHaveTextContent('Leave requests approved in one step.');
   fireEvent.keyDown(within(tabs).getByRole('tab', { name: /Leave/ }), { key: 'ArrowDown' });
   expect(within(tabs).getByRole('tab', { name: /Expenses/ })).toHaveAttribute('aria-selected', 'true');
+});
+
+it('the HR home links each kind of AI help to its part of the AI page, and the AI page shows all four with how records are handled', () => {
+  const { unmount } = render(<MarketingApp pathname="/hr" config={paths} />);
+  const ai = screen.getByRole('region', { name: 'AI that does the busywork and waits for your OK' });
+  expect(within(ai).getAllByRole('link', { name: /How it works/ }).map((link) => link.getAttribute('href'))).toEqual(['/hr/ai#ask', '/hr/ai#assistant', '/hr/ai#drafts', '/hr/ai#documents']);
+  expect(within(screen.getByRole('navigation', { name: 'STECHAD HR' })).getByRole('link', { name: 'AI' })).toHaveAttribute('href', '/hr/ai');
+  unmount();
+  render(<MarketingApp pathname="/hr/ai" config={paths} />);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('AI that answers, drafts and fills in HR forms');
+  for (const heading of ['Questions in plain words, answers as a chart.', 'An assistant on every HR page, with your own access.', 'First drafts in seconds, edited by you.', 'Fill a claim from a receipt photo.', 'How AI handles your records']) expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument();
+  expect(screen.getByText(/Prompts and answers are not stored/)).toBeInTheDocument();
+  for (const image of screen.getAllByRole('img').filter((img) => img.getAttribute('src')?.startsWith('/marketing/hr-ai'))) expect(image.getAttribute('alt')).toMatch(/demo company/);
 });
 
 it('module pages exist for each module, and an unknown module goes back to features', async () => {

@@ -9,7 +9,7 @@ import { primaryButton, quietButton, wrap } from './styles';
 
 type NavItem = { to: string; label: string; end?: boolean };
 const suiteNav: NavItem[] = [{ to: '/products', label: 'Products' }, { to: '/pricing', label: 'Pricing' }, { to: '/security', label: 'Security' }, { to: '/about', label: 'About' }, { to: '/contact', label: 'Contact' }];
-const hrNav: NavItem[] = [{ to: '/hr', label: 'Overview', end: true }, { to: '/hr/features', label: 'Features' }, { to: '/hr/pricing', label: 'Pricing' }, { to: '/hr/demo', label: 'Request a demo' }];
+const hrNav: NavItem[] = [{ to: '/hr', label: 'Overview', end: true }, { to: '/hr/features', label: 'Features' }, { to: '/hr/ai', label: 'AI' }, { to: '/hr/pricing', label: 'Pricing' }, { to: '/hr/demo', label: 'Request a demo' }];
 const navClass = ({ isActive }: { isActive: boolean }) => `m-underline rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive ? 'text-primary' : 'text-text-main hover:text-primary'}`;
 
 function MobileMenu({ items, config, startHref }: { items: NavItem[]; config: HostConfig; startHref: string }) {
@@ -86,7 +86,7 @@ export function Footer() {
         <p className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" aria-hidden /><a className={footerLink} href={`mailto:${brand.email}`}>{brand.email}</a></p>
       </div>
       <FooterColumn title="Products">{products.map((product) => <li key={product.key}><SmartLink className={footerLink} to={`/${product.key}`}>{product.key === 'hr' ? brand.hr : `${product.name} (coming soon)`}</SmartLink></li>)}</FooterColumn>
-      <FooterColumn title="STECHAD HR"><li><SmartLink className={footerLink} to="/hr/features">Features</SmartLink></li><li><SmartLink className={footerLink} to="/hr/pricing">Pricing</SmartLink></li><li><SmartLink className={footerLink} to="/hr/demo">Request a demo</SmartLink></li></FooterColumn>
+      <FooterColumn title="STECHAD HR"><li><SmartLink className={footerLink} to="/hr/features">Features</SmartLink></li><li><SmartLink className={footerLink} to="/hr/ai">AI</SmartLink></li><li><SmartLink className={footerLink} to="/hr/pricing">Pricing</SmartLink></li><li><SmartLink className={footerLink} to="/hr/demo">Request a demo</SmartLink></li></FooterColumn>
       <FooterColumn title="Company"><li><SmartLink className={footerLink} to="/about">About</SmartLink></li><li><SmartLink className={footerLink} to="/security">Security</SmartLink></li><li><SmartLink className={footerLink} to="/careers">Careers</SmartLink></li><li><SmartLink className={footerLink} to="/contact">Contact</SmartLink></li></FooterColumn>
     </div>
     <div className={`${wrap} grid gap-6 border-t border-border py-8 md:grid-cols-2`}>
