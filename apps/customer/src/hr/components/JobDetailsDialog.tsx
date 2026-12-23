@@ -10,12 +10,14 @@ interface JobDetailsDialogProps {
   job: DashboardJob | null;
   isOpen: boolean;
   onClose: () => void;
+  children?: React.ReactNode;
 }
 
 export const JobDetailsDialog: React.FC<JobDetailsDialogProps> = ({
   job,
   isOpen,
-  onClose
+  onClose,
+  children
 }) => {
   if (!job) return null;
 
@@ -135,6 +137,7 @@ export const JobDetailsDialog: React.FC<JobDetailsDialogProps> = ({
               </ul>
             </CardContent>
           </Card>
+          {children}
         </div>
       </DialogContent>
     </Dialog>

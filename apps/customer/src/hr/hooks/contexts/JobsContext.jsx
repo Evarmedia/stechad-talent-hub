@@ -132,7 +132,7 @@ export const JobsProvider = ({ children }) => {
 
       if (updatedJob) {
         setJobs((prev) =>
-          prev.map((j) => (j.jobs_id === id || j.id === id ? updatedJob : j))
+          prev.map((j) => (j.jobs_id === id || j.id === id ? { ...j, ...updatedJob } : j)) // keep list-only fields such as the poster
         );
       }
 
