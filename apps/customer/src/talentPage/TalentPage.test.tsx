@@ -7,7 +7,10 @@ import api from "@stechad/platform-client/apiService";
 import { AuthProvider } from "../hooks/useAuthContext";
 import OrganizationBoundary from "../components/OrganizationBoundary";
 import { TalentJobScreen, TalentPageScreen } from "./TalentPageRoutes";
+import PublicTalentPage from "./PublicTalentPage";
 import RichText from "./RichText";
+import type { Doc } from "./richDoc";
+import type { PublicPage } from "./api";
 import { readableAccent } from "./themes";
 
 // A small in-memory backend: one published page, its open role, and a person who may join.
@@ -58,7 +61,7 @@ it("shows the organization's published page in its theme, with its open roles, a
   expect(screen.getByText("talent pool", { selector: "strong" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Site engineer/ })).toHaveAttribute("href", "/talent/kora/jobs/job-1");
   expect(screen.getByText("Lagos · Remote")).toBeInTheDocument();
-  expect(document.title).toBe("Join Kora Studio's talent pool");
+  await waitFor(() => expect(document.title).toBe("Join Kora Studio's talent pool"));
   expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
   expect(server.calls.find((call) => call.url === "public/talent-pages/kora")?.organization).toBeUndefined();
@@ -156,4 +159,22 @@ it("says an expired or cancelled invite link no longer works, and still lets the
   show("/talent/kora?invite=old-code-0123456789");
   expect(await screen.findByText(/This invite link has expired or was cancelled/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
+});
+
+it("draws rich text as elements, with theme colours by reference, and rechecks its links", () => {
+  const words = (text: string, ...marks: object[]) => ({ type: "text", text, marks });
+  const body = { type: "doc", content: [
+    { type: "paragraph", attrs: { size: "xl", align: "center" }, content: [words("<b>loud</b>", { type: "color", attrs: { color: "accent" } }, { type: "strike" }), { type: "hardBreak" }, words("mark", { type: "highlight", attrs: { color: "#fde047" } })] },
+    { type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [words("our ", { type: "link", attrs: { href: "https://ok.test" } }), words("site", { type: "bold" }, { type: "link", attrs: { href: "https://ok.test" } }), words("bad", { type: "link", attrs: { href: "javascript:alert(1)" } })] }] }] },
+  ] } as Doc;
+  const title = { type: "doc", content: [{ type: "paragraph", attrs: { size: "2xl" }, content: [words("Rich", { type: "italic" })] }] } as Doc;
+  const base = page() as PublicPage;
+  const { container } = render(<MemoryRouter><PublicTalentPage signup={null} page={{ ...base, content: { ...base.content, sections: [{ id: "hero", type: "hero", title: "Rich", title_rich: title, body: "", body_rich: body }] } }} /></MemoryRouter>);
+  expect(screen.getByRole("heading", { level: 1, name: "Rich" }).querySelector(".tp-size-2xl em")).toHaveTextContent("Rich");
+  expect(screen.getByText("<b>loud</b>").closest("span")).toHaveStyle({ color: "var(--tp-accent)" });
+  expect(screen.getByText("<b>loud</b>").closest("p")).toHaveClass("tp-size-xl");
+  expect(screen.getByRole("link", { name: "our site" })).toHaveAttribute("href", "https://ok.test");
+  expect(container.innerHTML).not.toContain("javascript:");
+  expect(container.querySelector("ol li")).toHaveTextContent("our sitebad");
+  expect(container.querySelector("[data-text], [contenteditable]")).toBeNull();
 });

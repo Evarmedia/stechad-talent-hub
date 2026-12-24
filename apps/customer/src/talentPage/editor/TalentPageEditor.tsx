@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
-import { ExternalLink, LayoutPanelLeft, MousePointerClick, PanelRightClose } from "lucide-react";
+import { ExternalLink, History, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Palette, Redo2, Settings, Undo2 } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@stechad/ui/alert-dialog";
 import { getErrorMessage } from "@stechad/platform-client/errors";
@@ -8,23 +8,21 @@ import { useAuthContext } from "../../hooks/useAuthContext";
 import { canEditTalentPage } from "../../workspace/console";
 import PublicTalentPage from "../PublicTalentPage";
 import { loadPage, type PageRole } from "../api";
-import { tpButton } from "../themes";
+import type { PageEditing } from "../pageContext";
+import { groundOf, textColorOf } from "./ground";
+import { themeColors, themeFor, tpButton } from "../themes";
 import MediaLibrary from "./MediaLibrary";
+import RichEditor, { type StartAt } from "./RichEditor";
 import TalentPageNav from "./TalentPageNav";
 import { DesignFields, SectionFields, SectionList, SettingsFields, VersionsList, type ChooseImage } from "./Panels";
-import { SECTION_LABELS, draftProblem, pageApi, toPreview, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
+import { useDraftHistory } from "./history";
+import { SECTION_LABELS, draftProblem, pageApi, readText, toPreview, writeText, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
 
-type Layout = "panes" | "click";
+// What the options panel shows: one of the three page-wide parts, or a section by its id.
 type Pick = "design" | "settings" | "versions" | string;
-// Each editor keeps their own layout choice, in this browser.
-function useLayout(userId: string | undefined): [Layout, (layout: Layout) => void] {
-  const key = `stechad.talent-editor-layout.${userId || "anyone"}`;
-  const [layout, setLayout] = useState<Layout>(() => { try { return localStorage.getItem(key) === "click" ? "click" : "panes"; } catch { return "panes"; } });
-  return [layout, (next) => { setLayout(next); try { localStorage.setItem(key, next); } catch { /* private mode: keep it for this visit */ } }];
-}
-
+const PARTS = [["design", "Design", Palette], ["settings", "Settings", Settings], ["versions", "Versions", History]] as const;
 // The page drawn at desktop width and scaled into the space it has.
-function Scaled({ children, interactive = false }: { children: ReactNode; interactive?: boolean }) {
+function Scaled({ children }: { children: ReactNode }) {
   const outer = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ scale: 1, height: 0 });
   useEffect(() => {
@@ -34,10 +32,10 @@ function Scaled({ children, interactive = false }: { children: ReactNode; intera
     const observer = new ResizeObserver(measure); observer.observe(o); observer.observe(i); measure();
     return () => observer.disconnect();
   }, []);
-  return <div ref={outer} className="h-full overflow-y-auto overflow-x-hidden bg-white">
+  return <div ref={outer} data-pane tabIndex={-1} className="talent-canvas h-full overflow-y-auto overflow-x-hidden bg-white focus:outline-none">
     <div style={{ height: size.height ? size.height * size.scale : undefined }}>
       {/* Links in the preview never leave the editor. */}
-      <div ref={inner} onClickCapture={(event) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); }} className={interactive ? "" : "pointer-events-none select-none"} style={{ width: 1280, transform: `scale(${size.scale})`, transformOrigin: "top left" }} aria-hidden={!interactive}>{children}</div>
+      <div ref={inner} onClickCapture={(event) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); }} style={{ width: 1280, transform: `scale(${size.scale})`, transformOrigin: "top left" }}>{children}</div>
     </div>
   </div>;
 }
@@ -46,15 +44,22 @@ const SignupPreview = () => <div className="space-y-4" aria-hidden><span classNa
   <div className="grid grid-cols-2 gap-4"><span className={field} /><span className={field} /></div><span className={field} /><span className={field} />
   <span className={`${tpButton} w-full`}>Continue</span></div>;
 
-function Editor({ organizationId, userId }: { organizationId: string; userId?: string }) {
+const iconButton = "inline-flex h-9 w-9 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-30";
+const boxed = "min-h-10 rounded-md border border-input bg-background px-3 py-2 text-sm";
+
+function Editor({ organizationId }: { organizationId: string }) {
   const [state, setState] = useState<EditorState | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const { draft, dirty, canUndo, canRedo, edit: change, undo, redo, reset, saved } = useDraftHistory<Draft>();
   const [media, setMedia] = useState<MediaFile[]>([]);
   const [roles, setRoles] = useState<PageRole[]>([]);
   const [picked, setPicked] = useState<Pick>("hero");
-  const [layout, setLayout] = useLayout(userId);
-  const [drawer, setDrawer] = useState(true);
+  // The text being edited on the page, by its key, and where in it the person clicked.
+  const [editing, setEditing] = useState<{ key: string; startAt: StartAt } | null>(null);
+  // Picking in the list brings the section into view; clicking in the page leaves the page where it is.
+  const [reveal, setReveal] = useState<{ id: Pick } | null>(null);
+  // On narrower windows the page gets the room first; both sides open from their edge.
+  const [listOpen, setListOpen] = useState(() => window.innerWidth >= 1100);
+  const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1024);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState("");
@@ -62,7 +67,7 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
   const [confirm, setConfirm] = useState<null | { kind: "unpublish" } | { kind: "restore"; versionId: string }>(null);
   const [library, setLibrary] = useState<null | ((id: string | null) => void)>(null);
 
-  const accept = useCallback((next: EditorState) => { setState(next); setDraft(next.draft); setDirty(false); setConflict(false); }, []);
+  const accept = useCallback((next: EditorState) => { setState(next); reset(next.draft); setEditing(null); setConflict(false); }, [reset]);
   const load = useCallback(async () => {
     setError(""); setConflict(false);
     try {
@@ -74,9 +79,25 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
   }, [organizationId, accept]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { document.title = "Talent page | STECHAD"; }, []);
-  // Picking a section, from the list or the page, brings it into view in the preview.
   const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => { frame.current?.querySelector(`[data-section="${picked}"]`)?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, [picked, layout]);
+  useEffect(() => { frame.current?.querySelector(`[data-section="${reveal?.id}"]`)?.scrollIntoView?.({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [reveal]);
+  // Editing a text on the page brings its field into view in the panel.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => { if (editing) panel.current?.querySelector(`[data-field="${editing.key}"]`)?.scrollIntoView?.({ block: "nearest" }); }, [editing]);
+  // One history for the whole draft. Address and hex fields keep the browser's own undo while they're typed in.
+  const modal = Boolean(confirm || library);
+  useEffect(() => {
+    const act = (event: Event, back: boolean) => { event.preventDefault(); event.stopPropagation(); setNotice(""); if (back) undo(); else redo(); };
+    const plainField = (event: Event) => (event.target as Element).matches?.("textarea, select, input:not([type=checkbox], [type=radio], [type=color])");
+    const onKey = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (modal || !(event.ctrlKey || event.metaKey) || event.altKey || !["z", "y"].includes(key) || plainField(event)) return;
+      act(event, key === "z" && !event.shiftKey);
+    };
+    const onInput = (event: InputEvent) => { if (!modal && !plainField(event) && ["historyUndo", "historyRedo"].includes(event.inputType)) act(event, event.inputType === "historyUndo"); };
+    document.addEventListener("keydown", onKey, true); document.addEventListener("beforeinput", onInput, true);
+    return () => { document.removeEventListener("keydown", onKey, true); document.removeEventListener("beforeinput", onInput, true); };
+  }, [modal, undo, redo]);
   // Leaving with unsaved changes asks first.
   useEffect(() => {
     if (!dirty) return;
@@ -88,8 +109,8 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
   if (error && !state) return <main id="workspace-main" tabIndex={-1} className="console-main"><div role="alert" className="space-y-3"><p>{error}</p><Button variant="outline" onClick={() => void load()}>Try again</Button></div></main>;
   if (!state || !draft) return <main id="workspace-main" tabIndex={-1} className="console-main"><p role="status">Loading your talent page…</p></main>;
 
-  const edit = (next: Draft) => { setDraft(next); setDirty(true); setNotice(""); };
-  const editSection = (section: DraftSection) => edit({ ...draft, sections: draft.sections.map((row) => (row.id === section.id ? section : row)) });
+  const edit = (next: Draft | ((draft: Draft) => Draft), group?: string) => { change(next, group); setNotice(""); };
+  const editSection = (section: DraftSection) => edit((current) => ({ ...current, sections: current.sections.map((row) => (row.id === section.id ? section : row)) }));
   const choose: ChooseImage = (apply) => setLibrary(() => apply);
   const fail = (cause: unknown, fallback: string) => {
     const code = cause && typeof cause === "object" && "code" in cause ? (cause as { code?: string }).code : undefined;
@@ -100,7 +121,7 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
     const problem = draftProblem(draft);
     if (problem) { setError(problem); return null; }
     setError("");
-    try { const next = await pageApi.save(organizationId, draft, state.revision); accept(next); return next; }
+    try { const next = await pageApi.save(organizationId, draft, state.revision); setState(next); saved(draft, next.draft); setConflict(false); return next; }
     catch (cause) { fail(cause, "Could not save your changes."); return null; }
   };
   const run = async (kind: typeof busy, work: () => Promise<void>) => { setBusy(kind); try { await work(); } finally { setBusy(""); } };
@@ -108,33 +129,61 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
   const onPublish = () => run("publish", async () => {
     const current = dirty ? await save() : state;
     if (!current) return;
-    try { accept(await pageApi.publish(organizationId, current.revision)); setNotice("Published. Your page is live."); setRoles(await loadPage(current.organization.slug).then((live) => live.roles).catch(() => roles)); }
+    try { setState(await pageApi.publish(organizationId, current.revision)); setNotice("Published. Your page is live."); setRoles(await loadPage(current.organization.slug).then((live) => live.roles).catch(() => roles)); }
     catch (cause) { fail(cause, "Could not publish the page."); }
   });
+  const show = (id: Pick) => { setPicked(id); setReveal({ id }); setPanelOpen(true); };
   const confirmed = () => {
     const action = confirm; setConfirm(null);
-    if (action?.kind === "unpublish") void run("unpublish", async () => { try { accept(await pageApi.unpublish(organizationId)); setNotice("Your page is offline. People who open the link see that it isn't available."); } catch (cause) { fail(cause, "Could not take the page offline."); } });
-    if (action?.kind === "restore") void run("restore", async () => { try { accept(await pageApi.restore(organizationId, action.versionId)); setPicked("hero"); setNotice("That version is now your draft. Publish it to put it live."); } catch (cause) { fail(cause, "Could not restore that version."); } });
+    if (action?.kind === "unpublish") void run("unpublish", async () => { try { setState(await pageApi.unpublish(organizationId)); setNotice("Your page is offline. People who open the link see that it isn't available."); } catch (cause) { fail(cause, "Could not take the page offline."); } });
+    if (action?.kind === "restore") void run("restore", async () => { try { accept(await pageApi.restore(organizationId, action.versionId)); show("hero"); setNotice("That version is now your draft. Publish it to put it live."); } catch (cause) { fail(cause, "Could not restore that version."); } });
   };
 
+  const colors = themeColors(themeFor(draft.theme), draft.accent);
+  const textEditor = (key: string, place: "page" | "panel", className?: string) => {
+    const text = readText(draft, key);
+    if (!text) return null;
+    return <RichEditor key={`${place}.${key}`} value={text.doc} title={text.title} limit={text.limit} label={place === "page" ? `${text.label}, on the page` : text.label} placeholder={text.title ? "Add a heading" : "Add text"}
+      className={place === "page" ? className : `${boxed} ${text.title ? "" : `space-y-2 ${key.endsWith(".body") ? "min-h-28" : "min-h-16"}`} focus:ring-2 focus:ring-ring focus:ring-offset-2`} colors={colors}
+      ground={() => { const element = frame.current?.querySelector(`[data-text="${key}"]`) ?? null; const words = element?.querySelector("p, span") ?? element; return { behind: groundOf(element) ?? colors.bg, text: textColorOf(words) ?? colors.ink }; }}
+      onChange={(doc, group) => edit((current) => writeText(current, key, doc), group && `${group}:${key}`)}
+      startAt={place === "page" ? editing?.startAt : undefined} onDone={place === "page" ? () => setEditing(null) : undefined} />;
+  };
+  const onSectionClick = (id: string, event: MouseEvent<HTMLElement>) => {
+    // The toolbar and its popovers are drawn elsewhere, but React bubbles their clicks here too.
+    if (!event.currentTarget.contains(event.target as Element)) return;
+    event.preventDefault();
+    if (picked !== id) setPicked(id);
+    const text = (event.target as Element).closest("[data-text]");
+    if (!text) { setPanelOpen(true); return; }
+    const key = text.getAttribute("data-text")!;
+    if (editing?.key === key) return;
+    // Words already selected by dragging or double-clicking stay selected once the text is live.
+    const selection = window.getSelection(), rects = selection && !selection.isCollapsed && text.contains(selection.anchorNode) && text.contains(selection.focusNode) ? selection.getRangeAt(0).getClientRects() : [];
+    const first = rects[0], last = rects[rects.length - 1], click = { left: event.clientX, top: event.clientY };
+    setEditing({ key, startAt: first ? { from: { left: first.left, top: first.top + first.height / 2 }, to: { left: last.right, top: last.top + last.height / 2 } } : { from: click, to: click } });
+  };
+  const pageEditing: PageEditing = { picked, onSectionClick, live: (key, className) => (editing?.key === key ? textEditor(key, "page", className) : null) };
+
   const section = draft.sections.find((row) => row.id === picked);
-  const fields = picked === "design" ? <DesignFields key={draft.accent} draft={draft} onChange={edit} media={media} choose={choose} />
+  const fields = picked === "design" ? <DesignFields draft={draft} onChange={edit} media={media} choose={choose} />
     : picked === "settings" ? <SettingsFields state={state} onSaved={(next) => { setState({ ...next, draft: state.draft }); setNotice("Setting saved."); }} />
     : picked === "versions" ? <VersionsList state={state} onRestore={(versionId) => setConfirm({ kind: "restore", versionId })} />
-    : section ? <SectionFields key={section.id} section={section} onChange={editSection} media={media} choose={choose} />
+    : section ? <SectionFields key={section.id} section={section} onChange={editSection} media={media} choose={choose} text={(key) => <div data-field={key} className="panel-field">{textEditor(key, "panel")}</div>} />
     : <p className="text-sm text-text-muted">Choose a section to edit it.</p>;
   const page = toPreview(state, draft, media, roles);
   const status = !state.published ? "Not published" : dirty || state.has_unpublished_changes ? "Live · changes not published" : "Live";
-  const tab = (key: Pick, label: string) => <button type="button" aria-pressed={picked === key} onClick={() => { setPicked(key); setDrawer(true); }} className={`rounded-md border-0 px-3 py-1.5 text-sm ${picked === key ? "bg-primary/10 font-semibold text-primary" : "bg-transparent text-text-muted hover:bg-muted"}`}>{label}</button>;
-  const preview = (interactive: boolean) => <Scaled interactive={interactive}><PublicTalentPage page={page} signup={<SignupPreview />} onPick={interactive ? (id) => { setPicked(id); setDrawer(true); } : undefined} picked={interactive ? picked : undefined} /></Scaled>;
+  const parts = PARTS.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={picked === key} aria-label={listOpen ? undefined : label} title={listOpen ? undefined : label} onClick={() => show(key)}
+    className={listOpen ? `flex w-full items-center gap-2 rounded-md border-0 px-2 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${picked === key ? "bg-primary/10 font-semibold text-primary" : "bg-transparent text-text-main hover:bg-muted"}` : `${iconButton} ${picked === key ? "bg-primary/10 text-primary" : ""}`}><Icon className="h-4 w-4 shrink-0" aria-hidden />{listOpen && label}</button>);
 
   return <main id="workspace-main" tabIndex={-1} className="flex h-[calc(100svh-var(--workspace-header-height,86px)-1px)] min-h-[560px] flex-col">
     <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
       <div className="mr-auto min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
         <p className="text-xs text-text-muted"><span className={state.published ? "text-emerald-700" : ""}>{status}</span> · /talent/{state.organization.slug}{dirty ? " · Unsaved changes" : ""}</p></div>
-      <div role="group" aria-label="Editor layout" className="flex rounded-md border border-border p-0.5">
-        <button type="button" aria-pressed={layout === "panes"} title="Three panes" onClick={() => setLayout("panes")} className={`flex items-center gap-1 rounded border-0 px-2 py-1 text-xs ${layout === "panes" ? "bg-muted font-semibold" : "bg-transparent text-text-muted"}`}><LayoutPanelLeft className="h-4 w-4" aria-hidden />Three panes</button>
-        <button type="button" aria-pressed={layout === "click"} title="Click to edit" onClick={() => setLayout("click")} className={`flex items-center gap-1 rounded border-0 px-2 py-1 text-xs ${layout === "click" ? "bg-muted font-semibold" : "bg-transparent text-text-muted"}`}><MousePointerClick className="h-4 w-4" aria-hidden />Click to edit</button>
+      {/* Undo works on the text being edited too, so pressing it keeps the caret there. */}
+      <div role="group" aria-label="History" data-text-tools className="flex" onMouseDown={(event) => event.preventDefault()}>
+        <button type="button" className={iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled={!canUndo} onClick={() => { setNotice(""); undo(); }}><Undo2 className="h-4 w-4" aria-hidden /></button>
+        <button type="button" className={iconButton} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled={!canRedo} onClick={() => { setNotice(""); redo(); }}><Redo2 className="h-4 w-4" aria-hidden /></button>
       </div>
       {state.published && <a className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-2 hover:underline" href={`/talent/${state.organization.slug}`} target="_blank" rel="noopener noreferrer">View live page<ExternalLink className="h-3.5 w-3.5" aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a>}
       {state.published && <Button variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => setConfirm({ kind: "unpublish" })}>Take offline</Button>}
@@ -144,27 +193,20 @@ function Editor({ organizationId, userId }: { organizationId: string; userId?: s
     {(error || notice) && <div className={`flex items-center gap-3 border-b px-4 py-2 text-sm ${error ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`} role={error ? "alert" : "status"}>
       <span>{error || notice}</span>{conflict && <Button size="sm" variant="outline" onClick={() => void load()}>Reload</Button>}</div>}
     <p className="p-6 text-sm text-text-muted md:hidden">The talent page editor works on a tablet or computer. <a className="text-primary underline" href={`/talent/${state.organization.slug}`}>See your page</a>.</p>
-    {layout === "panes" ? <div className="hidden min-h-0 flex-1 md:grid md:grid-cols-[220px_320px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] lg:grid-cols-[240px_340px_minmax(0,1fr)]">
-      <nav aria-label="Talent page parts" className="space-y-4 overflow-y-auto border-r border-border bg-background p-3">
-        <div className="flex flex-wrap gap-1">{tab("design", "Design")}{tab("settings", "Settings")}{tab("versions", "Versions")}</div>
-        <div><h2 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Sections</h2>
-          <SectionList sections={draft.sections} picked={picked} pick={setPicked} onChange={(sections) => edit({ ...draft, sections })} /></div>
+    <div className="hidden min-h-0 flex-1 md:flex">
+      <nav aria-label="Talent page parts" className={`shrink-0 overflow-y-auto border-r border-border bg-background ${listOpen ? "w-60 space-y-4 p-3" : "flex w-12 flex-col items-center gap-1 py-3"}`}>
+        <button type="button" className={`${iconButton} ${listOpen ? "float-right -mt-1" : ""}`} aria-label={listOpen ? "Collapse the section list" : "Show the section list"} aria-expanded={listOpen} title={listOpen ? "Collapse" : "Sections"} onClick={() => setListOpen(!listOpen)}>{listOpen ? <PanelLeftClose className="h-4 w-4" aria-hidden /> : <PanelLeftOpen className="h-4 w-4" aria-hidden />}</button>
+        {listOpen ? <><div><h2 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Page</h2>{parts}</div>
+          <div><h2 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Sections</h2>
+            <SectionList sections={draft.sections} picked={picked} pick={show} onChange={(sections) => edit({ ...draft, sections })} /></div></> : parts}
       </nav>
-      <div className="overflow-y-auto border-r border-border bg-background p-4">{fields}</div>
-      <div className="min-h-0 min-w-0 bg-muted p-4"><div ref={frame} className="h-full overflow-hidden rounded-md border border-border shadow-sm">{preview(false)}</div></div>
-    </div> : <div className="relative hidden min-h-0 flex-1 md:flex">
-      <div className="min-w-0 flex-1 bg-muted p-4">
-        <div className="mb-2 flex flex-wrap items-center gap-1">{tab("design", "Design")}{tab("settings", "Settings")}{tab("versions", "Versions")}<span className="ml-2 text-xs text-text-muted">Click a section in the page to edit it.</span></div>
-        <div ref={frame} className="h-[calc(100%-2.5rem)] overflow-hidden rounded-md border border-border shadow-sm">{preview(true)}</div>
-      </div>
-      {drawer && <aside aria-label={section ? `Edit ${SECTION_LABELS[section.type]}` : "Edit"} className="w-[360px] shrink-0 overflow-y-auto border-l border-border bg-background p-4">
-        <div className="mb-3 flex justify-end"><button type="button" className="inline-flex items-center gap-1 rounded-md border-0 bg-transparent px-2 py-1 text-xs text-text-muted hover:bg-muted" onClick={() => setDrawer(false)}><PanelRightClose className="h-4 w-4" aria-hidden />Close panel</button></div>
-        {/* Every section is also reachable here, for keyboard users and for hidden sections the preview leaves out. */}
-        <details className="mb-4 rounded-md border border-border p-2"><summary className="cursor-pointer text-sm font-semibold">All sections</summary>
-          <div className="mt-2"><SectionList sections={draft.sections} picked={picked} pick={setPicked} onChange={(sections) => edit({ ...draft, sections })} /></div></details>
-        {fields}
-      </aside>}
-    </div>}
+      <div className="min-w-0 flex-1 bg-muted p-3 lg:p-4"><div ref={frame} className="h-full overflow-hidden rounded-md border border-border shadow-sm">
+        <Scaled><PublicTalentPage page={page} signup={<SignupPreview />} edit={pageEditing} /></Scaled></div></div>
+      <aside ref={panel} aria-label={section ? `Edit ${SECTION_LABELS[section.type]}` : "Options"} className={`shrink-0 overflow-y-auto border-l border-border bg-background ${panelOpen ? "w-[300px] p-4 lg:w-[340px]" : "flex w-12 justify-center py-3"}`}>
+        <button type="button" className={`${iconButton} ${panelOpen ? "float-right -mr-1 -mt-2" : ""}`} aria-label={panelOpen ? "Collapse the options" : "Show the options"} aria-expanded={panelOpen} title={panelOpen ? "Collapse" : "Options"} onClick={() => setPanelOpen(!panelOpen)}>{panelOpen ? <PanelRightClose className="h-4 w-4" aria-hidden /> : <PanelRightOpen className="h-4 w-4" aria-hidden />}</button>
+        {panelOpen && fields}
+      </aside>
+    </div>
     <MediaLibrary organizationId={organizationId} files={media} onFiles={setMedia} open={Boolean(library)} onClose={() => setLibrary(null)} onPick={(file) => { library?.(file.file_id); setLibrary(null); }} />
     <AlertDialog open={Boolean(confirm)} onOpenChange={(open) => { if (!open) setConfirm(null); }}>
       <AlertDialogContent>
@@ -183,5 +225,5 @@ export default function TalentPageEditor() {
   const { activeOrganizationId, organizations, features, user } = useAuthContext();
   const role = organizations?.find((row: { organization_id: string }) => row.organization_id === activeOrganizationId)?.membership_role;
   if (!activeOrganizationId || !canEditTalentPage(features, role, user?.effective_permissions)) return <Navigate to="/workspace" replace />;
-  return <Editor key={activeOrganizationId} organizationId={activeOrganizationId} userId={user?.user_id} />;
+  return <Editor key={activeOrganizationId} organizationId={activeOrganizationId} />;
 }

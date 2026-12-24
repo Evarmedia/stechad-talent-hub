@@ -1,13 +1,16 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
-import { Textarea } from "@stechad/ui/textarea";
 import { getErrorMessage } from "@stechad/platform-client/errors";
+import { textKey } from "../pageContext";
 import { THEMES, readableAccent, type ThemeKey } from "../themes";
-import { ADDABLE, LIMITS, SECTION_LABELS, move, newSection, pageApi, type Draft, type DraftItem, type DraftSection, type EditorState, type MediaFile } from "./model";
+import { HexField } from "./ColorPicker";
+import { ADDABLE, LIMITS, SECTION_LABELS, itemNoun, move, newSection, pageApi, type Draft, type DraftItem, type DraftSection, type EditorState, type MediaFile } from "./model";
 
+// Draws the live field for one text of the page; the editor supplies it.
+export type TextField = (key: string) => ReactNode;
 export type ChooseImage = (apply: (fileId: string | null) => void) => void;
 const iconButton = "inline-flex h-8 w-8 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main disabled:opacity-30";
 const Help = ({ children }: { children: ReactNode }) => <p className="mt-1 text-xs text-text-muted">{children}</p>;
@@ -23,10 +26,9 @@ function ImageField({ label, fileId, media, choose, onChange }: { label: string;
     </div></div>;
 }
 
-function ItemsField({ section, onChange }: { section: DraftSection; onChange: (items: DraftItem[]) => void }) {
+function ItemsField({ section, onChange, text }: { section: DraftSection; onChange: (items: DraftItem[]) => void; text: TextField }) {
   const items = section.items || [];
-  const set = (index: number, value: Partial<DraftItem>) => onChange(items.map((item, n) => (n === index ? { ...item, ...value } : item)));
-  const noun = section.type === "faq" ? "question" : section.type === "how" ? "step" : "reason";
+  const noun = itemNoun(section.type);
   return <div className="space-y-3">
     {items.map((item, index) => <fieldset key={index} className="space-y-2 rounded-md border border-border p-3">
       <div className="flex items-center justify-between"><legend className="text-sm font-medium capitalize">{noun} {index + 1}</legend>
@@ -35,20 +37,19 @@ function ItemsField({ section, onChange }: { section: DraftSection; onChange: (i
           <button type="button" className={iconButton} aria-label={`Move ${noun} ${index + 1} down`} disabled={index === items.length - 1} onClick={() => onChange(move(items, index, index + 1))}><ArrowDown className="h-4 w-4" aria-hidden /></button>
           <button type="button" className={iconButton} aria-label={`Remove ${noun} ${index + 1}`} disabled={items.length === 1} onClick={() => onChange(items.filter((_, n) => n !== index))}><Trash2 className="h-4 w-4" aria-hidden /></button>
         </span></div>
-      <Input aria-label={`${noun} ${index + 1} title`} maxLength={LIMITS.itemTitle} value={item.title} onChange={(event) => set(index, { title: event.target.value })} />
-      <Textarea aria-label={`${noun} ${index + 1} text`} rows={2} maxLength={LIMITS.itemText} value={item.text} onChange={(event) => set(index, { text: event.target.value })} />
+      {text(textKey(section.id, "title", index))}{text(textKey(section.id, "text", index))}
     </fieldset>)}
     {items.length < LIMITS.items && <Button type="button" size="sm" variant="outline" onClick={() => onChange([...items, { title: "", text: "" }])}><Plus className="mr-1 h-4 w-4" aria-hidden />Add {noun}</Button>}
   </div>;
 }
 
-export function SectionFields({ section, onChange, media, choose }: { section: DraftSection; onChange: (section: DraftSection) => void; media: MediaFile[]; choose: ChooseImage }) {
+export function SectionFields({ section, onChange, media, choose, text }: { section: DraftSection; text: TextField; onChange: (section: DraftSection) => void; media: MediaFile[]; choose: ChooseImage }) {
   const set = (value: Partial<DraftSection>) => onChange({ ...section, ...value });
   return <Group title={SECTION_LABELS[section.type]}>
-    <div><Label htmlFor="section-title">Heading</Label><Input id="section-title" maxLength={LIMITS.title} value={section.title} onChange={(event) => set({ title: event.target.value })} /></div>
-    {section.body !== undefined && <div><Label htmlFor="section-body">Text</Label><Textarea id="section-body" rows={section.type === "about" ? 8 : 5} maxLength={LIMITS.body} value={section.body} onChange={(event) => set({ body: event.target.value })} />
-      <Help>Use **bold**, *italic*, [link text](https://…) and lines starting with "- " for a list.</Help></div>}
-    {section.items && <ItemsField section={section} onChange={(items) => set({ items })} />}
+    <div><p aria-hidden className="mb-1 text-sm font-medium">Heading</p>{text(textKey(section.id, "title"))}</div>
+    {section.body !== undefined && <div><p aria-hidden className="mb-1 text-sm font-medium">Text</p>{text(textKey(section.id, "body"))}</div>}
+    <Help>Type here or on the page. Press Alt+F10 in a text for its styles.</Help>
+    {section.items && <ItemsField section={section} text={text} onChange={(items) => set({ items })} />}
     {section.image_file_id !== undefined && <ImageField label="Image" fileId={section.image_file_id} media={media} choose={choose} onChange={(image_file_id) => set({ image_file_id })} />}
     {section.type === "text_image" && <fieldset><legend className="text-sm font-medium">Image side</legend><div className="mt-1 flex gap-4 text-sm">{(["left", "right"] as const).map((side) => <label key={side} className="flex items-center gap-2"><input type="radio" name="image-side" checked={(section.image_side || "right") === side} onChange={() => set({ image_side: side })} />{side === "left" ? "Left" : "Right"}</label>)}</div></fieldset>}
     {section.type === "roles" && <Help>Lists your open jobs marked "Show on your public talent page and job board", newest first.</Help>}
@@ -56,19 +57,18 @@ export function SectionFields({ section, onChange, media, choose }: { section: D
   </Group>;
 }
 
-export function DesignFields({ draft, onChange, media, choose }: { draft: Draft; onChange: (draft: Draft) => void; media: MediaFile[]; choose: ChooseImage }) {
+export function DesignFields({ draft, onChange, media, choose }: { draft: Draft; onChange: (draft: Draft, group?: string) => void; media: MediaFile[]; choose: ChooseImage }) {
   const theme = THEMES[draft.theme];
   const shown = readableAccent(draft.accent, theme.bg);
-  const [hex, setHex] = useState(draft.accent);
+  const accentId = useId();
   return <Group title="Design">
     <fieldset><legend className="text-sm font-medium">Theme</legend>
       <div className="mt-2 grid grid-cols-1 gap-2">{(Object.keys(THEMES) as ThemeKey[]).map((key) => { const t = THEMES[key]; const on = key === draft.theme;
         return <button key={key} type="button" aria-pressed={on} onClick={() => onChange({ ...draft, theme: key })} className={`flex items-center gap-3 rounded-md border p-2 text-left text-sm ${on ? "border-primary ring-1 ring-primary" : "border-border"}`}>
           <span aria-hidden className="flex h-9 w-12 shrink-0 items-end gap-0.5 overflow-hidden rounded border p-1" style={{ background: t.bg, borderColor: t.line }}><span className="h-2 w-5 rounded-sm" style={{ background: readableAccent(draft.accent, t.bg).value }} /><span className="h-4 w-3 rounded-sm" style={{ background: t.ink, opacity: 0.7 }} /></span>
           <span className="font-medium" style={{ fontFamily: t.heading }}>{t.name}</span></button>; })}</div></fieldset>
-    <div><Label htmlFor="accent-hex">Accent colour</Label>
-      <div className="mt-1 flex items-center gap-2"><input type="color" aria-label="Pick the accent colour" className="h-9 w-12 cursor-pointer rounded border border-border bg-white p-0.5" value={draft.accent} onChange={(event) => { setHex(event.target.value); onChange({ ...draft, accent: event.target.value }); }} />
-        <Input id="accent-hex" className="font-mono" maxLength={7} value={hex} onChange={(event) => { setHex(event.target.value); if (/^#[0-9a-f]{6}$/i.test(event.target.value)) onChange({ ...draft, accent: event.target.value.toLowerCase() }); }} /></div>
+    <div><Label htmlFor={accentId}>Accent colour</Label>
+      <div className="mt-1"><HexField id={accentId} label="the accent colour" value={draft.accent} onChange={(accent) => onChange({ ...draft, accent }, "accent")} /></div>
       {shown.adjusted && <Help>Shown as {shown.value} on this theme so text stays readable.</Help>}</div>
     <ImageField label="Logo" fileId={draft.logo_file_id} media={media} choose={choose} onChange={(logo_file_id) => onChange({ ...draft, logo_file_id })} />
     {!draft.logo_file_id && <Help>Without a logo, your organization's name is shown.</Help>}

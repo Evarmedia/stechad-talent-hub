@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { Color, ThemeColor } from "./richDoc";
 // The five talent page themes chosen in the prototype (branch prototype/talent-page).
 // Fonts are the self-hosted Inter and Montserrat or the system serif: a public page makes no third-party font requests.
 export type ThemeKey = "clean" | "editorial" | "bold" | "warm" | "dark";
@@ -21,7 +22,7 @@ const channel = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12
 export const luminance = (hex: string) => { const n = parseInt(hex.slice(1), 16); return 0.2126 * channel(n >> 16) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255); };
 export const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const shade = (hex: string, step: number) => "#" + [16, 8, 0].map((s) => Math.max(0, Math.min(255, ((parseInt(hex.slice(1), 16) >> s) & 255) + step)).toString(16).padStart(2, "0")).join("");
-const isHex = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+export const isHex = (value: unknown): value is `#${string}` => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 export function readableAccent(accent: unknown, bg: string) {
   const start = isHex(accent) ? accent.toLowerCase() : "#2563eb";
   const dark = luminance(bg) < 0.2;
@@ -32,20 +33,34 @@ export function readableAccent(accent: unknown, bg: string) {
 // Text on an accent-coloured button: whichever of near-black or white reads better.
 export const onAccent = (accent: string) => (contrast(accent, "#0b0f14") > contrast(accent, "#ffffff") ? "#0b0f14" : "#ffffff");
 
-// Colours travel as --tp-* variables so the join form inside the sign-up section matches the theme.
-export function themeStyle(theme: Theme, accentInput: string): { style: CSSProperties; accent: string; ink: string } {
+// The one place a stored colour gets its value. Theme colours are references, so they follow the theme and accent.
+// themeColors gives the hex behind each reference (swatches, contrast); colorCss is how a colour is drawn.
+export function themeColors(theme: Theme, accentInput: string): Record<ThemeColor, string> {
   const accent = readableAccent(accentInput, theme.bg).value;
-  const ink = onAccent(accent);
+  return { accent, on_accent: onAccent(accent), ink: theme.ink, muted: theme.muted, bg: theme.bg, surface: theme.surface, line: theme.line };
+}
+export const colorHex = (color: Color, colors: Record<ThemeColor, string>) => (isHex(color) ? color : colors[color as ThemeColor]);
+export const colorCss = (color: Color) => (isHex(color) ? color : /^[a-z_]+$/.test(color) ? `var(--tp-${color.replace("_", "-")})` : undefined);
+
+// Colours travel as --tp-* variables, for colorCss and so the join form inside the sign-up section matches the theme.
+export function themeStyle(theme: Theme, accentInput: string): { style: CSSProperties; accent: string; ink: string } {
+  const colors = themeColors(theme, accentInput);
   const style = {
-    "--tp-bg": theme.bg, "--tp-surface": theme.surface, "--tp-ink": theme.ink, "--tp-muted": theme.muted, "--tp-line": theme.line,
-    "--tp-accent": accent, "--tp-on-accent": ink, "--tp-radius": theme.radius, "--tp-field-radius": theme.radius === "0px" ? "0px" : "10px",
+    ...Object.fromEntries(Object.entries(colors).map(([name, value]) => [`--tp-${name.replace("_", "-")}`, value])),
+    "--tp-radius": theme.radius, "--tp-field-radius": theme.radius === "0px" ? "0px" : "10px",
     "--tp-pill": theme.radius === "0px" ? "0px" : "999px", background: theme.bg, color: theme.ink, fontFamily: theme.body,
   } as CSSProperties;
-  return { style, accent, ink };
+  return { style, accent: colors.accent, ink: colors.on_accent };
 }
 // Scoped resets: the app's base styles colour every heading and whiten every button.
 // :where keeps them as weak as the base rules they undo, so utility classes still win.
-export const TP_RESET = ":where(.tp) :is(h1,h2,h3){color:inherit} :where(.tp) button{background:transparent;border:0}";
+export const TP_RESET = ":where(.tp) :is(h1,h2,h3){color:inherit} :where(.tp) button{background:transparent;border:0}"
+  // Text sizes are steps around the theme's own size, gentler on phones.
+  + " .tp-size-s{font-size:.85em} .tp-size-l{font-size:1.1em} .tp-size-xl{font-size:1.25em} .tp-size-2xl{font-size:1.4em}"
+  + " @media (min-width:640px){.tp-size-l{font-size:1.2em} .tp-size-xl{font-size:1.45em} .tp-size-2xl{font-size:1.75em}}"
+  + " [class*=tp-size-]{line-height:1.5} :is(h1,h2,h3) [class*=tp-size-]{line-height:1.1}"
+  // An aligned list moves as a block, so its bullets stay beside its words.
+  + " :is(ul,ol):has([data-align=center],[data-align=right]){width:fit-content;margin-left:auto} :is(ul,ol):has([data-align=center]){margin-right:auto} li [data-align]{text-align:left!important}";
 export const tpButton = "inline-flex min-h-11 items-center justify-center rounded-[var(--tp-pill)] bg-[var(--tp-accent)] px-5 text-sm font-semibold text-[var(--tp-on-accent)] transition-transform hover:-translate-y-px active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tp-accent)] disabled:opacity-60";
 export const tpGhost = "inline-flex min-h-11 items-center justify-center rounded-[var(--tp-pill)] border border-[var(--tp-line)] px-5 text-sm font-semibold transition-transform hover:-translate-y-px active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tp-accent)]";
 

@@ -1,10 +1,11 @@
 import apiService from "@stechad/platform-client/apiService";
 import type { PageRole, PublicPage, SectionType } from "../api";
+import { SAFE_LINK, literalDoc, markdownDoc, plainText, type Doc } from "../richDoc";
 import type { ThemeKey } from "../themes";
 
 // The draft as the server stores it: images are media file ids, and every section says whether it is shown.
-export type DraftItem = { title: string; text: string };
-export type DraftSection = { id: string; type: SectionType; enabled: boolean; title: string; body?: string; items?: DraftItem[]; image_file_id?: string | null; image_side?: "left" | "right" };
+export type DraftItem = { title: string; title_rich?: Doc; text: string; text_rich?: Doc };
+export type DraftSection = { id: string; type: SectionType; enabled: boolean; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: DraftItem[]; image_file_id?: string | null; image_side?: "left" | "right" };
 export type Draft = { theme: ThemeKey; accent: string; logo_file_id: string | null; sections: DraftSection[] };
 export type Version = { version_id: string; published_at: string; published_by: string | null };
 export type EditorState = {
@@ -18,6 +19,34 @@ export const SECTION_LABELS: Record<SectionType, string> = { hero: "Hero", about
 // Hero and sign-up appear exactly once; the rest can be added, repeated and removed.
 export const ADDABLE: SectionType[] = ["about", "why", "roles", "how", "faq", "text_image"];
 export const LIMITS = { sections: 30, title: 200, body: 5000, items: 12, itemTitle: 120, itemText: 600 };
+export const itemNoun = (type: SectionType) => (type === "faq" ? "question" : type === "how" ? "step" : "reason");
+
+// One text of the draft, named by its key on the page (see textKey). Text not edited since rich text arrived is
+// converted on reading only, so opening it changes nothing: bodies from Markdown, the rest exactly as written.
+export function readText(draft: Draft, key: string): { doc: Doc; title: boolean; limit: number; label: string } | null {
+  const [sectionId, ...rest] = key.split("."), field = rest.pop(), section = draft.sections.find((row) => row.id === sectionId);
+  if (!section) return null;
+  if (!rest.length) return field === "title" ? { doc: section.title_rich ?? literalDoc(section.title), title: true, limit: LIMITS.title, label: "Heading" }
+    : { doc: section.body_rich ?? markdownDoc(section.body), title: false, limit: LIMITS.body, label: "Text" };
+  const index = Number(rest[0]), item = section.items?.[index], name = `${itemNoun(section.type)} ${index + 1}`;
+  if (!item) return null;
+  return field === "title" ? { doc: item.title_rich ?? literalDoc(item.title), title: true, limit: LIMITS.itemTitle, label: `${name} title` }
+    : { doc: item.text_rich ?? literalDoc(item.text), title: false, limit: LIMITS.itemText, label: `${name} text` };
+}
+// Stores the rich text and the plain text the server will derive from it, so names update while typing.
+export function writeText(draft: Draft, key: string, doc: Doc): Draft {
+  const [sectionId, ...rest] = key.split("."), field = rest.pop() as "title" | "body" | "text";
+  const value = { [field]: field === "title" ? plainText(doc).trim() : plainText(doc), [`${field}_rich`]: doc };
+  return { ...draft, sections: draft.sections.map((section) => (section.id !== sectionId ? section
+    : rest.length ? { ...section, items: section.items?.map((item, index) => (index === Number(rest[0]) ? { ...item, ...value } : item)) } : { ...section, ...value })) };
+}
+// What people type for a link, completed: "example.com" and "me@example.com" work too.
+export function linkFrom(typed: string): string | null {
+  const text = typed.trim();
+  const href = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : /^[^\s@/]+@[^\s@]+\.[^\s@]+$/.test(text) ? `mailto:${text}` : /^[^\s/]+\.[^\s]+$/.test(text) ? `https://${text}` : text;
+  return SAFE_LINK.test(href) ? href : null;
+}
+
 const shortId = () => Math.random().toString(36).slice(2, 8);
 export function newSection(type: SectionType): DraftSection {
   const id = `${type.replace("_", "-")}-${shortId()}`;
