@@ -1,6 +1,7 @@
 import apiService from "@stechad/platform-client/apiService";
 import type { Doc } from "./richDoc";
 import type { Styles } from "./sectionStyles";
+import type { PageDesign } from "./themes";
 
 export type SectionType = "hero" | "about" | "why" | "roles" | "how" | "faq" | "text_image" | "signup";
 // A *_rich field, when present, is what gets drawn; the plain field beside it is derived from it by the server.
@@ -9,7 +10,7 @@ export type PageSection = Styles & { id: string; type: SectionType; title: strin
 export type PageRole = { job_id: string; title: string; location?: string | null; job_type?: string | null; remote: boolean };
 export type PublicPage = {
   organization: { name: string; slug: string };
-  content: { theme: string; accent: string; logo_url: string | null; sections: PageSection[] };
+  content: PageDesign & { logo_url: string | null; sections: PageSection[] };
   roles: PageRole[]; hide_from_search: boolean; published_at: string;
 };
 export type PublicJob = {

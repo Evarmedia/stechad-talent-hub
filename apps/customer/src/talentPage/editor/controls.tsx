@@ -1,19 +1,26 @@
-import { useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useContext, useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@stechad/ui/accordion";
 import { Button } from "@stechad/ui/button";
 import { Label } from "@stechad/ui/label";
 import { Slider } from "@stechad/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@stechad/ui/toggle-group";
 import type { Color } from "../richDoc";
 import type { Focal } from "../sectionStyles";
-import { colorHex, isHex, type Colors } from "../themes";
+import { colorHex, type Colors } from "../themes";
 import ColorPicker from "./ColorPicker";
 import { hold } from "./history";
-import { colorName, imageUrl, type MediaFile } from "./model";
+import { colorName, imageUrl, isThemeColor, type MediaFile } from "./model";
 import type { Option } from "./optionPictures";
+import { PaletteContext } from "./palette";
 
 // The controls of the options panel. All of them report `undefined` for the theme's own look, which removes the
 // option, and a group name for changes that belong to one drag.
 export const Help = ({ children }: { children: ReactNode }) => <p className="mt-1 text-xs text-text-muted">{children}</p>;
+// One group of options inside an accordion, marked when something in it was changed.
+export const Fold = ({ name, title, changed, children }: { name: string; title: string; changed: boolean; children: ReactNode }) => <AccordionItem value={name} data-group={name} className="-mx-1">
+  <AccordionTrigger className="rounded-sm border-0 bg-transparent px-1 py-3 text-left text-sm font-semibold text-text-main hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+    <span className="flex items-center gap-2">{title}{changed && <><span aria-hidden title="Changed from the theme" className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="sr-only">, changed from the theme</span></>}</span></AccordionTrigger>
+  <AccordionContent className="space-y-4 px-1">{children}</AccordionContent></AccordionItem>;
 export type ChooseImage = (apply: (fileId: string | null) => void) => void;
 
 export function ImageField({ label, fileId, media, choose, onChange }: { label: string; fileId?: string | null; media: MediaFile[]; choose: ChooseImage; onChange: (id: string | null) => void }) {
@@ -29,10 +36,10 @@ export function ImageField({ label, fileId, media, choose, onChange }: { label: 
 
 // A few options side by side, each with a small picture. `theme` is the option the theme uses: it shows as picked
 // while nothing is chosen, and picking it removes the choice.
-export function Choice<T extends string | number>({ label, value, theme, options, onChange }: { label: string; value?: T; theme?: T; options: Option<T>[]; onChange: (value: T | undefined) => void }) {
+export function Choice<T extends string | number>({ label, value, theme, options, columns = options.length, onChange }: { label: string; value?: T; theme?: T; options: Option<T>[]; columns?: number; onChange: (value: T | undefined) => void }) {
   const id = useId(), shown = value ?? theme;
   return <div><p id={id} className="mb-1.5 text-sm">{label}</p>
-    <ToggleGroup type="single" aria-labelledby={id} value={shown === undefined ? "" : String(shown)} className="grid w-full items-stretch gap-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    <ToggleGroup type="single" aria-labelledby={id} value={shown === undefined ? "" : String(shown)} className="grid w-full items-stretch gap-1" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       onValueChange={(next) => { const picked = options.find((option) => String(option.value) === next)?.value; onChange(picked === theme ? undefined : picked); }}>
       {options.map((option) => <ToggleGroupItem key={option.value} value={String(option.value)} className="h-auto min-w-0 flex-col gap-1 border border-border bg-background px-0.5 py-1.5 text-[11px] font-normal leading-none text-text-muted hover:bg-muted hover:text-text-main data-[state=on]:border-primary data-[state=on]:bg-primary/5 data-[state=on]:font-medium data-[state=on]:text-primary">
         {option.picture}<span className="max-w-full truncate leading-tight">{option.label}</span></ToggleGroupItem>)}
@@ -45,10 +52,10 @@ export function ColorField({ label, value, auto, against, colors, onChange, requ
   // `required` colours have no theme default; a `pinned` one is stored even when it equals the colour drawn now.
   required?: boolean; pinned?: boolean;
 }) {
-  const hex = value ? colorHex(value, colors) : auto, name = value ? colorName(value) : "Theme";
+  const { palette } = useContext(PaletteContext), hex = value ? colorHex(value, colors) : auto, name = value ? colorName(value, palette) : "Theme";
   return <div className="flex items-center justify-between gap-3"><span className="text-sm">{label}</span>
     <ColorPicker label={label} value={value} start={auto} colors={colors} against={against} clear={required ? null : "Use the theme's colour"}
-      onChange={(color, group) => onChange(!required && !pinned && color && !isHex(color) && colorHex(color, colors) === auto ? undefined : color, group)}
+      onChange={(color, group) => onChange(!required && !pinned && color && isThemeColor(color) && colors[color] === auto ? undefined : color, group)}
       trigger={<button type="button" aria-label={`${label}: ${name}`} className="inline-flex h-9 w-36 items-center gap-2 rounded-md border border-input bg-background px-2 text-left text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
         <span aria-hidden className="h-5 w-5 shrink-0 rounded-full border border-black/20" style={{ background: hex ?? "linear-gradient(135deg, #fff 46%, #E53E3E 46% 54%, #fff 54%)" }} /><span className={`truncate ${value ? "" : "text-text-muted"}`}>{name}</span></button>} /></div>;
 }

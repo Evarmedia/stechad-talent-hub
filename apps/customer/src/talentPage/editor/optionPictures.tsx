@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { FONTS, type Font, type Radius } from "../themes";
 
 // The options people choose between, each drawn as a small picture of what it does.
 export type Option<T> = { value: T; label: string; picture: ReactNode };
@@ -8,7 +9,16 @@ const solid = (x: number, y: number, width: number, height: number, rx = 1) => <
 const corner = (path: string) => picture(<path d={path} strokeWidth="2" />);
 const option = <T,>(value: T, label: string, picture: ReactNode): Option<T> => ({ value, label, picture });
 
+// The option a theme's own corners are closest to.
+export const cornersOf = (radius: string): Radius => (parseFloat(radius) === 0 ? "square" : parseFloat(radius) < 18 ? "soft" : "round");
+const letters = (style: CSSProperties) => <span aria-hidden className="flex h-5 items-center leading-none text-text-main" style={style}>Ag</span>;
+// Page-wide choices start with the theme's own, which can be a value none of the others has.
+export const fontChoices = (theme: string, weight: number): Option<Font | "theme">[] => [option("theme" as const, "Theme", letters({ fontFamily: theme, fontWeight: weight, fontSize: 18 })),
+  ...(Object.keys(FONTS) as Font[]).map((font) => option(font, FONTS[font].name, letters({ fontFamily: FONTS[font].css, fontWeight: weight, fontSize: 18 })))];
+export const cornerChoices = (theme: string): Option<Radius | "theme">[] => [option("theme" as const, "Theme", choices.corners.find(({ value }) => value === cornersOf(theme))!.picture), ...choices.corners];
+
 export const choices = {
+  size: ([["s", "Small", 13], ["m", "Normal", 16], ["l", "Large", 19]] as const).map(([value, label, fontSize]) => option(value, label, letters({ fontSize }))),
   corners: [option("square" as const, "Square", corner("M8 17V4H22")), option("soft" as const, "Soft", corner("M8 17V8Q8 4 12 4H22")), option("round" as const, "Round", corner("M8 17V16Q8 4 20 4H22"))],
   spacing: ([["none", "None", 16], ["compact", "Compact", 11], ["normal", "Normal", 7], ["roomy", "Roomy", 3]] as const).map(([value, label, height]) => option(value, label, picture(frame, solid(4, 10 - height / 2, 20, height)))),
   width: ([["narrow", "Narrow", 8], ["normal", "Normal", 14], ["wide", "Wide", 20], ["full", "Full", 26]] as const).map(([value, label, width]) => option(value, label, picture(frame, solid(14 - width / 2, 6, width, 8)))),

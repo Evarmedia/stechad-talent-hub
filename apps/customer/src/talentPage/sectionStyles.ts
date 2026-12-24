@@ -1,11 +1,10 @@
 import type { CSSProperties } from "react";
 import type { PageSection, PublicPage } from "./api";
 import type { Color } from "./richDoc";
-import { READS, colorHex, colorVars, contrastOn, mix, onAccent, readableOn, type Colors, type Theme } from "./themes";
+import { BUTTON_CORNERS, CORNERS, FIELD_CORNERS, READS, colorHex, colorVars, contrastOn, mix, onAccent, readableOn, type Colors, type Radius, type Theme } from "./themes";
 
 // Section and element styles (contract in Evarmedia/stechad-talent-hub#148). Anything left out is drawn as the theme
 // draws it. What a style does to colours is worked out here once, for the page and for the editor's contrast checks.
-export type Radius = "square" | "soft" | "round";
 export type Focal = { x: number; y: number };
 export type Background = { kind: "color"; color: Color } | { kind: "gradient"; from: Color; to: Color; angle: 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 }
   // The draft names the image by its file; the page gets its address in the same place.
@@ -18,9 +17,6 @@ export type CardStyle = { background?: Color; text_color?: Color; border?: "none
 export type FormStyle = { background?: Color; text_color?: Color; border_color?: Color; radius?: Radius; button_color?: Color; button_shape?: Radius };
 export type Styles = { style?: SectionStyle; image_style?: ImageStyle; buttons?: Partial<Record<ButtonKey, ButtonStyle>>; cards?: CardStyle; form?: FormStyle };
 
-export const CORNERS: Record<Radius, string> = { square: "0px", soft: "12px", round: "28px" };
-const BUTTON_CORNERS: Record<Radius, string> = { square: "0px", soft: "10px", round: "999px" };
-const FIELD_CORNERS: Record<Radius, string> = { square: "0px", soft: "10px", round: "18px" };
 const SHADOWS = { none: undefined, soft: "0 1px 3px rgb(0 0 0 / 0.1), 0 8px 24px rgb(0 0 0 / 0.08)", strong: "0 4px 10px rgb(0 0 0 / 0.14), 0 20px 48px rgb(0 0 0 / 0.24)" };
 export const focalCss = (focal?: Focal) => (focal ? `${focal.x}% ${focal.y}%` : undefined);
 

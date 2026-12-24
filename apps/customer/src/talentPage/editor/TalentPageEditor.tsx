@@ -9,16 +9,17 @@ import { canEditTalentPage } from "../../workspace/console";
 import PublicTalentPage from "../PublicTalentPage";
 import { loadPage, type PageRole } from "../api";
 import type { PageEditing, Part } from "../pageContext";
-import { themeColors, themeFor, tpButton, tpGhost } from "../themes";
+import { pageLook, tpButton, tpGhost, type BrandEntry, type Colors } from "../themes";
 import MediaLibrary from "./MediaLibrary";
 import RichEditor, { type StartAt } from "./RichEditor";
 import TalentPageNav from "./TalentPageNav";
 import { DesignFields, SectionList, SettingsFields, VersionsList } from "./Panels";
 import SectionPanel, { type PanelGroup } from "./SectionPanel";
 import type { ChooseImage } from "./controls";
-import { useDraftHistory } from "./history";
-import { duplicateSection, pasteStyles, resetStyles, textPlace } from "./styling";
-import { LIMITS, SECTION_LABELS, draftProblem, drawnSection, pageApi, readText, toPreview, writeText, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
+import { groupAt, useDraftHistory } from "./history";
+import { PaletteContext } from "./palette";
+import { brandUses, duplicateSection, keepColors, newBrandColor, pasteStyles, put, removeBrandColor, resetStyles, textPlace } from "./styling";
+import { LIMITS, SECTION_LABELS, brandRef, draftProblem, drawnSection, pageApi, readText, toPreview, writeText, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
 
 // What the options panel shows: one of the three page-wide parts, or a section by its id.
 type Pick = "design" | "settings" | "versions" | string;
@@ -49,8 +50,16 @@ const SignupPreview = () => <div className="space-y-4" aria-hidden><span classNa
 const CONFIRM = {
   unpublish: ["Take your talent page offline?", "People who open the link will see that the page isn't available. Your draft and versions are kept, and you can publish again any time.", "Take offline"],
   restore: ["Replace your draft with this version?", "Your current draft, including unsaved changes, is replaced. The live page doesn't change until you publish.", "Restore as draft"],
-  reset: ["Reset every section to the theme?", "Backgrounds, colours, sizes, alignment and every other style go back to how the theme draws them. Words, links, bold, italic, pictures and button wording stay. You can undo this.", "Reset styles to theme"],
+  reset: ["Reset the page's styles to the theme?", "Fonts, text size, corners, backgrounds, colours, alignment and every other style go back to how the theme draws them. Words, links, bold, italic, pictures, button wording and your brand colours stay. You can undo this.", "Reset styles to theme"],
 } as const;
+const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39).trimEnd()}…` : text);
+// Where a brand colour is used, for the question asked before it goes.
+function UsesOf({ draft, entry }: { draft: Draft; entry: BrandEntry }) {
+  const uses = brandUses(draft, entry), shown = uses.slice(0, uses.length > 6 ? 5 : 6);
+  return <><span className="block">It's used in:</span>{shown.map(({ section, parts }, index) => <span key={index} className="block pl-3">• <span className="font-medium text-text-main">{short(section)}</span>: {parts.join(", ")}</span>)}
+    {uses.length > shown.length && <span className="block pl-3">• and {uses.length - shown.length} more sections</span>}
+    <span className="mt-2 block">Those places keep the colour as {entry.color}, and stop changing together. You can undo this.</span></>;
+}
 const iconButton = "inline-flex h-9 w-9 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-30";
 const boxed = "min-h-10 rounded-md border border-input bg-background px-3 py-2 text-sm";
 
@@ -64,7 +73,7 @@ function Editor({ organizationId }: { organizationId: string }) {
   const [editing, setEditing] = useState<{ key: string; startAt: StartAt } | null>(null);
   // The open group of options. When it belongs to an element, that element is marked on the page.
   const [group, setGroup] = useState<PanelGroup | "">("content");
-  const [copied, setCopied] = useState<DraftSection | null>(null);
+  const [copied, setCopied] = useState<{ section: DraftSection; colors: Colors } | null>(null);
   // Picking in the list brings the section into view; clicking in the page leaves the page where it is.
   const [reveal, setReveal] = useState<{ id: Pick } | null>(null);
   // On narrower windows the page gets the room first; both sides open from their edge.
@@ -74,7 +83,9 @@ function Editor({ organizationId }: { organizationId: string }) {
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<"" | "save" | "publish" | "unpublish" | "restore">("");
-  const [confirm, setConfirm] = useState<null | { kind: "unpublish" | "reset" } | { kind: "restore"; versionId: string }>(null);
+  const [confirm, setConfirm] = useState<null | { kind: "unpublish" | "reset" } | { kind: "restore"; versionId: string } | { kind: "brand"; entry: BrandEntry }>(null);
+  // The button that asked goes with its colour, so focus moves on to the one that adds colours.
+  const colorGone = useRef(false);
   const [library, setLibrary] = useState<null | ((id: string | null) => void)>(null);
 
   const accept = useCallback((next: EditorState) => { setState(next); reset(next.draft); setEditing(null); setConflict(false); }, [reset]);
@@ -121,7 +132,7 @@ function Editor({ organizationId }: { organizationId: string }) {
   if (!state || !draft) return <main id="workspace-main" tabIndex={-1} className="console-main"><p role="status">Loading your talent page…</p></main>;
 
   const edit = (next: Draft | ((draft: Draft) => Draft), group?: string) => { change(next, group); setNotice(""); };
-  const editSection = (section: DraftSection, undoGroup?: string) => edit((current) => (current.sections.includes(section) ? current : { ...current, sections: current.sections.map((row) => (row.id === section.id ? section : row)) }), undoGroup && `${undoGroup}:${section.id}`);
+  const editSection = (section: DraftSection, undoGroup?: string) => edit((current) => (current.sections.includes(section) ? current : { ...current, sections: current.sections.map((row) => (row.id === section.id ? section : row)) }), groupAt(undoGroup, section.id));
   const choose: ChooseImage = (apply) => setLibrary(() => apply);
   const fail = (cause: unknown, fallback: string) => {
     const code = cause && typeof cause === "object" && "code" in cause ? (cause as { code?: string }).code : undefined;
@@ -147,18 +158,20 @@ function Editor({ organizationId }: { organizationId: string }) {
   const confirmed = () => {
     const action = confirm; setConfirm(null);
     if (action?.kind === "unpublish") void run("unpublish", async () => { try { setState(await pageApi.unpublish(organizationId)); setNotice("Your page is offline. People who open the link see that it isn't available."); } catch (cause) { fail(cause, "Could not take the page offline."); } });
-    if (action?.kind === "reset") edit((current) => ({ ...current, sections: current.sections.map((row) => resetStyles(row)) }));
+    if (action?.kind === "reset") edit((current) => put({ ...current, sections: current.sections.map((row) => resetStyles(row)) }, "page_style", undefined)!);
+    if (action?.kind === "brand") { colorGone.current = true; edit((current) => removeBrandColor(current, action.entry)); }
     if (action?.kind === "restore") void run("restore", async () => { try { accept(await pageApi.restore(organizationId, action.versionId)); show("hero"); setNotice("That version is now your draft. Publish it to put it live."); } catch (cause) { fail(cause, "Could not restore that version."); } });
   };
 
-  const theme = themeFor(draft.theme), colors = themeColors(theme, draft.accent);
+  const { theme, colors } = pageLook(draft), palette = draft.palette ?? [];
+  const addColor = (color: string, group: string) => { const entry = newBrandColor(palette, color); edit((current) => ({ ...current, palette: [...(current.palette ?? []), entry] }), group); return brandRef(entry); };
   const textEditor = (key: string, place: "page" | "panel", className?: string) => {
     const text = readText(draft, key);
     if (!text) return null;
     return <RichEditor key={`${place}.${key}`} value={text.doc} title={text.title} limit={text.limit} label={place === "page" ? `${text.label}, on the page` : text.label} placeholder={text.title ? "Add a heading" : "Add text"}
       className={place === "page" ? className : `${boxed} ${text.title ? "" : `space-y-2 ${key.endsWith(".body") ? "min-h-28" : "min-h-16"}`} focus:ring-2 focus:ring-ring focus:ring-offset-2`} colors={colors}
       ground={textPlace(drawnSection(draft.sections.find((row) => row.id === key.split(".")[0])!, media), key.split(".").pop()!, key.split(".").length > 2 ? Number(key.split(".")[1]) : undefined, theme, colors)}
-      onChange={(doc, group) => edit((current) => writeText(current, key, doc), group && `${group}:${key}`)}
+      onChange={(doc, group) => edit((current) => writeText(current, key, doc), groupAt(group, key))}
       startAt={place === "page" ? editing?.startAt : undefined} onDone={place === "page" ? () => setEditing(null) : undefined} />;
   };
   const onSectionClick = (id: string, event: MouseEvent<HTMLElement>) => {
@@ -181,19 +194,19 @@ function Editor({ organizationId }: { organizationId: string }) {
   const pageEditing: PageEditing = { picked, part: group === "content" || group === "background" || group === "layout" ? undefined : group || undefined, typing: Boolean(editing), onSectionClick, live: (key, className) => (editing?.key === key ? textEditor(key, "page", className) : null) };
 
   const duplicate = (id: string) => { const next = duplicateSection(draft.sections, id); edit({ ...draft, sections: next.sections }); show(next.id); };
-  const fields = picked === "design" ? <DesignFields draft={draft} onChange={edit} media={media} choose={choose} onReset={() => setConfirm({ kind: "reset" })} />
+  const fields = picked === "design" ? <DesignFields draft={draft} onChange={edit} media={media} choose={choose} onReset={() => setConfirm({ kind: "reset" })} onRemoveColor={(entry) => { if (brandUses(draft, entry).length) setConfirm({ kind: "brand", entry }); else edit(removeBrandColor(draft, entry)); }} />
     : picked === "settings" ? <SettingsFields state={state} onSaved={(next) => { setState({ ...next, draft: state.draft }); setNotice("Setting saved."); }} />
     : picked === "versions" ? <VersionsList state={state} onRestore={(versionId) => setConfirm({ kind: "restore", versionId })} />
     : section ? <SectionPanel key={section.id} section={section} drawn={drawnSection(section, media)} theme={theme} colors={colors} onChange={editSection} media={media} choose={choose} text={(key) => <div data-field={key} className="panel-field">{textEditor(key, "panel")}</div>}
-        group={group} onGroup={setGroup} copied={Boolean(copied)} onCopy={() => { setCopied(section); setNotice("Style copied. Pick another section, open its actions and choose Paste style."); }} onPaste={() => editSection(pasteStyles(section, copied!))}
+        group={group} onGroup={setGroup} copied={Boolean(copied)} onCopy={() => { setCopied({ section, colors }); setNotice("Style copied. Pick another section, open its actions and choose Paste style."); }} onPaste={() => editSection(keepColors(pasteStyles(section, copied!.section), colors, copied!.colors))}
         onDuplicate={draft.sections.length < LIMITS.sections ? () => duplicate(section.id) : undefined} />
     : <p className="text-sm text-text-muted">Choose a section to edit it.</p>;
-  const page = toPreview(state, draft, media, roles), asked = CONFIRM[confirm?.kind ?? "reset"];
+  const page = toPreview(state, draft, media, roles), asked = confirm?.kind === "brand" ? [`Remove ${short(confirm.entry.name.trim() || "this colour")}?`, <UsesOf draft={draft} entry={confirm.entry} />, "Remove colour"] as const : CONFIRM[confirm?.kind ?? "reset"];
   const status = !state.published ? "Not published" : dirty || state.has_unpublished_changes ? "Live · changes not published" : "Live";
   const parts = PARTS.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={picked === key} aria-label={listOpen ? undefined : label} title={listOpen ? undefined : label} onClick={() => show(key)}
     className={listOpen ? `flex w-full items-center gap-2 rounded-md border-0 px-2 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${picked === key ? "bg-primary/10 font-semibold text-primary" : "bg-transparent text-text-main hover:bg-muted"}` : `${iconButton} ${picked === key ? "bg-primary/10 text-primary" : ""}`}><Icon className="h-4 w-4 shrink-0" aria-hidden />{listOpen && label}</button>);
 
-  return <main id="workspace-main" tabIndex={-1} className="flex h-[calc(100svh-var(--workspace-header-height,86px)-1px)] min-h-[560px] flex-col">
+  return <PaletteContext.Provider value={{ palette, add: addColor }}><main id="workspace-main" tabIndex={-1} className="flex h-[calc(100svh-var(--workspace-header-height,86px)-1px)] min-h-[560px] flex-col">
     <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
       <div className="mr-auto min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
         <p className="text-xs text-text-muted"><span className={state.published ? "text-emerald-700" : ""}>{status}</span> · /talent/{state.organization.slug}{dirty ? " · Unsaved changes" : ""}</p></div>
@@ -226,7 +239,7 @@ function Editor({ organizationId }: { organizationId: string }) {
     </div>
     <MediaLibrary organizationId={organizationId} files={media} onFiles={setMedia} open={Boolean(library)} onClose={() => setLibrary(null)} onPick={(file) => { library?.(file.file_id); setLibrary(null); }} />
     <AlertDialog open={Boolean(confirm)} onOpenChange={(open) => { if (!open) setConfirm(null); }}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={(event) => { if (!colorGone.current) return; colorGone.current = false; event.preventDefault(); panel.current?.querySelector<HTMLElement>("[data-add-color]")?.focus(); }}>
         <AlertDialogHeader>
           <AlertDialogTitle>{asked[0]}</AlertDialogTitle>
           <AlertDialogDescription>{asked[1]}</AlertDialogDescription>
@@ -234,7 +247,7 @@ function Editor({ organizationId }: { organizationId: string }) {
         <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={confirmed}>{asked[2]}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  </main>;
+  </main></PaletteContext.Provider>;
 }
 
 // Only people who may edit it, in an organization whose plan includes it, ever reach the editor.

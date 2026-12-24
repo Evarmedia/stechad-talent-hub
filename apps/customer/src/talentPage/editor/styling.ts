@@ -1,9 +1,9 @@
 import type { PageSection, SectionType } from "../api";
 import type { Part } from "../pageContext";
-import type { Color, Doc, Inline, Mark, Paragraph } from "../richDoc";
-import { buttonBox, cardBox, formBox, isAccentCard, wordsPlace, type ButtonKey, type Place, type Styles } from "../sectionStyles";
-import { READS, colorHex, contrastOn, readableOn, type Colors, type Theme } from "../themes";
-import { itemNoun, sectionId, type DraftSection } from "./model";
+import { isHex, type Color, type Doc, type Inline, type Mark, type ThemeColor } from "../richDoc";
+import { buttonBox, cardBox, formBox, isAccentCard, isBand, sectionPlace, wordsPlace, type Background, type ButtonKey, type Place, type Styles } from "../sectionStyles";
+import { READS, colorHex, contrastOn, readableOn, type BrandEntry, type Colors, type Theme } from "../themes";
+import { SECTION_LABELS, brandRef, itemNoun, mapParagraphs, sectionId, type Draft, type DraftSection } from "./model";
 
 // What the editor does to styles, as plain functions on a section of the draft.
 
@@ -25,8 +25,6 @@ const optionsOf = (type: SectionType): (keyof Styles)[] => ["style", ...(STYLED[
 export const partsOf = (type: SectionType) => optionsOf(type).flatMap((key) => PARTS[key] ?? []);
 
 type ColorMark = Extract<Mark, { type: "color" | "highlight" }>;
-const mapParagraphs = (doc: Doc, change: (block: Paragraph) => Paragraph): Doc => ({ ...doc, content: doc.content.map((block) => (block.type === "paragraph" ? change(block)
-  : { ...block, content: block.content.map((item) => ({ ...item, content: item.content.map(change) })) })) });
 const unstyled = (doc?: Doc) => doc && mapParagraphs(doc, ({ content }) => ({ type: "paragraph", ...(content ? { content: content.reduce<Inline[]>((out, node) => {
   const last = out[out.length - 1];
   if (node.type !== "text") return [...out, node];
@@ -66,6 +64,74 @@ export function duplicateSection(sections: DraftSection[], id: string): { sectio
   const at = sections.findIndex((section) => section.id === id), copy = { ...sections[at], id: sectionId(sections[at].type) };
   return { sections: [...sections.slice(0, at + 1), copy, ...sections.slice(at + 1)], id: copy.id };
 }
+
+// Ready-made looks: a background in one of the theme's colours, with every other colour in the section left to follow
+// it. Spacing, borders, pictures, words and the colours given to words stay. The Dark theme's text colour is light, so
+// its dark look takes the colour of its lines.
+export const LOOKS = ["plain", "tinted", "accent", "dark"] as const;
+export type LookName = (typeof LOOKS)[number];
+const lookColor = (look: LookName, theme: Theme): ThemeColor => ({ plain: "bg", tinted: "surface", accent: "accent", dark: theme.key === "dark" ? "line" : "ink" } as const)[look];
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export function applyLook(section: DraftSection, look: LookName, theme: Theme, colors: Colors): DraftSection {
+  const color = lookColor(look, theme), now = section.style?.background;
+  const background: Background = now?.kind === "image" ? { ...now, overlay: color } : now?.kind === "color" ? { ...now, color } : { kind: "color", color };
+  let next = put(section, "style", { ...without(section.style, "text_color"), background })!;
+  // On a strong background the form is a panel in the page's own colour, and so are cards on the accent: a tint of it is too close to it.
+  const cards = without(section.cards, "text_color", "border_color"), plainCards = without(cards, "background"), panels = look === "accent" && section.items && cardBox(asDrawn({ ...next, cards: plainCards }), 0, theme, colors).boxed;
+  next = put(next, "cards", panels ? put(cards, "background", "bg") : plainCards)!;
+  for (const which of ["primary", "secondary"] as const) next = put(next, "buttons", put(next.buttons, which, without(next.buttons?.[which], "color")))!;
+  next = put(next, "form", put(without(section.form, "text_color", "border_color", "button_color"), "background", section.type === "signup" && (look === "accent" || look === "dark") ? "bg" : undefined))!;
+  // Where the theme draws this look already, nothing is stored; unless its own text there is fainter than a look allows.
+  const plain = put(next, "style", without(next.style, "background"))!;
+  const kept = !next.style?.background || next.style.background.kind === "image" || !drawnAs(plain, look, theme, colors) || !ownReads(plain, theme, colors) ? next : plain;
+  return same(kept, section) ? section : kept;
+}
+const asDrawn = (section: DraftSection) => ({ ...section, image_url: section.image_file_id }) as PageSection;
+const drawnAs = (section: DraftSection, look: LookName, theme: Theme, colors: Colors) => sectionPlace(asDrawn(section), theme, colors).behind[0] === colors[lookColor(look, theme)];
+function ownReads(section: DraftSection, theme: Theme, colors: Colors) {
+  const drawn = asDrawn(section), places = [sectionPlace(drawn, theme, colors), wordsPlace(drawn, theme, colors), ...(section.items ?? []).map((_, index) => cardBox(drawn, index, theme, colors).place)];
+  // The accent bands and cards also draw some of their text half transparent.
+  return !isBand(drawn, theme) && !isAccentCard(drawn, 0, theme) && places.every(({ behind, on }) => [on.ink, on.muted, on.accent].every((color) => contrastOn(color, behind) >= READS));
+}
+// The look a section has now: one that was applied, or the one the theme draws while nobody has.
+export const lookOf = (section: DraftSection, theme: Theme, colors: Colors) => LOOKS.find((look) => {
+  const next = applyLook(section, look, theme, colors);
+  return next === section || (!section.style?.background && drawnAs(section, look, theme, colors) && same(put(next, "style", without(next.style, "background")), section));
+});
+
+// Brand colours. A style names one by its id, so a new colour reaches every place that uses it.
+const COLOR_KEY = /^(color|from|to|overlay|background|text_color|border_color|button_color)$/;
+export function mapColors<T>(value: T, change: (color: Color) => Color): T {
+  if (!value || typeof value !== "object") return value;
+  let changed = false;
+  const next = Object.entries(value).map(([key, child]) => {
+    const now = typeof child !== "string" ? mapColors(child, change) : COLOR_KEY.test(key) ? change(child as Color) : child;
+    changed ||= now !== child;
+    return [key, now];
+  });
+  return !changed ? value : (Array.isArray(value) ? next.map(([, child]) => child) : Object.fromEntries(next)) as T;
+}
+export function newBrandColor(palette: BrandEntry[], color: string): BrandEntry {
+  let n = 1;
+  while (palette.some(({ name }) => name === `Brand colour ${n}`)) n += 1;
+  return { id: `c-${Math.random().toString(36).slice(2, 10)}`, name: `Brand colour ${n}`, color };
+}
+// Where a brand colour is used: the sections, and the parts of each.
+export function brandUses({ sections }: Draft, entry: BrandEntry) {
+  const uses = (value: unknown) => mapColors(value, (color) => (color === brandRef(entry) ? "#000000" : color)) !== value;
+  return sections.map((section) => ({ section: section.title || SECTION_LABELS[section.type], parts: ([
+    ["background", section.style?.background], ["text colour", { color: section.style?.text_color }], ["heading", section.title_rich], ["text", section.body_rich],
+    ["main button", section.buttons?.primary], ["second button", section.buttons?.secondary], ["cards", section.cards], ["form", section.form],
+    ...(section.items ?? []).map((item, index) => [`${itemNoun(section.type)} ${index + 1}`, item]),
+  ] as [string, unknown][]).filter(([, value]) => uses(value)).map(([name]) => name) })).filter(({ parts }) => parts.length);
+}
+// Takes a colour out of the palette. The places that used it keep the colour itself.
+export const removeBrandColor = (draft: Draft, entry: BrandEntry): Draft => {
+  const color = (draft.palette?.find(({ id }) => id === entry.id) ?? entry).color as Color, palette = draft.palette?.filter(({ id }) => id !== entry.id);
+  return put({ ...draft, sections: mapColors(draft.sections, (used) => (used === brandRef(entry) ? color : used)) }, "palette", palette?.length ? palette : undefined)!;
+};
+// A copied style can name a brand colour that is gone since; it arrives as the colour it was.
+export const keepColors = (section: DraftSection, colors: Colors, copied: Colors) => mapColors(section, (color) => (isHex(color) || color in colors ? color : colorHex(color, copied) as Color));
 
 // Where one text sits: what is behind it, and the colour it has when nobody chose one.
 export function textPlace(section: PageSection, field: string, item: number | undefined, theme: Theme, colors: Colors) {

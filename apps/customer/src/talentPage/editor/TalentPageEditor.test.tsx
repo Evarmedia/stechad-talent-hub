@@ -6,7 +6,7 @@ import App from "../../App";
 import api from "@stechad/platform-client/apiService";
 import { literalDoc, plainText } from "../richDoc";
 import { themeColors, THEMES } from "../themes";
-import type { DraftSection } from "./model";
+import type { Draft, DraftSection } from "./model";
 import RichEditor from "./RichEditor";
 
 // An in-memory backend for one organization: its session, product catalog and talent page admin API.
@@ -27,7 +27,8 @@ document.elementFromPoint = () => null;
 const editorOf = (field: HTMLElement) => (field as HTMLElement & { editor: Editor }).editor;
 const type = (field: HTMLElement, text: string) => act(() => { const editor = editorOf(field); editor.view.dispatch(editor.state.tr.insertText(text)); });
 const replace = (field: HTMLElement, text: string) => act(() => { const editor = editorOf(field); editor.view.dispatch(editor.state.tr.insertText(text, 1, editor.state.doc.content.size - 1)); });
-const saved = () => (calls.filter((call) => call.url.endsWith("/draft")).pop()!.body.content as { sections: DraftSection[] }).sections;
+const savedPage = () => calls.filter((call) => call.url.endsWith("/draft")).pop()!.body.content as Draft;
+const saved = () => savedPage().sections;
 const save = async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); await screen.findByText("Draft saved. Publish to update the live page."); };
 const status = () => screen.getByText(/\/talent\/kora/).textContent;
 const admin = (over: Record<string, unknown> = {}) => ({ organization: { organization_id: "a", name: "Kora Studio", slug: "kora" }, draft: draft(), revision: 3, published: false, published_at: null, has_unpublished_changes: false, settings: { approval_required: true, hide_from_search: false }, versions: [], ...over });
@@ -229,6 +230,96 @@ it("copies styles between sections, duplicates and drags them, and resets the pa
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Reset styles to theme" }));
   await save();
   expect(saved()).toEqual([{ ...draft().sections[1], id: ids[0] }, ...draft().sections]);
+});
+
+it("adds the colour being used to the brand colours, as one step", async () => {
+  render(<App />);
+  const heading = await screen.findByLabelText("Heading");
+  fireEvent.focus(heading);
+  fireEvent.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Text colour" }));
+  fireEvent.change(await screen.findByLabelText("a custom colour as hex"), { target: { value: "#7a1fa2" } });
+  fireEvent.click(screen.getByText("Add to brand colours"));
+  // Focus moves to the new swatch, which says its name and colour.
+  const swatch = () => screen.queryByLabelText("Brand colour 1, #7a1fa2");
+  expect(swatch()).toHaveAttribute("aria-pressed", "true"); expect(swatch()).toHaveFocus();
+  fireEvent.click(screen.getByLabelText("Undo"));
+  expect(swatch()).not.toBeInTheDocument();
+  expect(editorOf(heading).getHTML()).toContain('data-color="#7a1fa2"');
+  fireEvent.click(screen.getByLabelText("Redo"));
+  await save();
+  const [entry] = savedPage().palette!;
+  expect(entry).toMatchObject({ name: "Brand colour 1", color: "#7a1fa2" });
+  expect(JSON.stringify(saved()[0].title_rich)).toContain(`"color":"brand:${entry.id}"`);
+});
+
+it("renames and recolours a brand colour everywhere, and asks before removing one in use", async () => {
+  const plum = { id: "plum", name: "Plum", color: "#7a1fa2" }, { sections } = draft();
+  state = admin({ draft: { ...draft(), palette: [plum], sections: [{ ...sections[0], title_rich: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Work with Kora Studio", marks: [{ type: "color", attrs: { color: "brand:plum" } }] }] }] } }, ...sections.slice(1)] } });
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  const root = document.querySelector<HTMLElement>(".tp")!, drawn = () => root.style.getPropertyValue("--tp-theme-brand-plum"), undo = () => fireEvent.click(screen.getByLabelText("Undo"));
+  expect(root.querySelector("h1 span")!.getAttribute("style")).toContain("var(--tp-theme-brand-plum)");
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Talent page parts" })).getByText("Design"));
+  fireEvent.click(screen.getByText("Brand colours"));
+  fireEvent.change(screen.getByLabelText("Name of brand colour 1"), { target: { value: " " } });
+  fireEvent.click(screen.getByText("Save draft"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Every brand colour needs a name");
+  fireEvent.change(screen.getByLabelText("Name of brand colour 1"), { target: { value: "Grape" } });
+  // A drag in the browser's picker is one step, and every use follows it.
+  const pick = screen.getByLabelText("Pick Grape");
+  fireEvent.click(pick); fireEvent.change(pick, { target: { value: "#aa0000" } }); fireEvent.change(pick, { target: { value: "#bb0000" } });
+  expect(drawn()).toBe("#bb0000");
+  undo();
+  expect(drawn()).toBe("#7a1fa2");
+  fireEvent.click(screen.getByLabelText("Remove Grape"));
+  const ask = await screen.findByRole("alertdialog", { name: "Remove Grape?" });
+  expect(ask).toHaveTextContent("Work with Kora Studio: heading");
+  fireEvent.click(within(ask).getByText("Remove colour"));
+  await waitFor(() => expect(screen.getByText("Add colour")).toHaveFocus());
+  await save();
+  expect(savedPage()).not.toHaveProperty("palette");
+  expect(JSON.stringify(saved()[0].title_rich)).toContain('"color":"#7a1fa2"');
+  undo();
+  expect(drawn()).toBe("#7a1fa2");
+  // One that is used nowhere goes without a question.
+  fireEvent.click(screen.getByText("Add colour"));
+  expect(screen.getByLabelText("Name of brand colour 2")).toHaveFocus();
+  fireEvent.click(screen.getByLabelText("Remove Brand colour 1"));
+  expect(screen.queryByLabelText("Name of brand colour 2")).not.toBeInTheDocument();
+  expect(screen.getByText("Add colour")).toHaveFocus();
+});
+
+it("styles the whole page, applies looks, and resets both without touching the brand colours", async () => {
+  const palette = [{ id: "sun", name: "Sun", color: "#ffb300" }];
+  state = admin({ draft: { ...draft(), palette } });
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  const root = document.querySelector<HTMLElement>(".tp")!, parts = within(screen.getByRole("navigation", { name: "Talent page parts" }));
+  fireEvent.click(screen.getByLabelText("Dark look"));
+  expect(screen.getByLabelText("Dark look")).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(parts.getByText("Design"));
+  fireEvent.click(screen.getByText("Fonts"));
+  fireEvent.click(within(screen.getByLabelText("Font pairs")).getByRole("button", { name: "Serif with Inter text" }));
+  expect(root.querySelector<HTMLElement>("h1")!.style.fontFamily).toContain("TP Serif");
+  fireEvent.click(within(screen.getByLabelText("Text font")).getByRole("radio", { name: "Theme" }));
+  fireEvent.click(screen.getByText("Text size and corners"));
+  fireEvent.click(screen.getByText("Large")); fireEvent.click(screen.getByText("Square"));
+  expect(root.style.getPropertyValue("--tp-pill")).toBe("0px");
+  await save();
+  expect(savedPage()).toEqual({ ...draft(), palette, page_style: { heading_font: "serif", base_size: "l", radius: "square" }, sections: [{ ...draft().sections[0], style: { background: { kind: "color", color: "ink" } } }, ...draft().sections.slice(1)] });
+  // The dark look stays dark on the dark theme, whose text colour is light, and comes back.
+  fireEvent.click(screen.getByText("Dark"));
+  await save();
+  expect(saved()[0].style).toEqual({ background: { kind: "color", color: "line" } });
+  fireEvent.click(screen.getByText("Clean"));
+  await save();
+  expect(saved()[0].style).toEqual({ background: { kind: "color", color: "ink" } });
+  fireEvent.click(screen.getByText("Reset styles to theme"));
+  const ask = await screen.findByRole("alertdialog");
+  expect(ask).toHaveTextContent("your brand colours stay");
+  fireEvent.click(within(ask).getByText("Reset styles to theme"));
+  await save();
+  expect(savedPage()).toEqual({ ...draft(), palette });
 });
 
 it("puts a picture behind a section, and says when one is no longer in the library", async () => {

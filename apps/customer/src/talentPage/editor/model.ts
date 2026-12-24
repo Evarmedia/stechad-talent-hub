@@ -1,13 +1,13 @@
 import apiService from "@stechad/platform-client/apiService";
 import type { PageRole, PageSection, PublicPage, SectionType } from "../api";
-import { SAFE_LINK, literalDoc, markdownDoc, plainText, type Color, type Doc, type ThemeColor } from "../richDoc";
+import { SAFE_LINK, isHex, literalDoc, markdownDoc, paragraphsOf, plainText, type BrandColor, type Color, type Doc, type Inline, type Paragraph, type ThemeColor } from "../richDoc";
 import type { Styles } from "../sectionStyles";
-import type { ThemeKey } from "../themes";
+import type { BrandEntry, PageStyle, ThemeKey } from "../themes";
 
 // The draft as the server stores it: images are media file ids, and every section says whether it is shown.
 export type DraftItem = { title: string; title_rich?: Doc; text: string; text_rich?: Doc };
 export type DraftSection = Styles & { id: string; type: SectionType; enabled: boolean; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: DraftItem[]; image_file_id?: string | null; image_side?: "left" | "right" };
-export type Draft = { theme: ThemeKey; accent: string; logo_file_id: string | null; sections: DraftSection[] };
+export type Draft = { theme: ThemeKey; accent: string; palette?: BrandEntry[]; page_style?: PageStyle; logo_file_id: string | null; sections: DraftSection[] };
 export type Version = { version_id: string; published_at: string; published_by: string | null };
 export type EditorState = {
   organization: { organization_id: string; name: string; slug: string };
@@ -18,10 +18,12 @@ export type MediaFile = { file_id: string; url: string; created_at: string };
 
 export const SECTION_LABELS: Record<SectionType, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up" };
 export const COLOR_NAMES: Record<ThemeColor, string> = { accent: "Accent", on_accent: "On accent", ink: "Text", muted: "Quiet text", bg: "Page", surface: "Surface", line: "Lines" };
-export const colorName = (color: Color) => COLOR_NAMES[color as ThemeColor] ?? color;
+export const brandRef = ({ id }: BrandEntry): BrandColor => `brand:${id}`;
+export const isThemeColor = (color: Color): color is ThemeColor => typeof COLOR_NAMES[color as ThemeColor] === "string";
+export const colorName = (color: Color, palette: BrandEntry[] = []) => (isThemeColor(color) ? COLOR_NAMES[color] : palette.find((entry) => brandRef(entry) === color)?.name ?? color);
 // Hero and sign-up appear exactly once; the rest can be added, repeated and removed.
 export const ADDABLE: SectionType[] = ["about", "why", "roles", "how", "faq", "text_image"];
-export const LIMITS = { sections: 30, title: 200, body: 5000, items: 12, itemTitle: 120, itemText: 600 };
+export const LIMITS = { palette: 8, brandName: 40, sections: 30, title: 200, body: 5000, items: 12, itemTitle: 120, itemText: 600 };
 export const itemNoun = (type: SectionType) => (type === "faq" ? "question" : type === "how" ? "step" : "reason");
 
 // One text of the draft, named by its key on the page (see textKey). Text not edited since rich text arrived is
@@ -36,8 +38,17 @@ export function readText(draft: Draft, key: string): { doc: Doc; title: boolean;
   return field === "title" ? { doc: item.title_rich ?? literalDoc(item.title), title: true, limit: LIMITS.itemTitle, label: `${name} title` }
     : { doc: item.text_rich ?? literalDoc(item.text), title: false, limit: LIMITS.itemText, label: `${name} text` };
 }
+export const mapParagraphs = (doc: Doc, change: (block: Paragraph) => Paragraph): Doc => ({ ...doc, content: doc.content.map((block) => (block.type === "paragraph" ? change(block)
+  : { ...block, content: block.content.map((item) => ({ ...item, content: item.content.map(change) })) })) });
+// Text pasted from another page can name a brand colour this one doesn't have; the server refuses those.
+function withKnownColors(doc: Doc, palette: BrandEntry[] = []): Doc {
+  const known = (mark: NonNullable<Extract<Inline, { type: "text" }>["marks"]>[number]) => !(mark.type === "color" || mark.type === "highlight") || isHex(mark.attrs.color) || isThemeColor(mark.attrs.color) || palette.some((entry) => brandRef(entry) === mark.attrs.color);
+  if (paragraphsOf(doc).every((block) => block.content?.every((node) => node.type !== "text" || !node.marks || node.marks.every(known)) ?? true)) return doc;
+  return mapParagraphs(doc, (block) => ({ ...block, content: block.content?.map(({ ...node }) => { if (node.type === "text" && node.marks) { const marks = node.marks.filter(known); if (marks.length) node.marks = marks; else delete node.marks; } return node; }) }));
+}
 // Stores the rich text and the plain text the server will derive from it, so names update while typing.
-export function writeText(draft: Draft, key: string, doc: Doc): Draft {
+export function writeText(draft: Draft, key: string, typed: Doc): Draft {
+  const doc = withKnownColors(typed, draft.palette);
   const [sectionId, ...rest] = key.split("."), field = rest.pop() as "title" | "body" | "text";
   const value = { [field]: field === "title" ? plainText(doc).trim() : plainText(doc), [`${field}_rich`]: doc };
   return { ...draft, sections: draft.sections.map((section) => (section.id !== sectionId ? section
@@ -77,7 +88,7 @@ export const drawnSection = ({ enabled: _enabled, ...section }: DraftSection, me
 export function toPreview(state: EditorState, draft: Draft, media: MediaFile[], roles: PageRole[]): PublicPage {
   return {
     organization: { name: state.organization.name, slug: state.organization.slug }, roles, hide_from_search: state.settings.hide_from_search, published_at: state.published_at || "",
-    content: { theme: draft.theme, accent: draft.accent, logo_url: imageUrl(media, draft.logo_file_id), sections: draft.sections.filter((section) => section.enabled).map((section) => drawnSection(section, media)) },
+    content: { theme: draft.theme, accent: draft.accent, palette: draft.palette, page_style: draft.page_style, logo_url: imageUrl(media, draft.logo_file_id), sections: draft.sections.filter((section) => section.enabled).map((section) => drawnSection(section, media)) },
   };
 }
 // Mirrors the server's checks so most mistakes show beside the field before saving.
@@ -88,6 +99,7 @@ export function draftProblem(draft: Draft): string {
     if (section.items && !section.items.length) return `${name} needs at least one item`;
     if (section.items?.some((item) => !item.title.trim())) return `Every item in ${name} needs a title`;
   }
+  if (draft.palette?.some(({ name }) => !name.trim())) return "Every brand colour needs a name";
   if (!/^#[0-9a-f]{6}$/i.test(draft.accent)) return "The accent colour must look like #2563eb";
   return "";
 }

@@ -6,6 +6,8 @@ const PAUSE = 800, LONGEST = 5000, KEEP = 200;
 // A drag, or one opening of the browser's colour picker, takes its own group and undoes as one step however long it lasts.
 let holds = 0;
 export const hold = () => `hold:${holds += 1}`;
+// Other groups only join changes to the same place: typing in one text doesn't undo with typing in the next.
+export const groupAt = (group: string | undefined, place: string) => (group && !group.startsWith("hold:") ? `${group}:${place}` : group);
 type History<T> = { past: T[]; present: T | null; future: T[]; saved: T | null; group?: string; started: number; last: number };
 type Action<T> = { type: "edit"; change: (draft: T) => T; group?: string; at: number } | { type: "undo" | "redo" } | { type: "reset"; draft: T } | { type: "saved"; sent: T; stored: T };
 

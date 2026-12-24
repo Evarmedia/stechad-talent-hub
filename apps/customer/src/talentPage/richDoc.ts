@@ -1,7 +1,10 @@
 // Rich text as the page stores it: a strict subset of Tiptap JSON (contract in Evarmedia/stechad-talent-hub#148).
 // Nothing here may import Tiptap: the public page uses this file too.
 export type ThemeColor = "accent" | "on_accent" | "ink" | "muted" | "bg" | "surface" | "line";
-export type Color = ThemeColor | `#${string}`;
+// A brand colour is one of the page's own, named by its id in the palette.
+export type BrandColor = `brand:${string}`;
+export type Color = ThemeColor | BrandColor | `#${string}`;
+export const isHex = (value: unknown): value is `#${string}` => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 export type Size = "s" | "m" | "l" | "xl" | "2xl";
 export type Align = "left" | "center" | "right";
 export type Mark = { type: "bold" | "italic" | "underline" | "strike" } | { type: "link"; attrs: { href: string } } | { type: "color" | "highlight"; attrs: { color: Color } };

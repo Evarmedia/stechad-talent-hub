@@ -3,9 +3,11 @@ import { Link } from "react-router-dom";
 import { Backdrop, PageButton, Picture, Section, type SectionProps } from "./PageParts";
 import { PageBody, PageTitle } from "./PageText";
 import { PageContext, partMark, textKey, useEditing, type PageEditing } from "./pageContext";
-import { CORNERS, cardBox, cardColumns, edgeOf, focalCss, formBox, heroLayout, isBand, lookAt, sectionPlace, wordsPlace } from "./sectionStyles";
-import { TP_RESET, colorVars, luminance, themeColors, themeFor, themeStyle } from "./themes";
+import { cardBox, cardColumns, edgeOf, focalCss, formBox, heroLayout, isBand, lookAt, sectionPlace, wordsPlace } from "./sectionStyles";
+import { CORNERS, TP_RESET, colorVars, luminance, pageLook } from "./themes";
 import { roleMeta, type PublicPage } from "./api";
+// Loaded with this page only, so the rest of STECHAD carries none of it.
+import "./fonts.css";
 
 // The organization's public talent page, drawn from its theme and its enabled sections, in order.
 // The editor draws this same page and passes `edit` to make its sections and texts clickable.
@@ -59,7 +61,7 @@ function Hero({ section, look: outer }: SectionProps) {
   </div></Section>;
   if (layout === "stacked") return <Section section={section} look={outer}><div>
     {logo("mb-10 h-8")}{title}<Body section={section} look={look} className={lead} /><Actions section={section} look={look} />
-    {image && <Picture section={section} alt={alt} className="mt-12 aspect-[21/9]" spans />}
+    {image && <Picture section={section} alt={alt} className="mt-12 aspect-[21/9]" radius={theme.corners && theme.radius} spans />}
   </div></Section>;
   if (layout === "band") {
     // Until someone styles them, these texts keep the look the band always had.
@@ -127,7 +129,7 @@ function How({ section, look: outer }: SectionProps) {
   return <Section section={section} look={outer}><Heading section={section} look={outer} /><ol className={`mt-10 grid gap-6 ${columns ? COLUMNS[columns] : "sm:grid-cols-3"}`} {...partMark(edit, section.id, "cards")}>{(section.items || []).map((_, index) => {
     const { place, boxed, style } = cardBox(section, index, theme, colors), look = lookAt(outer, place);
     return <li key={index} className={boxed ? "p-6" : undefined} style={style}>
-      <span className="flex h-10 w-10 items-center justify-center text-sm font-bold" style={{ background: place.on.accent, color: place.on.on_accent, borderRadius: theme.radius === "0px" ? 0 : 999 }}>{index + 1}</span>
+      <span className="flex h-10 w-10 items-center justify-center text-sm font-bold" style={{ background: place.on.accent, color: place.on.on_accent, borderRadius: "var(--tp-pill)" }}>{index + 1}</span>
       <ItemTitle section={section} look={look} index={index} className="mt-4 font-semibold" /><ItemText section={section} look={look} index={index} className="mt-1 text-sm" style={look.muted} />
     </li>;
   })}</ol></Section>;
@@ -170,11 +172,12 @@ function Signup({ section, look: outer, form }: SectionProps & { form: ReactNode
 
 const SECTIONS: Record<string, (props: SectionProps) => ReactNode> = { hero: Hero, about: About, why: Why, roles: Roles, how: How, faq: Faq, text_image: TextImage };
 export default function PublicTalentPage({ page, signup, edit }: { page: PublicPage; signup: ReactNode; edit?: PageEditing }) {
-  const theme = themeFor(page.content.theme), colors = themeColors(theme, page.content.accent), { sections } = page.content;
-  const base = { page, theme, colors, heading: { fontFamily: theme.heading, letterSpacing: theme.key === "editorial" ? "-0.01em" : "-0.025em" } };
+  const { theme, colors, style } = pageLook(page.content), { sections } = page.content;
+  // A heading font someone chose can be wider than the theme's, so a long word breaks rather than leave a phone's screen.
+  const base = { page, theme, colors, heading: { fontFamily: theme.heading, letterSpacing: theme.tracking ?? (theme.key === "editorial" ? "-0.01em" : "-0.025em"), overflowWrap: theme.tracking ? "anywhere" as const : undefined } };
   const context = useMemo(() => ({ edit }), [edit]);
   const last = edgeOf(sections[sections.length - 1]);
-  return <PageContext.Provider value={context}><div className="tp min-h-screen" style={themeStyle(theme, page.content.accent).style}><style>{TP_RESET}</style>
+  return <PageContext.Provider value={context}><div className="tp min-h-screen" style={style}><style>{TP_RESET}</style>
     <main>{sections.map((section, index) => {
       const look = { ...lookAt(base, sectionPlace(section, theme, colors)), edge: edgeOf(sections[index - 1]) };
       if (section.type === "signup") return <Signup key={section.id} section={section} look={look} form={signup} />;
