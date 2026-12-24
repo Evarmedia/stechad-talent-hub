@@ -8,15 +8,17 @@ import { useAuthContext } from "../../hooks/useAuthContext";
 import { canEditTalentPage } from "../../workspace/console";
 import PublicTalentPage from "../PublicTalentPage";
 import { loadPage, type PageRole } from "../api";
-import type { PageEditing } from "../pageContext";
-import { groundOf, textColorOf } from "./ground";
-import { themeColors, themeFor, tpButton } from "../themes";
+import type { PageEditing, Part } from "../pageContext";
+import { themeColors, themeFor, tpButton, tpGhost } from "../themes";
 import MediaLibrary from "./MediaLibrary";
 import RichEditor, { type StartAt } from "./RichEditor";
 import TalentPageNav from "./TalentPageNav";
-import { DesignFields, SectionFields, SectionList, SettingsFields, VersionsList, type ChooseImage } from "./Panels";
+import { DesignFields, SectionList, SettingsFields, VersionsList } from "./Panels";
+import SectionPanel, { type PanelGroup } from "./SectionPanel";
+import type { ChooseImage } from "./controls";
 import { useDraftHistory } from "./history";
-import { SECTION_LABELS, draftProblem, pageApi, readText, toPreview, writeText, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
+import { duplicateSection, pasteStyles, resetStyles, textPlace } from "./styling";
+import { LIMITS, SECTION_LABELS, draftProblem, drawnSection, pageApi, readText, toPreview, writeText, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
 
 // What the options panel shows: one of the three page-wide parts, or a section by its id.
 type Pick = "design" | "settings" | "versions" | string;
@@ -40,10 +42,15 @@ function Scaled({ children }: { children: ReactNode }) {
   </div>;
 }
 const field = "block h-11 w-full rounded-[var(--tp-field-radius)] border border-[var(--tp-line)] bg-[var(--tp-bg)]";
-const SignupPreview = () => <div className="space-y-4" aria-hidden><span className={`${field} flex items-center justify-center text-sm font-semibold`}>Continue with Google</span>
+const SignupPreview = () => <div className="space-y-4" aria-hidden><span className={`${tpGhost} w-full`}>Continue with Google</span>
   <div className="grid grid-cols-2 gap-4"><span className={field} /><span className={field} /></div><span className={field} /><span className={field} />
   <span className={`${tpButton} w-full`}>Continue</span></div>;
 
+const CONFIRM = {
+  unpublish: ["Take your talent page offline?", "People who open the link will see that the page isn't available. Your draft and versions are kept, and you can publish again any time.", "Take offline"],
+  restore: ["Replace your draft with this version?", "Your current draft, including unsaved changes, is replaced. The live page doesn't change until you publish.", "Restore as draft"],
+  reset: ["Reset every section to the theme?", "Backgrounds, colours, sizes, alignment and every other style go back to how the theme draws them. Words, links, bold, italic, pictures and button wording stay. You can undo this.", "Reset styles to theme"],
+} as const;
 const iconButton = "inline-flex h-9 w-9 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-30";
 const boxed = "min-h-10 rounded-md border border-input bg-background px-3 py-2 text-sm";
 
@@ -55,6 +62,9 @@ function Editor({ organizationId }: { organizationId: string }) {
   const [picked, setPicked] = useState<Pick>("hero");
   // The text being edited on the page, by its key, and where in it the person clicked.
   const [editing, setEditing] = useState<{ key: string; startAt: StartAt } | null>(null);
+  // The open group of options. When it belongs to an element, that element is marked on the page.
+  const [group, setGroup] = useState<PanelGroup | "">("content");
+  const [copied, setCopied] = useState<DraftSection | null>(null);
   // Picking in the list brings the section into view; clicking in the page leaves the page where it is.
   const [reveal, setReveal] = useState<{ id: Pick } | null>(null);
   // On narrower windows the page gets the room first; both sides open from their edge.
@@ -64,7 +74,7 @@ function Editor({ organizationId }: { organizationId: string }) {
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<"" | "save" | "publish" | "unpublish" | "restore">("");
-  const [confirm, setConfirm] = useState<null | { kind: "unpublish" } | { kind: "restore"; versionId: string }>(null);
+  const [confirm, setConfirm] = useState<null | { kind: "unpublish" | "reset" } | { kind: "restore"; versionId: string }>(null);
   const [library, setLibrary] = useState<null | ((id: string | null) => void)>(null);
 
   const accept = useCallback((next: EditorState) => { setState(next); reset(next.draft); setEditing(null); setConflict(false); }, [reset]);
@@ -81,14 +91,15 @@ function Editor({ organizationId }: { organizationId: string }) {
   useEffect(() => { document.title = "Talent page | STECHAD"; }, []);
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => { frame.current?.querySelector(`[data-section="${reveal?.id}"]`)?.scrollIntoView?.({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [reveal]);
-  // Editing a text on the page brings its field into view in the panel.
+  // The panel starts at its top for a new section, shows the group just opened, and follows the text edited on the page.
   const panel = useRef<HTMLElement>(null);
+  useEffect(() => { if (group === "content") panel.current?.scrollTo?.({ top: 0 }); else panel.current?.querySelector(`[data-group="${group}"]`)?.scrollIntoView?.({ block: "nearest" }); }, [group, picked]);
   useEffect(() => { if (editing) panel.current?.querySelector(`[data-field="${editing.key}"]`)?.scrollIntoView?.({ block: "nearest" }); }, [editing]);
   // One history for the whole draft. Address and hex fields keep the browser's own undo while they're typed in.
   const modal = Boolean(confirm || library);
   useEffect(() => {
     const act = (event: Event, back: boolean) => { event.preventDefault(); event.stopPropagation(); setNotice(""); if (back) undo(); else redo(); };
-    const plainField = (event: Event) => (event.target as Element).matches?.("textarea, select, input:not([type=checkbox], [type=radio], [type=color])");
+    const plainField = (event: Event) => (event.target as Element).matches?.("textarea, select, input:not([type=checkbox], [type=radio], [type=color], [data-draft-text])");
     const onKey = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       if (modal || !(event.ctrlKey || event.metaKey) || event.altKey || !["z", "y"].includes(key) || plainField(event)) return;
@@ -110,7 +121,7 @@ function Editor({ organizationId }: { organizationId: string }) {
   if (!state || !draft) return <main id="workspace-main" tabIndex={-1} className="console-main"><p role="status">Loading your talent page…</p></main>;
 
   const edit = (next: Draft | ((draft: Draft) => Draft), group?: string) => { change(next, group); setNotice(""); };
-  const editSection = (section: DraftSection) => edit((current) => ({ ...current, sections: current.sections.map((row) => (row.id === section.id ? section : row)) }));
+  const editSection = (section: DraftSection, undoGroup?: string) => edit((current) => (current.sections.includes(section) ? current : { ...current, sections: current.sections.map((row) => (row.id === section.id ? section : row)) }), undoGroup && `${undoGroup}:${section.id}`);
   const choose: ChooseImage = (apply) => setLibrary(() => apply);
   const fail = (cause: unknown, fallback: string) => {
     const code = cause && typeof cause === "object" && "code" in cause ? (cause as { code?: string }).code : undefined;
@@ -132,20 +143,21 @@ function Editor({ organizationId }: { organizationId: string }) {
     try { setState(await pageApi.publish(organizationId, current.revision)); setNotice("Published. Your page is live."); setRoles(await loadPage(current.organization.slug).then((live) => live.roles).catch(() => roles)); }
     catch (cause) { fail(cause, "Could not publish the page."); }
   });
-  const show = (id: Pick) => { setPicked(id); setReveal({ id }); setPanelOpen(true); };
+  const show = (id: Pick) => { setPicked(id); setGroup("content"); setReveal({ id }); setPanelOpen(true); };
   const confirmed = () => {
     const action = confirm; setConfirm(null);
     if (action?.kind === "unpublish") void run("unpublish", async () => { try { setState(await pageApi.unpublish(organizationId)); setNotice("Your page is offline. People who open the link see that it isn't available."); } catch (cause) { fail(cause, "Could not take the page offline."); } });
+    if (action?.kind === "reset") edit((current) => ({ ...current, sections: current.sections.map((row) => resetStyles(row)) }));
     if (action?.kind === "restore") void run("restore", async () => { try { accept(await pageApi.restore(organizationId, action.versionId)); show("hero"); setNotice("That version is now your draft. Publish it to put it live."); } catch (cause) { fail(cause, "Could not restore that version."); } });
   };
 
-  const colors = themeColors(themeFor(draft.theme), draft.accent);
+  const theme = themeFor(draft.theme), colors = themeColors(theme, draft.accent);
   const textEditor = (key: string, place: "page" | "panel", className?: string) => {
     const text = readText(draft, key);
     if (!text) return null;
     return <RichEditor key={`${place}.${key}`} value={text.doc} title={text.title} limit={text.limit} label={place === "page" ? `${text.label}, on the page` : text.label} placeholder={text.title ? "Add a heading" : "Add text"}
       className={place === "page" ? className : `${boxed} ${text.title ? "" : `space-y-2 ${key.endsWith(".body") ? "min-h-28" : "min-h-16"}`} focus:ring-2 focus:ring-ring focus:ring-offset-2`} colors={colors}
-      ground={() => { const element = frame.current?.querySelector(`[data-text="${key}"]`) ?? null; const words = element?.querySelector("p, span") ?? element; return { behind: groundOf(element) ?? colors.bg, text: textColorOf(words) ?? colors.ink }; }}
+      ground={textPlace(drawnSection(draft.sections.find((row) => row.id === key.split(".")[0])!, media), key.split(".").pop()!, key.split(".").length > 2 ? Number(key.split(".")[1]) : undefined, theme, colors)}
       onChange={(doc, group) => edit((current) => writeText(current, key, doc), group && `${group}:${key}`)}
       startAt={place === "page" ? editing?.startAt : undefined} onDone={place === "page" ? () => setEditing(null) : undefined} />;
   };
@@ -155,7 +167,9 @@ function Editor({ organizationId }: { organizationId: string }) {
     event.preventDefault();
     if (picked !== id) setPicked(id);
     const text = (event.target as Element).closest("[data-text]");
-    if (!text) { setPanelOpen(true); return; }
+    // Beside the texts, a click picks the picture, button, cards or form under it, or else the section itself.
+    if (!text) { setGroup((event.target as Element).closest("[data-part]")?.getAttribute("data-part") as Part ?? "background"); setPanelOpen(true); return; }
+    setGroup("content");
     const key = text.getAttribute("data-text")!;
     if (editing?.key === key) return;
     // Words already selected by dragging or double-clicking stay selected once the text is live.
@@ -163,15 +177,18 @@ function Editor({ organizationId }: { organizationId: string }) {
     const first = rects[0], last = rects[rects.length - 1], click = { left: event.clientX, top: event.clientY };
     setEditing({ key, startAt: first ? { from: { left: first.left, top: first.top + first.height / 2 }, to: { left: last.right, top: last.top + last.height / 2 } } : { from: click, to: click } });
   };
-  const pageEditing: PageEditing = { picked, onSectionClick, live: (key, className) => (editing?.key === key ? textEditor(key, "page", className) : null) };
-
   const section = draft.sections.find((row) => row.id === picked);
-  const fields = picked === "design" ? <DesignFields draft={draft} onChange={edit} media={media} choose={choose} />
+  const pageEditing: PageEditing = { picked, part: group === "content" || group === "background" || group === "layout" ? undefined : group || undefined, typing: Boolean(editing), onSectionClick, live: (key, className) => (editing?.key === key ? textEditor(key, "page", className) : null) };
+
+  const duplicate = (id: string) => { const next = duplicateSection(draft.sections, id); edit({ ...draft, sections: next.sections }); show(next.id); };
+  const fields = picked === "design" ? <DesignFields draft={draft} onChange={edit} media={media} choose={choose} onReset={() => setConfirm({ kind: "reset" })} />
     : picked === "settings" ? <SettingsFields state={state} onSaved={(next) => { setState({ ...next, draft: state.draft }); setNotice("Setting saved."); }} />
     : picked === "versions" ? <VersionsList state={state} onRestore={(versionId) => setConfirm({ kind: "restore", versionId })} />
-    : section ? <SectionFields key={section.id} section={section} onChange={editSection} media={media} choose={choose} text={(key) => <div data-field={key} className="panel-field">{textEditor(key, "panel")}</div>} />
+    : section ? <SectionPanel key={section.id} section={section} drawn={drawnSection(section, media)} theme={theme} colors={colors} onChange={editSection} media={media} choose={choose} text={(key) => <div data-field={key} className="panel-field">{textEditor(key, "panel")}</div>}
+        group={group} onGroup={setGroup} copied={Boolean(copied)} onCopy={() => { setCopied(section); setNotice("Style copied. Pick another section, open its actions and choose Paste style."); }} onPaste={() => editSection(pasteStyles(section, copied!))}
+        onDuplicate={draft.sections.length < LIMITS.sections ? () => duplicate(section.id) : undefined} />
     : <p className="text-sm text-text-muted">Choose a section to edit it.</p>;
-  const page = toPreview(state, draft, media, roles);
+  const page = toPreview(state, draft, media, roles), asked = CONFIRM[confirm?.kind ?? "reset"];
   const status = !state.published ? "Not published" : dirty || state.has_unpublished_changes ? "Live · changes not published" : "Live";
   const parts = PARTS.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={picked === key} aria-label={listOpen ? undefined : label} title={listOpen ? undefined : label} onClick={() => show(key)}
     className={listOpen ? `flex w-full items-center gap-2 rounded-md border-0 px-2 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${picked === key ? "bg-primary/10 font-semibold text-primary" : "bg-transparent text-text-main hover:bg-muted"}` : `${iconButton} ${picked === key ? "bg-primary/10 text-primary" : ""}`}><Icon className="h-4 w-4 shrink-0" aria-hidden />{listOpen && label}</button>);
@@ -211,10 +228,10 @@ function Editor({ organizationId }: { organizationId: string }) {
     <AlertDialog open={Boolean(confirm)} onOpenChange={(open) => { if (!open) setConfirm(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{confirm?.kind === "unpublish" ? "Take your talent page offline?" : "Replace your draft with this version?"}</AlertDialogTitle>
-          <AlertDialogDescription>{confirm?.kind === "unpublish" ? "People who open the link will see that the page isn't available. Your draft and versions are kept, and you can publish again any time." : "Your current draft, including unsaved changes, is replaced. The live page doesn't change until you publish."}</AlertDialogDescription>
+          <AlertDialogTitle>{asked[0]}</AlertDialogTitle>
+          <AlertDialogDescription>{asked[1]}</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={confirmed}>{confirm?.kind === "unpublish" ? "Take offline" : "Restore as draft"}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={confirmed}>{asked[2]}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </main>;

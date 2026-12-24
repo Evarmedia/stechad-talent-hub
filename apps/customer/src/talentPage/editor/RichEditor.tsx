@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
-import type { Doc, ThemeColor } from "../richDoc";
+import type { Doc } from "../richDoc";
+import type { Colors } from "../themes";
 import TextToolbar from "./TextToolbar";
 import { extensionsFor, toDoc, undoGroup } from "./schema";
 import "./editor.css";
@@ -11,7 +12,7 @@ export type Point = { left: number; top: number };
 export type StartAt = { from: Point; to: Point };
 export type RichEditorProps = {
   value: Doc; onChange: (doc: Doc, group?: string) => void; title: boolean; limit: number; label: string; placeholder: string; className?: string;
-  colors: Record<ThemeColor, string>; ground: () => { behind?: string; text?: string };
+  colors: Colors; ground: { behind: string[]; text: string };
   // On the page: focus the clicked spot straight away, and hand the text back when the person moves on.
   startAt?: StartAt; onDone?: () => void;
 };

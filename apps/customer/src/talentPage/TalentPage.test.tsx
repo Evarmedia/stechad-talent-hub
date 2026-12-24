@@ -15,13 +15,13 @@ import { readableAccent } from "./themes";
 
 // A small in-memory backend: one published page, its open role, and a person who may join.
 type Org = { organization_id: string; name: string; slug: string; membership_role: string; talent_pool: { status: string; interested_job_id: string | null; can_leave?: boolean } | null };
-let server: { published: boolean; verified: boolean; organizations: Org[]; approval: boolean; calls: { method: string; url: string; organization?: string; form?: Record<string, string> }[] };
+let server: { form?: object; published: boolean; verified: boolean; organizations: Org[]; approval: boolean; calls: { method: string; url: string; organization?: string; form?: Record<string, string> }[] };
 const page = (theme = "dark") => ({
   organization: { name: "Kora Studio", slug: "kora" }, hide_from_search: true, published_at: "2026-12-13T10:00:00Z",
   content: { theme, accent: "#2dd4bf", logo_url: null, sections: [
     { id: "hero", type: "hero", title: "Work with Kora Studio", body: "Join our **talent pool**.", image_url: null },
     { id: "roles", type: "roles", title: "Open roles" },
-    { id: "signup", type: "signup", title: "Join our talent pool", body: "It takes two minutes." },
+    { id: "signup", type: "signup", title: "Join our talent pool", body: "It takes two minutes.", ...(server.form ? { form: server.form } : {}) },
   ] },
   roles: [{ job_id: "job-1", title: "Site engineer", location: "Lagos", job_type: null, remote: true }],
 });
@@ -171,10 +171,43 @@ it("draws rich text as elements, with theme colours by reference, and rechecks i
   const base = page() as PublicPage;
   const { container } = render(<MemoryRouter><PublicTalentPage signup={null} page={{ ...base, content: { ...base.content, sections: [{ id: "hero", type: "hero", title: "Rich", title_rich: title, body: "", body_rich: body }] } }} /></MemoryRouter>);
   expect(screen.getByRole("heading", { level: 1, name: "Rich" }).querySelector(".tp-size-2xl em")).toHaveTextContent("Rich");
-  expect(screen.getByText("<b>loud</b>").closest("span")).toHaveStyle({ color: "var(--tp-accent)" });
+  expect(screen.getByText("<b>loud</b>").closest("span")).toHaveStyle({ color: "var(--tp-theme-accent)" });
   expect(screen.getByText("<b>loud</b>").closest("p")).toHaveClass("tp-size-xl");
   expect(screen.getByRole("link", { name: "our site" })).toHaveAttribute("href", "https://ok.test");
   expect(container.innerHTML).not.toContain("javascript:");
   expect(container.querySelector("ol li")).toHaveTextContent("our sitebad");
   expect(container.querySelector("[data-text], [contenteditable]")).toBeNull();
+});
+
+it("draws section, picture, button and card styles, and nothing at all for the ones left out", () => {
+  const base = page("clean") as PublicPage, items = [{ title: "One", text: "First" }, { title: "Two", text: "Second" }];
+  const draw = (sections: PublicPage["content"]["sections"]) => render(<MemoryRouter><PublicTalentPage signup={null} page={{ ...base, content: { ...base.content, accent: "#2563eb", sections } }} /></MemoryRouter>).container;
+  const plain = draw([{ id: "hero", type: "hero", title: "Hello", image_url: "/team.jpg" }, { id: "why", type: "why", title: "Why", items }, { id: "roles", type: "roles", title: "Open roles" }]);
+  expect(plain.querySelector("#roles")!.parentElement!.querySelectorAll("[aria-hidden], [data-part]")).toHaveLength(0);
+  expect(within(plain).getByRole("img", { name: "Kora Studio at work" })).toBeInTheDocument();
+  const styled = draw([
+    { id: "hero", type: "hero", title: "Hello", image_url: "/team.jpg", image_style: { alt: "Our team", radius: "round", focal: { x: 10, y: 20 } }, buttons: { primary: { label: "Send your CV", color: "#111827" }, secondary: { hidden: true } }, style: { background: { kind: "color", color: "#111827" }, divider: "curve" } },
+    { id: "why", type: "why", title: "Why", items, cards: { columns: 4, background: "#ffffff" }, style: { background: { kind: "image", image_url: "/yard.jpg", overlay: "ink", overlay_opacity: 70, focal: { x: 0, y: 100 } } } },
+    { id: "roles", type: "roles", title: "Open roles" },
+  ]), [hero, why] = styled.querySelectorAll<HTMLElement>("section"), inside = within(styled);
+  expect(hero).toHaveStyle({ background: "#111827", color: "#ffffff" });
+  expect(inside.getByRole("img", { name: "Our team" })).toHaveStyle({ borderRadius: "28px", objectPosition: "10% 20%" });
+  expect(inside.getByRole("link", { name: "Send your CV" })).toHaveStyle({ "--tp-button": "#111827", "--tp-on-button": "#ffffff" });
+  expect(inside.queryByRole("link", { name: "See open roles" })).not.toBeInTheDocument();
+  // The curve of the section above is cut into the picture that fills this one.
+  const backdrop = why.querySelector<HTMLElement>("[aria-hidden]")!;
+  expect([backdrop.style.top, backdrop.querySelector("img")!.style.objectPosition, backdrop.querySelector("span")!.style.opacity]).toEqual(["-40px", "0% 100%", "0.7"]);
+  expect(inside.getByText("Second").closest(".grid")).toHaveClass("md:grid-cols-4");
+  expect(why).toHaveStyle({ color: "#ffffff" });
+  expect(inside.getByText("One").parentElement).toHaveStyle({ background: "#ffffff", color: "#0f172a" });
+});
+
+it("gives the sign-up form its own colours, on the page and on a job's page", async () => {
+  server.form = { background: "#14213d", button_color: "#fca311", radius: "square" };
+  const look = { background: "#14213d", color: "#e6edf3", "--tp-button": "#fca311", "--tp-on-button": "#0b0f14", "--tp-field-radius": "0px", "--tp-bg": "#14213d" };
+  const { unmount } = show();
+  expect((await screen.findByRole("button", { name: "Continue with Google" })).closest("[style*='--tp-bg: #14213d']")).toHaveStyle(look);
+  unmount();
+  show("/talent/kora/jobs/job-1");
+  expect(await screen.findByRole("complementary", { name: "Join the talent pool to apply" })).toHaveStyle(look);
 });

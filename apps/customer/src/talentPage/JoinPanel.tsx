@@ -17,7 +17,7 @@ const field = "mt-1 block min-h-11 w-full rounded-[var(--tp-field-radius)] borde
 const label = "block text-sm font-medium";
 const docLink = "font-semibold underline underline-offset-2 text-[var(--tp-accent)]";
 const MAX_CV_BYTES = 5 * 1024 * 1024;
-const Alert = ({ message }: { message: string }) => message ? <p role="alert" className="text-sm font-medium text-[#dc2626]">{message}</p> : null;
+const Alert = ({ message }: { message: string }) => message ? <p role="alert" className="text-sm font-medium text-[var(--tp-error,#dc2626)]">{message}</p> : null;
 const Note = ({ children }: { children: ReactNode }) => <p className="text-xs text-[var(--tp-muted)]">{children}</p>;
 
 function Field({ id, text, children }: { id: string; text: string; children: (props: { id: string; className: string }) => ReactNode }) {
@@ -59,7 +59,7 @@ function AccountStep({ slug, organizationName }: { slug: string; organizationNam
           <input id="tp-terms" type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[var(--tp-accent)]" checked={accepted} aria-invalid={Boolean(termsError)} aria-describedby={termsError ? "tp-terms-error" : undefined} onChange={(event) => { setAccepted(event.target.checked); setTermsError(""); }} />
           <label htmlFor="tp-terms" className="text-sm leading-snug">I agree to the <a className={docLink} href={termsUrl()} target="_blank" rel="noopener noreferrer">Terms and Conditions</a> and <a className={docLink} href={privacyUrl()} target="_blank" rel="noopener noreferrer">Privacy Policy</a><span className="sr-only"> (open in a new tab)</span>.</label>
         </div>
-        {termsError && <p id="tp-terms-error" className="mt-1 pl-8 text-xs font-medium text-[#dc2626]">{termsError}</p>}
+        {termsError && <p id="tp-terms-error" className="mt-1 pl-8 text-xs font-medium text-[var(--tp-error,#dc2626)]">{termsError}</p>}
       </div>
       <Alert message={error} />
       <button type="submit" className={`${tpButton} w-full`} disabled={authLoading}>{authLoading ? "Creating account…" : "Continue"}</button>

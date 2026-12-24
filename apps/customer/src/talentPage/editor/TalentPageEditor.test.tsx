@@ -42,7 +42,7 @@ beforeEach(() => {
     if (url === "/auth/me") data = { user: { user_id: "u1", first_name: "Samira", email: "owner@example.test", role: null, effective_permissions: permissions }, organizations: [{ organization_id: "a", name: "Kora Studio", membership_role: role }], active_organization_id: "a", features };
     else if (url === "/organizations/a/products") data = { products: [{ product_key: "hr", name: "HR", status: "available", activation: { status: "active" }, can_access: false }], can_manage: role === "owner" };
     else if (url === "/organizations/a/join-requests") data = { requests: [] };
-    else if (url === "/organizations/a/talent-page/media") data = { files: [] };
+    else if (url === "/organizations/a/talent-page/media") data = { files: [{ file_id: "f1", url: "/f1.jpg", created_at: "2026-12-13T12:00:00Z" }] };
     else if (url === "/organizations/a/talent-page" && method === "GET") data = state;
     else if (url === "/organizations/a/talent-page/draft") {
       if (conflict) return fail(409, "TALENT_PAGE_CONFLICT", "Someone else saved this page. Reload to see their changes.");
@@ -145,8 +145,10 @@ it("warns about a colour that is hard to read and fixes it", async () => {
   fireEvent.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Text colour" }));
   fireEvent.change(await screen.findByLabelText("a custom colour as hex"), { target: { value: "#FDE047" } });
   expect(screen.getByText(/Hard to read here/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Fix contrast" }));
-  expect(screen.queryByText(/Hard to read here/)).not.toBeInTheDocument();
+  // The section's options say so too, for when the picker is closed.
+  expect(screen.getByText("Hard to read:").parentElement).toHaveTextContent("Words in the heading");
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Text colour" })).getByRole("button", { name: "Fix contrast" }));
+  expect(screen.queryByText(/Hard to read/)).not.toBeInTheDocument();
   // With nothing selected, the whole heading took the colour.
   expect(editorOf(heading).getJSON().content![0].content).toHaveLength(1);
 });
@@ -171,6 +173,81 @@ it("undoes and redoes every kind of change in one history that survives a save",
   fireEvent.click(screen.getByRole("button", { name: "Redo" }));
   expect(order()).toEqual(["about", "hero", "signup"]);
   expect(status()).not.toMatch(/Unsaved/);
+});
+
+// The options that are open, and the actions of the picked section.
+const opened = () => within(screen.getByRole("complementary")).getAllByRole("button", { expanded: true }).filter((button) => button.closest("[data-group]")).map((button) => button.textContent);
+const action = async (name: string) => { fireEvent.keyDown(screen.getByRole("button", { name: /^Actions for/ }), { key: "Enter" }); fireEvent.click(await screen.findByRole("menuitem", { name })); };
+
+it("opens the options of what is clicked, and stores a choice only while it differs from the theme's", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  const part = (name: string) => document.querySelector(`[data-part="${name}"]`)!;
+  fireEvent.click(document.querySelector('[data-section="about"]')!);
+  expect(opened()).toEqual(["Background and text"]);
+  fireEvent.click(part("form"));
+  expect(opened()).toEqual(["Form"]);
+  fireEvent.click(part("primary"));
+  expect(opened()).toEqual(["Main button"]);
+  expect(part("primary")).toHaveAttribute("data-picked", "true");
+  // What the theme does already is shown as picked; picking it stores nothing.
+  fireEvent.click(screen.getByRole("radio", { name: "Filled" }));
+  expect(status()).not.toMatch(/Unsaved/);
+  fireEvent.click(screen.getByRole("radio", { name: "Outline" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Square" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Filled" }));
+  fireEvent.change(screen.getByLabelText("Wording"), { target: { value: "Send your CV" } });
+  expect(part("primary")).toHaveTextContent("Send your CV");
+  await save();
+  expect(saved()).toEqual([{ ...draft().sections[0], buttons: { primary: { label: "Send your CV", shape: "square" } } }, ...draft().sections.slice(1)]);
+  fireEvent.click(screen.getByRole("button", { name: "Reset styles to theme" }));
+  await save();
+  expect(saved()[0]).toMatchObject({ buttons: { primary: { label: "Send your CV" } } });
+});
+
+it("copies styles between sections, duplicates and drags them, and resets the page after asking", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  const parts = within(screen.getByRole("navigation", { name: "Talent page parts" }));
+  // From the panel alone, as with a keyboard.
+  fireEvent.click(screen.getByRole("button", { name: "Spacing and edges" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Roomy" }));
+  await action("Copy style");
+  fireEvent.click(parts.getByRole("button", { name: "About us" }));
+  await action("Paste style"); await action("Duplicate section");
+  const rows = parts.getAllByRole("listitem");
+  expect(rows.map((row) => row.querySelector("[aria-current], button")!.textContent)).toEqual(["Work with Kora StudioHero", "About us", "About us", "Join our talent poolSign-up"]);
+  const dataTransfer = { setData: () => undefined };
+  fireEvent.dragStart(rows[2], { dataTransfer }); fireEvent.dragOver(rows[0]); fireEvent.drop(rows[0]);
+  await save();
+  const ids = saved().map((section) => section.id);
+  expect(ids).toEqual([expect.stringMatching(/^about-/), "hero", "about", "signup"]);
+  expect(saved().map((section) => section.style)).toEqual([{ spacing: "roomy" }, { spacing: "roomy" }, { spacing: "roomy" }, undefined]);
+  fireEvent.click(parts.getByRole("button", { name: "Design" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reset styles to theme" }));
+  expect(status()).not.toMatch(/Unsaved/);
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Reset styles to theme" }));
+  await save();
+  expect(saved()).toEqual([{ ...draft().sections[1], id: ids[0] }, ...draft().sections]);
+});
+
+it("puts a picture behind a section, and says when one is no longer in the library", async () => {
+  const image = (image_file_id: string) => ({ background: { kind: "image", image_file_id, overlay: "ink", overlay_opacity: 60 } });
+  const { sections } = draft();
+  state = admin({ draft: { ...draft(), sections: [sections[0], { ...sections[1], style: image("gone") }, sections[2]] } });
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  fireEvent.click(document.querySelector('[data-section="about"]')!);
+  expect(screen.getByRole("alert")).toHaveTextContent("This picture isn't in your library any more");
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use this image" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(document.querySelector('[data-section="about"] img')).toHaveAttribute("src", "/f1.jpg");
+  const crop = screen.getByRole("slider", { name: "Crop position" });
+  fireEvent.keyDown(crop, { key: "ArrowLeft" });
+  expect(crop).toHaveAttribute("aria-valuetext", "45% across, 50% down");
+  await save();
+  expect(saved()[1].style).toEqual({ background: { ...image("f1").background, focal: { x: 45, y: 50 } } });
 });
 
 it("hides the editor and its link from organizations whose plan lacks the talent page", async () => {
@@ -202,7 +279,7 @@ it("keeps every letter when typing runs ahead of the page being redrawn", () => 
     // The next letters land right after the draft is drawn, and before React's later effects have run.
     useLayoutEffect(() => { if (shown === "ab") add("c"); });
     useEffect(() => { if (shown === "ab") add("d"); });
-    return <RichEditor value={doc} onChange={setDoc} title limit={120} label="Heading" placeholder="" colors={themeColors(THEMES.clean, "#2563eb")} ground={() => ({})} />;
+    return <RichEditor value={doc} onChange={setDoc} title limit={120} label="Heading" placeholder="" colors={themeColors(THEMES.clean, "#2563eb")} ground={{ behind: ["#ffffff"], text: "#0f172a" }} />;
   };
   render(<Field />);
   act(() => add("b"));

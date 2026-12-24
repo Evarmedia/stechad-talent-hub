@@ -3,6 +3,9 @@ import { useCallback, useReducer } from "react";
 // One undo history for the whole draft: text, sections and design alike. The text fields keep none of their own.
 // Changes that share a group and follow each other quickly (typing, dragging in a colour picker) undo together.
 const PAUSE = 800, LONGEST = 5000, KEEP = 200;
+// A drag, or one opening of the browser's colour picker, takes its own group and undoes as one step however long it lasts.
+let holds = 0;
+export const hold = () => `hold:${holds += 1}`;
 type History<T> = { past: T[]; present: T | null; future: T[]; saved: T | null; group?: string; started: number; last: number };
 type Action<T> = { type: "edit"; change: (draft: T) => T; group?: string; at: number } | { type: "undo" | "redo" } | { type: "reset"; draft: T } | { type: "saved"; sent: T; stored: T };
 
@@ -13,7 +16,7 @@ export function historyReducer<T>(state: History<T>, action: Action<T>): History
       if (present === null) return state;
       const next = action.change(present);
       if (next === present) return state;
-      if (action.group && action.group === state.group && action.at - state.last < PAUSE && action.at - state.started < LONGEST) return { ...state, present: next, future: [], last: action.at };
+      if (action.group && action.group === state.group && (action.group.startsWith("hold:") || (action.at - state.last < PAUSE && action.at - state.started < LONGEST))) return { ...state, present: next, future: [], last: action.at };
       return { ...state, past: [...past.slice(1 - KEEP), present], present: next, future: [], group: action.group, started: action.at, last: action.at };
     }
     case "undo": return past.length ? { ...state, past: past.slice(0, -1), present: past[past.length - 1], future: [present!, ...future], group: undefined } : state;

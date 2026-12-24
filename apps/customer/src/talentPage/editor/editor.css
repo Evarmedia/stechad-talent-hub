@@ -17,3 +17,7 @@
 .panel-field [data-size] { font-size: inherit !important; line-height: inherit !important; }
 .panel-field p { text-align: left !important; }
 .panel-field :is(ul, ol) { width: auto !important; margin-inline: 0 !important; }
+/* Pictures, buttons, cards and the form can be picked too; blue with a white edge shows on any ground. */
+.talent-canvas [data-part]:hover:not([data-picked], :has([data-text]:hover)) { outline: 3px dashed #93c5fd; outline-offset: 4px; }
+.talent-canvas img[data-part][data-part] { outline-offset: -3px; }
+.talent-canvas [data-part][data-picked] { outline: 3px solid #2563eb; outline-offset: 4px; box-shadow: 0 0 0 3px #fff; }

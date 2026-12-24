@@ -6,7 +6,8 @@ import JoinPanel from "./JoinPanel";
 import PublicTalentPage from "./PublicTalentPage";
 import RichText from "./RichText";
 import { isNotFound, loadJob, loadPage, roleMeta, type PublicJob, type PublicPage } from "./api";
-import { TP_RESET, themeFor, themeStyle } from "./themes";
+import { formBox } from "./sectionStyles";
+import { TP_RESET, themeColors, themeFor, themeStyle } from "./themes";
 
 // The browser sets the title, description and image here; link-preview bots get them from the backend (see scripts/htaccess.mjs).
 function setMeta(key: string, content: string | null, attribute: "name" | "property" = "name") {
@@ -93,6 +94,9 @@ export function TalentJobScreen() {
   const theme = themeFor(page.data.content.theme);
   const { style } = themeStyle(theme, page.data.content.accent);
   const muted = { color: theme.muted };
+  // The sign-up form keeps its own styles here, on this page's ground.
+  const form = page.data.content.sections.find((section) => section.type === "signup")?.form;
+  const panel = formBox({ type: "signup", form }, theme, themeColors(theme, page.data.content.accent)).style;
   const h: CSSProperties = { fontFamily: theme.heading, letterSpacing: "-0.02em" };
   const back = <Link to={`/talent/${slug}`} className="text-sm font-semibold underline-offset-2 hover:underline" style={{ color: "var(--tp-accent)" }}>← {page.data.organization.name}</Link>;
   return <div className="tp min-h-screen" style={style}><style>{TP_RESET}</style>
@@ -105,9 +109,9 @@ export function TalentJobScreen() {
             {roleMeta(job.data.job) && <p className="mt-2" style={muted}>{roleMeta(job.data.job)}</p>}
             <div className="mt-10"><JobBody job={job.data.job} muted={muted} /></div>
           </article>
-          <aside id="join" aria-labelledby="tp-apply" className="h-fit border p-6 lg:sticky lg:top-6" style={{ borderColor: theme.line, borderRadius: theme.radius, background: theme.key === "dark" ? theme.surface : theme.bg }}>
+          <aside id="join" aria-labelledby="tp-apply" className="h-fit border p-6 lg:sticky lg:top-6" style={panel}>
             <h2 id="tp-apply" className="text-xl font-semibold" style={h}>Join the talent pool to apply</h2>
-            <p className="mb-6 mt-1 text-sm" style={muted}>{page.data.organization.name} hires for this role from its talent pool.</p>
+            <p className="mb-6 mt-1 text-sm text-[var(--tp-muted)]">{page.data.organization.name} hires for this role from its talent pool.</p>
             <JoinPanel slug={page.data.organization.slug} organizationName={page.data.organization.name} jobId={job.data.job.job_id} jobTitle={job.data.job.title} />
           </aside>
         </div>}

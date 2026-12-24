@@ -30,23 +30,36 @@ export function readableAccent(accent: unknown, bg: string) {
   for (let tries = 0; contrast(value, bg) < 4.5 && tries < 40; tries += 1) value = shade(value, dark ? 8 : -8);
   return { value, adjusted: value !== start };
 }
+export const mix = (a: string, b: string, share: number) => "#" + [16, 8, 0].map((s) => Math.round(((parseInt(a.slice(1), 16) >> s) & 255) * share + ((parseInt(b.slice(1), 16) >> s) & 255) * (1 - share)).toString(16).padStart(2, "0")).join("");
+// The least contrast a colour has on any of the colours behind it: a gradient has several.
+export const contrastOn = (color: string, behind: string[]) => Math.min(...behind.map((ground) => contrast(color, ground)));
+export const READS = 4.5;
+// The same colour, taken towards white or black only as far as it needs to read.
+export function readableOn(color: string, behind: string[]) {
+  const end = contrastOn("#ffffff", behind) > contrastOn("#000000", behind) ? "#ffffff" : "#000000";
+  for (let share = 100; share > 0; share -= 5) { const value = mix(color, end, share / 100); if (contrastOn(value, behind) >= READS) return value; }
+  return end;
+}
 // Text on an accent-coloured button: whichever of near-black or white reads better.
 export const onAccent = (accent: string) => (contrast(accent, "#0b0f14") > contrast(accent, "#ffffff") ? "#0b0f14" : "#ffffff");
 
 // The one place a stored colour gets its value. Theme colours are references, so they follow the theme and accent.
 // themeColors gives the hex behind each reference (swatches, contrast); colorCss is how a colour is drawn.
-export function themeColors(theme: Theme, accentInput: string): Record<ThemeColor, string> {
+export type Colors = Record<ThemeColor, string>;
+export function themeColors(theme: Theme, accentInput: string): Colors {
   const accent = readableAccent(accentInput, theme.bg).value;
   return { accent, on_accent: onAccent(accent), ink: theme.ink, muted: theme.muted, bg: theme.bg, surface: theme.surface, line: theme.line };
 }
-export const colorHex = (color: Color, colors: Record<ThemeColor, string>) => (isHex(color) ? color : colors[color as ThemeColor]);
-export const colorCss = (color: Color) => (isHex(color) ? color : /^[a-z_]+$/.test(color) ? `var(--tp-${color.replace("_", "-")})` : undefined);
+export const colorHex = (color: Color, colors: Colors) => (isHex(color) ? color : colors[color as ThemeColor]);
+export const colorCss = (color: Color) => (isHex(color) ? color : /^[a-z_]+$/.test(color) ? `var(--tp-theme-${color.replace("_", "-")})` : undefined);
 
-// Colours travel as --tp-* variables, for colorCss and so the join form inside the sign-up section matches the theme.
+// Colours travel as variables. --tp-theme-* are the theme's own, set once for the page, and draw the colours people
+// chose. --tp-* are the ones that read where they are: a section sets them again for its own background.
+export const colorVars = (colors: Colors, prefix = "") => Object.fromEntries(Object.entries(colors).map(([name, value]) => [`--tp-${prefix}${name.replace("_", "-")}`, value])) as CSSProperties;
 export function themeStyle(theme: Theme, accentInput: string): { style: CSSProperties; accent: string; ink: string } {
   const colors = themeColors(theme, accentInput);
   const style = {
-    ...Object.fromEntries(Object.entries(colors).map(([name, value]) => [`--tp-${name.replace("_", "-")}`, value])),
+    ...colorVars(colors, "theme-"), ...colorVars(colors),
     "--tp-radius": theme.radius, "--tp-field-radius": theme.radius === "0px" ? "0px" : "10px",
     "--tp-pill": theme.radius === "0px" ? "0px" : "999px", background: theme.bg, color: theme.ink, fontFamily: theme.body,
   } as CSSProperties;
@@ -61,6 +74,8 @@ export const TP_RESET = ":where(.tp) :is(h1,h2,h3){color:inherit} :where(.tp) bu
   + " [class*=tp-size-]{line-height:1.5} :is(h1,h2,h3) [class*=tp-size-]{line-height:1.1}"
   // An aligned list moves as a block, so its bullets stay beside its words.
   + " :is(ul,ol):has([data-align=center],[data-align=right]){width:fit-content;margin-left:auto} :is(ul,ol):has([data-align=center]){margin-right:auto} li [data-align]{text-align:left!important}";
-export const tpButton = "inline-flex min-h-11 items-center justify-center rounded-[var(--tp-pill)] bg-[var(--tp-accent)] px-5 text-sm font-semibold text-[var(--tp-on-accent)] transition-transform hover:-translate-y-px active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tp-accent)] disabled:opacity-60";
-export const tpGhost = "inline-flex min-h-11 items-center justify-center rounded-[var(--tp-pill)] border border-[var(--tp-line)] px-5 text-sm font-semibold transition-transform hover:-translate-y-px active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tp-accent)]";
-
+// --tp-button is a button colour someone chose; without one a button takes the accent.
+const button = "inline-flex min-h-11 items-center justify-center rounded-[var(--tp-pill)] px-5 text-sm font-semibold transition-transform hover:-translate-y-px active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tp-accent)] disabled:opacity-60";
+export const tpButton = `${button} bg-[var(--tp-button,var(--tp-accent))] text-[var(--tp-on-button,var(--tp-on-accent))]`;
+export const tpGhost = `${button} border border-[var(--tp-line)]`;
+export const tpTextButton = `${button} !px-0 underline-offset-4 hover:underline`;

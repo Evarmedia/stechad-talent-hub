@@ -1,11 +1,12 @@
 import apiService from "@stechad/platform-client/apiService";
-import type { PageRole, PublicPage, SectionType } from "../api";
-import { SAFE_LINK, literalDoc, markdownDoc, plainText, type Doc } from "../richDoc";
+import type { PageRole, PageSection, PublicPage, SectionType } from "../api";
+import { SAFE_LINK, literalDoc, markdownDoc, plainText, type Color, type Doc, type ThemeColor } from "../richDoc";
+import type { Styles } from "../sectionStyles";
 import type { ThemeKey } from "../themes";
 
 // The draft as the server stores it: images are media file ids, and every section says whether it is shown.
 export type DraftItem = { title: string; title_rich?: Doc; text: string; text_rich?: Doc };
-export type DraftSection = { id: string; type: SectionType; enabled: boolean; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: DraftItem[]; image_file_id?: string | null; image_side?: "left" | "right" };
+export type DraftSection = Styles & { id: string; type: SectionType; enabled: boolean; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: DraftItem[]; image_file_id?: string | null; image_side?: "left" | "right" };
 export type Draft = { theme: ThemeKey; accent: string; logo_file_id: string | null; sections: DraftSection[] };
 export type Version = { version_id: string; published_at: string; published_by: string | null };
 export type EditorState = {
@@ -16,6 +17,8 @@ export type EditorState = {
 export type MediaFile = { file_id: string; url: string; created_at: string };
 
 export const SECTION_LABELS: Record<SectionType, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up" };
+export const COLOR_NAMES: Record<ThemeColor, string> = { accent: "Accent", on_accent: "On accent", ink: "Text", muted: "Quiet text", bg: "Page", surface: "Surface", line: "Lines" };
+export const colorName = (color: Color) => COLOR_NAMES[color as ThemeColor] ?? color;
 // Hero and sign-up appear exactly once; the rest can be added, repeated and removed.
 export const ADDABLE: SectionType[] = ["about", "why", "roles", "how", "faq", "text_image"];
 export const LIMITS = { sections: 30, title: 200, body: 5000, items: 12, itemTitle: 120, itemText: 600 };
@@ -47,9 +50,9 @@ export function linkFrom(typed: string): string | null {
   return SAFE_LINK.test(href) ? href : null;
 }
 
-const shortId = () => Math.random().toString(36).slice(2, 8);
+export const sectionId = (type: SectionType) => `${type.replace("_", "-")}-${Math.random().toString(36).slice(2, 8)}`;
 export function newSection(type: SectionType): DraftSection {
-  const id = `${type.replace("_", "-")}-${shortId()}`;
+  const id = sectionId(type);
   const item = (title: string) => [{ title, text: "" }];
   switch (type) {
     case "why": return { id, type, enabled: true, title: "Why work with us", items: item("A reason to join") };
@@ -62,15 +65,19 @@ export function newSection(type: SectionType): DraftSection {
 }
 export const move = <T,>(list: T[], from: number, to: number) => { if (to < 0 || to >= list.length) return list; const next = [...list]; const [row] = next.splice(from, 1); next.splice(to, 0, row); return next; };
 
-// What the preview draws: the draft with image ids turned into the library's URLs and hidden sections left out.
+// What the preview draws: the draft with image ids, at any depth, turned into the library's addresses.
+const FILE_KEYS: Record<string, string> = { logo_file_id: "logo_url", image_file_id: "image_url" };
+function withImageUrls(value: unknown, media: MediaFile[]): unknown {
+  if (Array.isArray(value)) return value.map((entry) => withImageUrls(entry, media));
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => (key in FILE_KEYS ? [FILE_KEYS[key], imageUrl(media, child)] : [key, withImageUrls(child, media)])));
+}
+export const imageUrl = (media: MediaFile[], id?: string | null) => media.find((file) => file.file_id === id)?.url ?? null;
+export const drawnSection = ({ enabled: _enabled, ...section }: DraftSection, media: MediaFile[]) => withImageUrls(section, media) as PageSection;
 export function toPreview(state: EditorState, draft: Draft, media: MediaFile[], roles: PageRole[]): PublicPage {
-  const url = (id?: string | null) => (id ? media.find((file) => file.file_id === id)?.url ?? null : null);
   return {
     organization: { name: state.organization.name, slug: state.organization.slug }, roles, hide_from_search: state.settings.hide_from_search, published_at: state.published_at || "",
-    content: {
-      theme: draft.theme, accent: draft.accent, logo_url: url(draft.logo_file_id),
-      sections: draft.sections.filter((section) => section.enabled).map(({ image_file_id, enabled: _enabled, ...section }) => (image_file_id !== undefined ? { ...section, image_url: url(image_file_id) } : section)),
-    },
+    content: { theme: draft.theme, accent: draft.accent, logo_url: imageUrl(media, draft.logo_file_id), sections: draft.sections.filter((section) => section.enabled).map((section) => drawnSection(section, media)) },
   };
 }
 // Mirrors the server's checks so most mistakes show beside the field before saving.

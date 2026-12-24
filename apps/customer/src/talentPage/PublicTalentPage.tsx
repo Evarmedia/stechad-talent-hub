@@ -1,28 +1,14 @@
-import { useContext, useMemo, type CSSProperties, type ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Backdrop, PageButton, Picture, Section, type SectionProps } from "./PageParts";
 import { PageBody, PageTitle } from "./PageText";
-import { PageContext, textKey, type PageEditing } from "./pageContext";
-import { TP_RESET, themeFor, themeStyle, tpButton, tpGhost, type Theme } from "./themes";
-import { roleMeta, type PageSection, type PublicPage } from "./api";
+import { PageContext, partMark, textKey, useEditing, type PageEditing } from "./pageContext";
+import { CORNERS, cardBox, cardColumns, edgeOf, focalCss, formBox, heroLayout, isBand, lookAt, sectionPlace, wordsPlace } from "./sectionStyles";
+import { TP_RESET, colorVars, luminance, themeColors, themeFor, themeStyle } from "./themes";
+import { roleMeta, type PublicPage } from "./api";
 
 // The organization's public talent page, drawn from its theme and its enabled sections, in order.
 // The editor draws this same page and passes `edit` to make its sections and texts clickable.
-type Look = { page: PublicPage; theme: Theme; accent: string; ink: string; heading: CSSProperties; muted: CSSProperties; link: CSSProperties };
-type SectionProps = { section: PageSection; look: Look };
-
-const SECTION_NAMES: Record<string, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up" };
-const useEditing = () => useContext(PageContext)?.edit;
-
-function Section({ section, style, id, children }: { section: PageSection; style?: CSSProperties; id?: string; children: ReactNode }) {
-  const edit = useEditing();
-  const picked = edit?.picked === section.id;
-  return <section id={edit ? undefined : id} aria-labelledby={`tp-${section.id}`} data-section={section.id} className={edit ? "group relative cursor-pointer" : undefined} style={style} onClick={edit ? (event) => edit.onSectionClick(section.id, event) : undefined}>
-    {edit && <span aria-hidden className={`pointer-events-none absolute inset-0 z-10 border-4 ${picked ? "border-[#2563eb] shadow-[inset_0_0_0_3px_#fff]" : "border-transparent group-hover:border-[#93c5fd]"}`} />}
-    {picked && <span aria-hidden className="absolute left-4 top-4 z-20 rounded-md bg-[#2563eb] px-3 py-1 text-lg font-semibold text-white">{SECTION_NAMES[section.type]}</span>}
-    <div className="mx-auto max-w-5xl px-6 py-16 sm:py-20">{children}</div>
-  </section>;
-}
-
 function Heading({ section, look, as = "h2", className = "text-3xl font-semibold sm:text-4xl" }: SectionProps & { as?: "h1" | "h2"; className?: string }) {
   return <PageTitle at={textKey(section.id, "title")} as={as} id={`tp-${section.id}`} className={className} style={look.heading} text={section.title} rich={section.title_rich} />;
 }
@@ -38,16 +24,16 @@ function ItemText({ section, look, index, className, style }: SectionProps & { i
   return <PageBody at={textKey(section.id, "text", index)} className={className} style={style} linkStyle={look.link} text={item.text} rich={item.text_rich} literal />;
 }
 
-function Logo({ page, className, invert }: { page: PublicPage; className: string; invert?: boolean }) {
+function Logo({ page, className }: { page: PublicPage; className: string }) {
   return page.content.logo_url
-    ? <img src={page.content.logo_url} alt={page.organization.name} className={`${className} w-auto object-contain ${invert ? "brightness-0 invert" : ""}`} />
+    ? <img src={page.content.logo_url} alt={page.organization.name} className={`${className} w-auto object-contain`} />
     : <p className={`${className} flex items-center text-lg font-bold`}>{page.organization.name}</p>;
 }
-function Actions({ look, center, onBand }: { look: Look; center?: boolean; onBand?: boolean }) {
-  const tabIndex = useEditing() ? -1 : undefined;
+function Actions({ section, look, center }: SectionProps & { center?: boolean }) {
+  const roles = look.page.content.sections.some((row) => row.type === "roles") && !section.buttons?.secondary?.hidden;
   return <div className={`mt-8 flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
-    <a href="#join" tabIndex={tabIndex} className={tpButton} style={onBand ? { background: look.ink, color: look.accent } : undefined}>Join our talent pool</a>
-    {look.page.content.sections.some((section) => section.type === "roles") && <a href="#roles" tabIndex={tabIndex} className={tpGhost} style={onBand ? { borderColor: look.ink, color: look.ink } : undefined}>See open roles</a>}
+    <PageButton section={section} look={look} which="primary" href="#join">Join our talent pool</PageButton>
+    {roles && <PageButton section={section} look={look} which="secondary" href="#roles">See open roles</PageButton>}
   </div>;
 }
 
@@ -55,63 +41,80 @@ const HERO_TITLE = {
   band: "max-w-4xl text-4xl font-bold uppercase leading-[0.95] sm:text-6xl", stacked: "max-w-3xl text-5xl font-medium leading-[1.05] sm:text-6xl",
   split: "text-4xl font-semibold leading-tight sm:text-5xl", photo: "text-4xl font-semibold leading-tight sm:text-5xl", centered: "text-4xl font-semibold leading-tight sm:text-5xl",
 } as const;
-function Hero({ section, look }: SectionProps) {
-  const { page, theme, accent, ink } = look;
+// The photo hero spans the section, so its picture's shape sets how tall it is. Phones keep the usual height.
+const PHOTO_HEIGHT = { wide: "sm:min-h-[440px]", landscape: "sm:min-h-[600px]", square: "sm:min-h-[720px]", portrait: "sm:min-h-[840px]" };
+function Hero({ section, look: outer }: SectionProps) {
   const edit = useEditing();
+  const { page, theme, colors } = outer, layout = heroLayout(section, theme), look = lookAt(outer, wordsPlace(section, theme, colors));
   const title = <Heading section={section} look={look} as="h1" className={HERO_TITLE[theme.hero]} />;
   const lead = "mt-5 max-w-xl space-y-3 text-lg leading-relaxed";
   const image = section.image_url, alt = `${page.organization.name} at work`;
-  if (theme.hero === "split") return <Section section={section}><div className={`grid items-center gap-10 ${image ? "md:grid-cols-[1.1fr_1fr]" : ""}`}>
-    <div><Logo page={page} className="mb-8 h-9" />{title}<Body section={section} look={look} className={lead} /><Actions look={look} /></div>
-    {image && <img src={image} alt={alt} className="aspect-[4/3] w-full object-cover" style={{ borderRadius: theme.radius }} />}
+  // A logo made for a light page turns white on a dark background, and one made for a dark page black on a light one.
+  const dark = (ground: string) => luminance(ground) < 0.2, ground = look.place.on.bg;
+  const tone = isBand(section, theme) ? (colors.on_accent === "#ffffff" ? "brightness-0 invert" : "") : dark(ground) === dark(theme.bg) ? "" : dark(ground) ? "brightness-0 invert" : "brightness-0";
+  const logo = (className: string) => <Logo page={page} className={page.content.logo_url ? `${className} ${tone}` : className} />;
+  if (layout === "split") return <Section section={section} look={outer}><div className={`grid items-center gap-10 ${image ? "md:grid-cols-[1.1fr_1fr]" : ""}`}>
+    <div>{logo("mb-8 h-9")}{title}<Body section={section} look={look} className={lead} /><Actions section={section} look={look} /></div>
+    {image && <Picture section={section} alt={alt} className="aspect-[4/3]" radius={theme.radius} />}
   </div></Section>;
-  if (theme.hero === "stacked") return <Section section={section}><div>
-    <Logo page={page} className="mb-10 h-8" />{title}<Body section={section} look={look} className={lead} /><Actions look={look} />
-    {image && <img src={image} alt={alt} className="mt-12 aspect-[21/9] w-full object-cover" />}
+  if (layout === "stacked") return <Section section={section} look={outer}><div>
+    {logo("mb-10 h-8")}{title}<Body section={section} look={look} className={lead} /><Actions section={section} look={look} />
+    {image && <Picture section={section} alt={alt} className="mt-12 aspect-[21/9]" spans />}
   </div></Section>;
-  if (theme.hero === "band" || (theme.hero === "photo" && !image)) return <Section section={section} style={{ background: accent, color: ink }}><div>
-    <Logo page={page} className="mb-8 h-9" invert={Boolean(page.content.logo_url) && ink === "#ffffff"} />{title}
-    {theme.hero === "band" ? <Body section={section} look={look} className={lead} style={{ opacity: 0.85 }} linkStyle={{}} /> : <Body section={section} look={look} className={lead} />}
-    <Actions look={look} onBand />
-  </div></Section>;
-  if (theme.hero === "photo") return <Section section={section}><div className="relative overflow-hidden" style={{ borderRadius: theme.radius }}>
-    <img src={image!} alt={alt} className="h-[480px] w-full object-cover sm:h-[520px]" />
-    <div className="absolute inset-x-4 bottom-4 max-w-lg p-6 shadow-xl sm:inset-x-auto sm:bottom-6 sm:left-6" style={{ background: theme.surface, borderRadius: `calc(${theme.radius} - 6px)` }}>
-      <Logo page={page} className="mb-4 h-7" />{title}<Body section={section} look={look} className="mt-3 space-y-2" />
-      <div className="mt-5"><a href="#join" tabIndex={edit ? -1 : undefined} className={tpButton}>Join our talent pool</a></div>
-    </div>
-  </div></Section>;
-  return <Section section={section}><div className="text-center">
-    <div className="flex justify-center"><Logo page={page} className="mb-8 h-9" /></div>
-    <div className="mx-auto max-w-3xl">{title}</div><div className="flex justify-center"><Body section={section} look={look} className={lead} /></div><Actions look={look} center />
-    {image && <img src={image} alt={alt} className="mt-12 aspect-[21/9] w-full object-cover opacity-90" style={{ borderRadius: theme.radius }} />}
+  if (layout === "band") {
+    // Until someone styles them, these texts keep the look the band always had.
+    const plain = isBand(section, theme) && !section.style?.text_color;
+    const quiet = !plain ? {} : theme.hero === "band" ? { style: { opacity: 0.85 }, linkStyle: {} } : { style: { color: theme.muted }, linkStyle: { color: colors.accent } };
+    return <Section section={section} look={outer}><div>
+      {logo("mb-8 h-9")}{title}<Body section={section} look={look} className={lead} {...quiet} /><Actions section={section} look={look} />
+    </div></Section>;
+  }
+  if (layout === "photo") {
+    const { shape, radius, focal, alt: words } = section.image_style ?? {}, corners = radius ? CORNERS[radius] : theme.radius;
+    return <Section section={section} look={outer}><div className={`relative flex min-h-[480px] items-end overflow-hidden p-4 sm:p-6 ${shape ? PHOTO_HEIGHT[shape] : "sm:min-h-[520px]"}`} style={{ borderRadius: corners }}>
+      <img src={image!} alt={words ?? alt} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: focalCss(focal) }} {...partMark(edit, section.id, "image")} />
+      <div className="relative w-full max-w-lg p-6 shadow-xl sm:w-auto" style={{ ...colorVars(look.place.on), background: theme.surface, color: look.place.on.ink, borderRadius: `max(0px, ${corners} - 6px)` }}>
+        {logo("mb-4 h-7")}{title}<Body section={section} look={look} className="mt-3 space-y-2" />
+        <div className="mt-5"><PageButton section={section} look={look} which="primary" href="#join">Join our talent pool</PageButton></div>
+      </div>
+    </div></Section>;
+  }
+  return <Section section={section} look={outer}><div className="text-center">
+    <div className="flex justify-center">{logo("mb-8 h-9")}</div>
+    <div className="mx-auto max-w-3xl">{title}</div><div className="flex justify-center"><Body section={section} look={look} className={lead} /></div><Actions section={section} look={look} center />
+    {image && <Picture section={section} alt={alt} className="mx-auto mt-12 aspect-[21/9] opacity-90" radius={theme.radius} spans />}
   </div></Section>;
 }
 
-function Card({ section, look, index }: SectionProps & { index: number }) {
-  const { theme, accent, ink } = look;
-  if (theme.cards === "lines") return <div className="grid grid-cols-[3rem_1fr] gap-4 border-t py-6" style={{ borderColor: theme.line }}>
-    <span className="text-sm tabular-nums" style={{ color: accent, fontFamily: theme.heading }}>{String(index + 1).padStart(2, "0")}</span>
+const COLUMNS = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 md:grid-cols-3", 4: "sm:grid-cols-2 md:grid-cols-4" };
+const columnsOf = ({ section, look }: SectionProps) => section.cards?.columns ?? cardColumns(section, look.theme);
+function Card({ section, look: outer, index }: SectionProps & { index: number }) {
+  const { theme, colors } = outer, { place, boxed, style, rule } = cardBox(section, index, theme, colors), look = lookAt(outer, place);
+  if (theme.cards === "lines") return <div className={`grid grid-cols-[3rem_1fr] gap-4 ${boxed ? "p-6" : "py-6"}`} style={{ ...style, ...(rule ? { borderTop: rule } : {}) }}>
+    <span className="text-sm tabular-nums" style={{ ...look.link, fontFamily: theme.heading }}>{String(index + 1).padStart(2, "0")}</span>
     <div><ItemTitle section={section} look={look} index={index} className="text-lg font-semibold" /><ItemText section={section} look={look} index={index} className="mt-1" style={look.muted} /></div>
   </div>;
-  if (theme.cards === "blocks") return <div className="p-6" style={{ background: index === 0 ? accent : theme.surface, color: index === 0 ? ink : theme.ink }}>
-    <ItemTitle section={section} look={look} index={index} className="text-xl font-bold" /><ItemText section={section} look={index === 0 ? { ...look, link: {} } : look} index={index} className="mt-2" style={{ opacity: 0.8 }} />
-  </div>;
-  return <div className="border p-6" style={{ background: theme.surface, borderColor: theme.line, borderRadius: theme.radius }}>
+  if (theme.cards === "blocks") {
+    const styled = section.style?.background || section.style?.text_color || section.cards?.background || section.cards?.text_color;
+    return <div className="p-6" style={style}><ItemTitle section={section} look={look} index={index} className="text-xl font-bold" />
+      <ItemText section={section} look={index === 0 && !styled ? { ...look, link: {} } : look} index={index} className="mt-2" style={styled ? look.muted : { opacity: 0.8 }} /></div>;
+  }
+  return <div className="p-6" style={style}>
     <ItemTitle section={section} look={look} index={index} className="font-semibold" /><ItemText section={section} look={look} index={index} className="mt-2 text-sm leading-relaxed" style={look.muted} />
   </div>;
 }
 function Why({ section, look }: SectionProps) {
-  return <Section section={section}><Heading section={section} look={look} />
-    <div className={`mt-10 grid gap-4 ${look.theme.cards === "lines" ? "" : "sm:grid-cols-2"}`}>{(section.items || []).map((_, index) => <Card key={index} section={section} look={look} index={index} />)}</div>
+  const edit = useEditing();
+  return <Section section={section} look={look}><Heading section={section} look={look} />
+    <div className={`mt-10 grid gap-4 ${COLUMNS[columnsOf({ section, look })]}`} {...partMark(edit, section.id, "cards")}>{(section.items || []).map((_, index) => <Card key={index} section={section} look={look} index={index} />)}</div>
   </Section>;
 }
 
 function Roles({ section, look }: SectionProps) {
-  const { page, theme, muted, link } = look;
+  const { page, muted, link } = look, rule = { borderColor: look.place.on.line };
   const edit = useEditing();
-  return <Section section={section} style={{ background: theme.surface }} id="roles"><Heading section={section} look={look} />{page.roles.length
-    ? <ul className="mt-8 divide-y border-y" style={{ borderColor: theme.line }}>{page.roles.map((role) => <li key={role.job_id} style={{ borderColor: theme.line }}>
+  return <Section section={section} look={look} id="roles"><Heading section={section} look={look} />{page.roles.length
+    ? <ul className="mt-8 divide-y border-y" style={rule}>{page.roles.map((role) => <li key={role.job_id} style={rule}>
       <Link to={`/talent/${page.organization.slug}/jobs/${role.job_id}`} tabIndex={edit ? -1 : undefined} className="group flex flex-wrap items-center justify-between gap-3 py-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--tp-accent)]">
         <span><span className="block font-semibold">{role.title}</span>{roleMeta(role) && <span className="text-sm" style={muted}>{roleMeta(role)}</span>}</span>
         <span className="text-sm font-semibold transition-transform group-hover:translate-x-0.5" style={link}>View role →</span>
@@ -119,55 +122,66 @@ function Roles({ section, look }: SectionProps) {
     : <p className="mt-6" style={muted}>No open roles right now. Join the talent pool to hear first when one opens.</p>}</Section>;
 }
 
-function How({ section, look }: SectionProps) {
-  const { theme, accent, ink } = look;
-  return <Section section={section}><Heading section={section} look={look} /><ol className="mt-10 grid gap-6 sm:grid-cols-3">{(section.items || []).map((_, index) => <li key={index}>
-    <span className="flex h-10 w-10 items-center justify-center text-sm font-bold" style={{ background: accent, color: ink, borderRadius: theme.radius === "0px" ? 0 : 999 }}>{index + 1}</span>
-    <ItemTitle section={section} look={look} index={index} className="mt-4 font-semibold" /><ItemText section={section} look={look} index={index} className="mt-1 text-sm" style={look.muted} />
-  </li>)}</ol></Section>;
+function How({ section, look: outer }: SectionProps) {
+  const { theme, colors } = outer, edit = useEditing(), columns = section.cards?.columns;
+  return <Section section={section} look={outer}><Heading section={section} look={outer} /><ol className={`mt-10 grid gap-6 ${columns ? COLUMNS[columns] : "sm:grid-cols-3"}`} {...partMark(edit, section.id, "cards")}>{(section.items || []).map((_, index) => {
+    const { place, boxed, style } = cardBox(section, index, theme, colors), look = lookAt(outer, place);
+    return <li key={index} className={boxed ? "p-6" : undefined} style={style}>
+      <span className="flex h-10 w-10 items-center justify-center text-sm font-bold" style={{ background: place.on.accent, color: place.on.on_accent, borderRadius: theme.radius === "0px" ? 0 : 999 }}>{index + 1}</span>
+      <ItemTitle section={section} look={look} index={index} className="mt-4 font-semibold" /><ItemText section={section} look={look} index={index} className="mt-1 text-sm" style={look.muted} />
+    </li>;
+  })}</ol></Section>;
 }
 
-function Faq({ section, look }: SectionProps) {
-  const edit = useEditing();
-  return <Section section={section} style={{ background: look.theme.surface }}><div className="grid gap-8 md:grid-cols-[1fr_2fr]"><Heading section={section} look={look} /><div>{(section.items || []).map((_, index) => {
-    const answer = <ItemText section={section} look={look} index={index} className="mt-2 text-sm" style={look.muted} />;
-    // In the editor every answer is open, and the question is a plain block: a summary would toggle on Space while typing.
-    return edit
-      ? <div key={index} className="border-b py-4" style={{ borderColor: look.theme.line }}><ItemTitle section={section} look={look} index={index} as="div" className="ml-[1.1em] list-item list-[disclosure-open] font-semibold" style={{}} />{answer}</div>
-      : <details key={index} className="border-b py-4" style={{ borderColor: look.theme.line }} open={index === 0}><ItemTitle section={section} look={look} index={index} as="summary" className="cursor-pointer font-semibold" style={{}} />{answer}</details>;
-  })}</div></div></Section>;
+function Faq({ section, look: outer }: SectionProps) {
+  const { theme, colors } = outer, edit = useEditing(), columns = columnsOf({ section, look: outer });
+  // Several columns need the whole width, so the heading moves above them.
+  const wide = columns > 1;
+  return <Section section={section} look={outer}><div className={wide ? "space-y-8" : "grid gap-8 md:grid-cols-[1fr_2fr]"}><Heading section={section} look={outer} />
+    <div className={wide ? `grid items-start gap-x-8 gap-y-4 ${COLUMNS[columns]}` : undefined} {...partMark(edit, section.id, "cards")}>{(section.items || []).map((_, index) => {
+      const { place, boxed, style, rule } = cardBox(section, index, theme, colors), look = lookAt(outer, place);
+      const box = { className: boxed ? `p-5 ${wide || !index ? "" : "mt-3"}` : "py-4", style: { ...style, ...(rule ? { borderBottom: rule } : {}) } };
+      const answer = <ItemText section={section} look={look} index={index} className="mt-2 text-sm" style={look.muted} />;
+      // In the editor every answer is open, and the question is a plain block: a summary would toggle on Space while typing.
+      return edit
+        ? <div key={index} {...box}><ItemTitle section={section} look={look} index={index} as="div" className="ml-[1.1em] list-item list-[disclosure-open] font-semibold" style={{}} />{answer}</div>
+        : <details key={index} {...box} open={index === 0}><ItemTitle section={section} look={look} index={index} as="summary" className="cursor-pointer font-semibold" style={{}} />{answer}</details>;
+    })}</div></div></Section>;
 }
 
 function TextImage({ section, look }: SectionProps) {
-  return <Section section={section}><div className={`grid items-center gap-10 ${section.image_url ? "md:grid-cols-2" : ""}`}>
+  return <Section section={section} look={look}><div className={`grid items-center gap-10 ${section.image_url ? "md:grid-cols-2" : ""}`}>
     <div className={section.image_side === "left" ? "md:order-last" : ""}><Heading section={section} look={look} /><Body section={section} look={look} className="mt-4 space-y-3 text-lg leading-relaxed" /></div>
-    {section.image_url && <img src={section.image_url} alt="" className="aspect-[5/4] w-full object-cover" style={{ borderRadius: look.theme.radius }} />}
+    {section.image_url && <Picture section={section} alt="" className="aspect-[5/4]" radius={look.theme.radius} />}
   </div></Section>;
 }
 
 function About({ section, look }: SectionProps) {
-  return <Section section={section} style={{ background: look.theme.surface }}><div className="grid gap-6 md:grid-cols-[1fr_2fr]"><Heading section={section} look={look} /><Body section={section} look={look} className="space-y-4 text-lg leading-relaxed" /></div></Section>;
+  return <Section section={section} look={look}><div className="grid gap-6 md:grid-cols-[1fr_2fr]"><Heading section={section} look={look} /><Body section={section} look={look} className="space-y-4 text-lg leading-relaxed" /></div></Section>;
 }
 
-function Signup({ section, look, form }: SectionProps & { form: ReactNode }) {
-  const { theme } = look;
-  return <Section section={section} id="join"><div className="mx-auto max-w-lg border p-6 sm:p-8" style={{ borderColor: theme.line, borderRadius: theme.radius, background: theme.key === "dark" ? theme.surface : theme.bg }}>
+const FORM_WIDTH = { narrow: "max-w-md", normal: "max-w-lg", wide: "max-w-2xl", full: "" };
+function Signup({ section, look: outer, form }: SectionProps & { form: ReactNode }) {
+  const edit = useEditing(), { place, style } = formBox(section, outer.theme, outer.colors), look = lookAt(outer, place);
+  return <Section section={section} look={outer} id="join"><div className={`mx-auto border p-6 sm:p-8 ${FORM_WIDTH[section.style?.width ?? "normal"]}`} style={style} {...partMark(edit, section.id, "form")}>
     <Heading section={section} look={look} /><Body section={section} look={look} className="mt-1 space-y-2 text-sm" /><div className="mt-6">{form}</div>
   </div></Section>;
 }
 
 const SECTIONS: Record<string, (props: SectionProps) => ReactNode> = { hero: Hero, about: About, why: Why, roles: Roles, how: How, faq: Faq, text_image: TextImage };
 export default function PublicTalentPage({ page, signup, edit }: { page: PublicPage; signup: ReactNode; edit?: PageEditing }) {
-  const theme = themeFor(page.content.theme);
-  const { style, accent, ink } = themeStyle(theme, page.content.accent);
-  const look: Look = { page, theme, accent, ink, heading: { fontFamily: theme.heading, letterSpacing: theme.key === "editorial" ? "-0.01em" : "-0.025em" }, muted: { color: theme.muted }, link: { color: accent } };
+  const theme = themeFor(page.content.theme), colors = themeColors(theme, page.content.accent), { sections } = page.content;
+  const base = { page, theme, colors, heading: { fontFamily: theme.heading, letterSpacing: theme.key === "editorial" ? "-0.01em" : "-0.025em" } };
   const context = useMemo(() => ({ edit }), [edit]);
-  return <PageContext.Provider value={context}><div className="tp min-h-screen" style={style}><style>{TP_RESET}</style>
-    <main>{page.content.sections.map((section) => {
+  const last = edgeOf(sections[sections.length - 1]);
+  return <PageContext.Provider value={context}><div className="tp min-h-screen" style={themeStyle(theme, page.content.accent).style}><style>{TP_RESET}</style>
+    <main>{sections.map((section, index) => {
+      const look = { ...lookAt(base, sectionPlace(section, theme, colors)), edge: edgeOf(sections[index - 1]) };
       if (section.type === "signup") return <Signup key={section.id} section={section} look={look} form={signup} />;
       const Draw = SECTIONS[section.type];
       return Draw ? <Draw key={section.id} section={section} look={look} /> : null;
     })}</main>
-    <footer className="border-t px-6 py-8 text-center text-xs" style={{ borderColor: theme.line, color: theme.muted }}>{page.organization.name} · Talent pool powered by STECHAD</footer>
+    <footer className={`px-6 py-8 text-center text-xs ${last ? "relative" : "border-t"}`} style={{ borderColor: theme.line, color: theme.muted }}>
+      {last && <Backdrop fill={theme.bg} edge={last} />}<span className={last ? "relative" : undefined}>{page.organization.name} · Talent pool powered by STECHAD</span></footer>
   </div></PageContext.Provider>;
 }
