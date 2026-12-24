@@ -7,7 +7,7 @@ import PublicTalentPage from "./PublicTalentPage";
 import RichText from "./RichText";
 import { isNotFound, loadJob, loadPage, roleMeta, type PublicJob, type PublicPage } from "./api";
 import { formBox } from "./sectionStyles";
-import { TP_RESET, themeColors, themeFor, themeStyle } from "./themes";
+import { TP_RESET, pageLook } from "./themes";
 
 // The browser sets the title, description and image here; link-preview bots get them from the backend (see scripts/htaccess.mjs).
 function setMeta(key: string, content: string | null, attribute: "name" | "property" = "name") {
@@ -91,13 +91,12 @@ export function TalentJobScreen() {
   if (page.loading || job.loading) return <LoadingScreen label="Loading" />;
   if (page.missing) return <Unavailable />;
   if (!page.data) return <Unavailable message={page.error} retry={page.retry} />;
-  const theme = themeFor(page.data.content.theme);
-  const { style } = themeStyle(theme, page.data.content.accent);
+  const { theme, colors, style } = pageLook(page.data.content);
   const muted = { color: theme.muted };
   // The sign-up form keeps its own styles here, on this page's ground.
   const form = page.data.content.sections.find((section) => section.type === "signup")?.form;
-  const panel = formBox({ type: "signup", form }, theme, themeColors(theme, page.data.content.accent)).style;
-  const h: CSSProperties = { fontFamily: theme.heading, letterSpacing: "-0.02em" };
+  const panel = formBox({ type: "signup", form }, theme, colors).style;
+  const h: CSSProperties = { fontFamily: theme.heading, letterSpacing: theme.tracking ?? "-0.02em", overflowWrap: theme.tracking ? "anywhere" : undefined };
   const back = <Link to={`/talent/${slug}`} className="text-sm font-semibold underline-offset-2 hover:underline" style={{ color: "var(--tp-accent)" }}>← {page.data.organization.name}</Link>;
   return <div className="tp min-h-screen" style={style}><style>{TP_RESET}</style>
     <main className="mx-auto max-w-5xl px-6 py-12 sm:py-16">

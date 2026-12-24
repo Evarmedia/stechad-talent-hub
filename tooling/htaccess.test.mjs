@@ -44,6 +44,8 @@ test('the generated .htaccess carries the same rules in order, ending with the a
   for (const name of ['index.html', 'platform-admin.html', 'sw.js', 'manifest.webmanifest']) assert.match(name, noCache, `${name} is revalidated`);
   for (const name of ['customer-abc123.js', 'not-sw.js', 'icon-192.png']) assert.doesNotMatch(name, noCache, `${name} can be cached`);
   assert.match(text, /AddType application\/manifest\+json \.webmanifest/);
+  assert.match(text, /AddType font\/woff2 \.woff2/);
+  assert.match(text, /<FilesMatch "\\\.woff2\$">\n    Header set Cache-Control "public, max-age=31536000, immutable"/);
   const off = htaccess({});
   assert.doesNotMatch(off, /HTTP_USER_AGENT|talent/); assert.match(off, /link previews are off/);
 });

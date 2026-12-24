@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
-import type { Doc, Mark } from "../richDoc";
+import type { Color, Doc, Mark } from "../richDoc";
 import { literalDoc } from "../richDoc";
 import type { PageSection } from "../api";
 import { backgroundCss, buttonBox, cardBox, formBox, sectionPlace, wordsPlace, type Background } from "../sectionStyles";
-import { READS, THEMES, colorHex, contrastOn, themeColors, type Theme } from "../themes";
-import { historyReducer, hold } from "./history";
-import { drawnSection, type DraftSection } from "./model";
-import { duplicateSection, fixContrast, hardToRead, isStyled, pasteStyles, put, resetStyles, textPlace } from "./styling";
+import { FONTS, READS, THEMES, colorHex, contrast, contrastOn, onAccent, pageLook, themeColors, type Theme } from "../themes";
+import { groupAt, historyReducer, hold } from "./history";
+import { drawnSection, writeText, type Draft, type DraftSection } from "./model";
+import { LOOKS, applyLook, brandUses, duplicateSection, fixContrast, hardToRead, isStyled, keepColors, lookOf, newBrandColor, pasteStyles, put, removeBrandColor, resetStyles, textPlace } from "./styling";
 
 const items = [{ title: "One", text: "First" }, { title: "Two", text: "Second" }];
 const make = (type: DraftSection["type"], over: Partial<DraftSection> = {}): DraftSection => ({ id: type, type, enabled: true, title: "Heading", ...(["why", "how", "faq"].includes(type) ? { items } : {}), ...over });
@@ -34,7 +34,7 @@ it("makes every colour nobody chose read on any background, in every theme", () 
     const section = { ...make(type), image_url: "/hero.jpg", style: { background } } as PageSection, words = wordsPlace(section, theme, colors);
     const boxes = [sectionPlace(section, theme, colors), words, ...(section.items ?? []).map((_, index) => cardBox(section, index, theme, colors).place), formBox(section, theme, colors).place];
     for (const { behind, on } of boxes) for (const key of ["ink", "muted", "accent"] as const) if (contrastOn(on[key], behind) < READS) low.push(`${theme.key} ${type} ${key} on ${behind}`);
-    if (contrastOn(words.on.on_accent, [words.on.accent]) < 4.3) low.push(`${theme.key} ${type} button on ${words.behind}`);
+    if (contrastOn(words.on.on_accent, [words.on.accent]) < READS) low.push(`${theme.key} ${type} button on ${words.behind}`);
   }
   expect(low).toEqual([]);
 });
@@ -122,4 +122,89 @@ it("undoes a whole drag as one step, however long it takes", () => {
   for (const [value, at] of [[1, 0], [2, 3000], [3, 20000]]) state = edit(state, value, at, drag);
   state = edit(state, 4, 20100, next);
   expect(state.past).toEqual([0, 3]);
+});
+
+it("finds words that read on any accent", () => {
+  const low: string[] = [];
+  for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) { const hex = "#" + [r, g, b].map((part) => part.toString(16).padStart(2, "0")).join(""); if (contrast(onAccent(hex), hex) < READS) low.push(hex); }
+  expect(low).toEqual([]);
+});
+
+it("reads in every ready-made look, for every section type, on every theme and with any accent", () => {
+  const low: string[] = [];
+  let checked = 0;
+  for (const accent of ["#2563eb", "#b4532a", "#fde047", "#7f7f7f", "#000000", "#ffffff", "#10b981", "#ec4899", "#0f172a", "#dc2626"]) for (const theme of Object.values(THEMES)) for (const type of TYPES) for (const look of LOOKS) for (const picture of [undefined, "f1"]) {
+    const colors = themeColors(theme, accent), styled = applyLook(make(type, picture ? { image_file_id: picture } : {}), look, theme, colors), drawn = { ...styled, image_url: picture } as PageSection;
+    const places = [sectionPlace(drawn, theme, colors), wordsPlace(drawn, theme, colors), ...(styled.items ?? []).map((_, index) => cardBox(drawn, index, theme, colors).place), ...(type === "signup" ? [formBox(drawn, theme, colors).place] : [])];
+    for (const { behind, on } of places) for (const [name, ratio] of [...(["ink", "muted", "accent"] as const).map((key) => [key, contrastOn(on[key], behind)] as const), ["button", contrast(on.on_accent, on.accent)] as const]) { checked += 1; if (ratio < READS) low.push(`${theme.key} ${accent} ${type} ${look}: ${name} ${ratio.toFixed(2)}`); }
+    // The theme's accent bands and first card draw some text half transparent, so a look never leaves them to the theme.
+    if ((type === "hero" && ["bold", "warm"].includes(theme.key) && !picture) || (type === "why" && theme.key === "bold")) expect(styled.style?.background).toBeDefined();
+  }
+  expect(low).toEqual([]);
+  expect(checked).toBeGreaterThan(10000);
+});
+
+it("applies a look as ordinary style fields, keeping words, pictures, layout and coloured words", () => {
+  const [theme, colors] = clean, photo = { background: { kind: "image" as const, image_file_id: "f1", overlay: "ink" as const, overlay_opacity: 40 } };
+  const why = make("why", { title_rich: marked("Why", { type: "color", attrs: { color: "accent" } }), style: { spacing: "roomy", text_color: "#ff0000" }, cards: { columns: 3, background: "#123456", border: "strong", border_color: "ink" } });
+  expect(applyLook(why, "dark", theme, colors)).toEqual({ ...why, style: { spacing: "roomy", background: { kind: "color", color: "ink" } }, cards: { columns: 3, border: "strong" } });
+  // A picture stays, under the look's colour.
+  expect(applyLook(make("about", { style: photo }), "accent", theme, colors).style).toEqual({ background: { ...photo.background, overlay: "accent" } });
+  expect(applyLook(make("hero", { buttons: { primary: { label: "Join", color: "#ff0000" }, secondary: { color: "ink" } } }), "accent", theme, colors).buttons).toEqual({ primary: { label: "Join" } });
+  expect([applyLook(why, "accent", theme, colors).cards, applyLook(make("faq"), "accent", theme, colors).cards]).toEqual([{ columns: 3, background: "bg", border: "strong" }, undefined]);
+  expect(applyLook(make("signup"), "dark", theme, colors)).toMatchObject({ style: { background: { color: "ink" } }, form: { background: "bg" } });
+  // What the theme does already stores nothing, and choosing the current look changes nothing.
+  for (const [type, look] of [["about", "tinted"], ["why", "plain"], ["signup", "plain"]] as const) { expect(lookOf(make(type), theme, colors)).toBe(look); expect(applyLook(applyLook(make(type), "dark", theme, colors), look, theme, colors)).toEqual(make(type)); }
+  for (const type of TYPES) for (const [on, tones] of themes) for (const look of LOOKS) expect(lookOf(applyLook(make(type), look, on, tones), on, tones)).toBe(look);
+  expect([lookOf(make("hero"), THEMES.bold, themeColors(THEMES.bold, "#2563eb")), lookOf(make("why"), THEMES.dark, themeColors(THEMES.dark, "#2563eb"))]).toEqual(["accent", "plain"]);
+  expect(lookOf({ ...why, style: { background: { kind: "color", color: "ink" } } }, theme, colors)).toBeUndefined();
+});
+
+it("follows a brand colour everywhere, and leaves its value behind when it is removed", () => {
+  const sun = { id: "sun", name: "Sun", color: "#ffb300" }, sea = { id: "sea", name: "Sea", color: "#004466" }, ref: Color = "brand:sun";
+  const draft: Draft = { theme: "clean", accent: "#2563eb", logo_file_id: null, palette: [sun, sea], sections: [
+    make("hero", { title: "brand:sun", title_rich: marked("brand:sun", { type: "bold" }, { type: "highlight", attrs: { color: ref } }), buttons: { primary: { label: "brand:sun", color: ref } } }),
+    make("why", { enabled: false, style: { background: { kind: "gradient", from: ref, to: "brand:sea", angle: 90 } }, cards: { border_color: ref }, items: [items[0], { ...items[1], text_rich: marked("Second", { type: "color", attrs: { color: ref } }) }] }),
+    make("signup", { form: { button_color: "brand:sea" } }),
+  ] };
+  const { colors, style } = pageLook(draft);
+  expect([colorHex(ref, colors), (style as Record<string, string>)["--tp-theme-brand-sun"]]).toEqual(["#ffb300", "#ffb300"]);
+  // Automatic text colours and the contrast check know what the colour is.
+  expect(sectionPlace(drawnSection({ ...make("about"), style: { background: { kind: "color", color: "brand:sea" } } }, []), THEMES.clean, colors).on.ink).toBe("#ffffff");
+  expect(problems(make("about", { title_rich: marked("A", { type: "color", attrs: { color: ref } }) }), THEMES.clean, colors)).toMatchObject([{ name: "Words in the heading" }]);
+  expect(brandUses(draft, sun)).toEqual([{ section: "brand:sun", parts: ["heading", "main button"] }, { section: "Heading", parts: ["background", "cards", "reason 2"] }]);
+  const after = removeBrandColor(draft, sun);
+  expect(after.palette).toEqual([sea]);
+  // Words that only look like a reference are words.
+  expect(after.sections[0]).toEqual({ ...draft.sections[0], title_rich: marked("brand:sun", { type: "bold" }, { type: "highlight", attrs: { color: "#ffb300" } }), buttons: { primary: { label: "brand:sun", color: "#ffb300" } } });
+  expect(after.sections[1]).toMatchObject({ style: { background: { from: "#ffb300", to: "brand:sea" } }, cards: { border_color: "#ffb300" } });
+  expect(JSON.stringify(after.sections[1])).not.toContain("brand:sun"); expect(after.sections[2]).toBe(draft.sections[2]);
+  expect(removeBrandColor(after, sea)).not.toHaveProperty("palette");
+  // A style copied before the colour went, and text pasted from another page, never bring back a name nobody knows.
+  expect(keepColors(make("about", { style: { text_color: ref } }), pageLook(after).colors, colors).style).toEqual({ text_color: "#ffb300" });
+  const pasted = marked("Hi", { type: "bold" }, { type: "color", attrs: { color: "brand:other" } });
+  expect(writeText(after, "hero.title", pasted).sections[0].title_rich).toEqual(marked("Hi", { type: "bold" }));
+  expect(writeText(after, "hero.title", marked("Hi", { type: "color", attrs: { color: "brand:sea" } })).sections[0].title_rich).toEqual(marked("Hi", { type: "color", attrs: { color: "brand:sea" } }));
+  const next = newBrandColor([{ ...sun, name: "Brand colour 1" }], "#112233");
+  expect(next).toEqual({ id: expect.stringMatching(/^[a-z0-9-]{3,40}$/), name: "Brand colour 2", color: "#112233" });
+});
+
+it("puts the page's own fonts, size and corners over the theme's, and changes nothing without them", () => {
+  for (const theme of Object.values(THEMES)) {
+    const { theme: same, style } = pageLook({ theme: theme.key, accent: "#2563eb" });
+    expect(same).toEqual(theme); expect(style).not.toHaveProperty("--tp-scale");
+    expect(style).toMatchObject({ "--tp-radius": theme.radius, "--tp-pill": theme.key === "bold" ? "0px" : "999px", "--tp-field-radius": theme.key === "bold" ? "0px" : "10px" });
+  }
+  const { theme, style } = pageLook({ theme: "bold", accent: "#2563eb", page_style: { heading_font: "serif", body_font: "technical", base_size: "l", radius: "soft" } });
+  expect(theme).toMatchObject({ heading: FONTS.serif.css, body: FONTS.technical.css, radius: "12px" });
+  expect(style).toMatchObject({ fontFamily: FONTS.technical.css, "--tp-scale": 1.125, "--tp-radius": "12px", "--tp-pill": "10px", "--tp-field-radius": "10px" });
+  // Corners set on one element still win.
+  const box = (over: Partial<DraftSection>) => cardBox(make("why", over) as PageSection, 1, theme, clean[1]).style.borderRadius;
+  expect([box({}), box({ cards: { radius: "round" } })]).toEqual(["12px", "28px"]);
+  expect(formBox(make("signup", { form: { radius: "square" } }), theme, clean[1]).style).toMatchObject({ borderRadius: "0px", "--tp-field-radius": "0px" });
+});
+
+it("keeps a shared step whole across places, and other changes apart", () => {
+  const step = hold();
+  expect([groupAt(step, "hero"), groupAt("typing", "hero.title"), groupAt(undefined, "hero")]).toEqual([step, "typing:hero.title", undefined]);
 });

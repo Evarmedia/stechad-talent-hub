@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { partMark, useEditing } from "./pageContext";
-import { CORNERS, EDGE, backgroundCss, buttonBox, edgeClip, edgeOf, focalCss, type ButtonKey, type Edge, type Look } from "./sectionStyles";
-import { colorVars, tpButton, tpGhost, tpTextButton } from "./themes";
+import { EDGE, backgroundCss, buttonBox, edgeClip, edgeOf, focalCss, type ButtonKey, type Edge, type Look } from "./sectionStyles";
+import { CORNERS, colorVars, tpButton, tpGhost, tpTextButton } from "./themes";
 import type { PageSection } from "./api";
 
 // The parts every section type is built from: its frame, pictures and buttons, each with its own style options.

@@ -15,10 +15,10 @@ import { readableAccent } from "./themes";
 
 // A small in-memory backend: one published page, its open role, and a person who may join.
 type Org = { organization_id: string; name: string; slug: string; membership_role: string; talent_pool: { status: string; interested_job_id: string | null; can_leave?: boolean } | null };
-let server: { form?: object; published: boolean; verified: boolean; organizations: Org[]; approval: boolean; calls: { method: string; url: string; organization?: string; form?: Record<string, string> }[] };
+let server: { form?: object; design?: object; published: boolean; verified: boolean; organizations: Org[]; approval: boolean; calls: { method: string; url: string; organization?: string; form?: Record<string, string> }[] };
 const page = (theme = "dark") => ({
   organization: { name: "Kora Studio", slug: "kora" }, hide_from_search: true, published_at: "2026-12-13T10:00:00Z",
-  content: { theme, accent: "#2dd4bf", logo_url: null, sections: [
+  content: { theme, accent: "#2dd4bf", ...server.design, logo_url: null, sections: [
     { id: "hero", type: "hero", title: "Work with Kora Studio", body: "Join our **talent pool**.", image_url: null },
     { id: "roles", type: "roles", title: "Open roles" },
     { id: "signup", type: "signup", title: "Join our talent pool", body: "It takes two minutes.", ...(server.form ? { form: server.form } : {}) },
@@ -210,4 +210,19 @@ it("gives the sign-up form its own colours, on the page and on a job's page", as
   unmount();
   show("/talent/kora/jobs/job-1");
   expect(await screen.findByRole("complementary", { name: "Join the talent pool to apply" })).toHaveStyle(look);
+});
+
+it("carries the page's fonts, text size, corners and brand colours to the page, its form and a job's page", async () => {
+  server.design = { palette: [{ id: "sun", name: "Sun", color: "#fca311" }], page_style: { heading_font: "serif", body_font: "friendly", base_size: "l", radius: "square" } };
+  server.form = { button_color: "brand:sun", radius: "round" };
+  const root = () => document.querySelector<HTMLElement>(".tp")!, look = { "--tp-scale": "1.125", "--tp-pill": "0px", "--tp-field-radius": "0px", "--tp-theme-brand-sun": "#fca311" };
+  const { unmount } = show();
+  const title = await screen.findByRole("heading", { level: 1 });
+  expect(root()).toHaveStyle(look); expect(root().style.fontFamily).toContain("TP Friendly"); expect(title.style.fontFamily).toContain("TP Serif");
+  // The form names the brand colour, and its own corners win.
+  expect((await screen.findByRole("button", { name: "Continue with Google" })).closest("[style*='--tp-button']")).toHaveStyle({ "--tp-button": "#fca311", "--tp-field-radius": "18px", borderRadius: "28px" });
+  unmount();
+  show("/talent/kora/jobs/job-1");
+  expect(await screen.findByRole("complementary", { name: "Join the talent pool to apply" })).toHaveStyle({ "--tp-button": "#fca311" });
+  expect(root()).toHaveStyle(look); expect(screen.getByRole("heading", { level: 1 }).style.fontFamily).toContain("TP Serif");
 });

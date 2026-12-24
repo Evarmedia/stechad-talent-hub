@@ -1,6 +1,6 @@
-import { useId, type ReactNode } from "react";
+import { Fragment, useId, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ClipboardPaste, Copy, CopyPlus, Image, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@stechad/ui/accordion";
+import { Accordion } from "@stechad/ui/accordion";
 import { Button } from "@stechad/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@stechad/ui/dropdown-menu";
 import { Input } from "@stechad/ui/input";
@@ -9,13 +9,13 @@ import { ToggleGroup, ToggleGroupItem } from "@stechad/ui/toggle-group";
 import type { PageSection } from "../api";
 import { textKey, type Part } from "../pageContext";
 import type { Color } from "../richDoc";
-import { backgroundCss, buttonBox, cardBorder, cardBox, cardColumns, formBox, heroLayout, placeOn, sectionPlace, wordsPlace, type Background, type ButtonKey, type ButtonStyle, type Radius, type Styles } from "../sectionStyles";
+import { backgroundCss, buttonBox, cardBorder, cardBox, cardColumns, formBox, heroLayout, placeOn, sectionPlace, wordsPlace, type Background, type ButtonKey, type ButtonStyle, type Styles } from "../sectionStyles";
 import { READS, contrastOn, luminance, mix, type Colors, type Theme } from "../themes";
 import { ContrastNote } from "./ColorPicker";
-import { Choice, ColorField, FocalField, Help, ImageField, RangeField, type ChooseImage } from "./controls";
+import { Choice, ColorField, FocalField, Fold, Help, ImageField, RangeField, type ChooseImage } from "./controls";
 import { LIMITS, SECTION_LABELS, drawnSection, imageUrl, itemNoun, move, type DraftItem, type DraftSection, type MediaFile } from "./model";
-import { choices } from "./optionPictures";
-import { fixContrast, hardToRead, isStyled, partsOf, put, resetStyles } from "./styling";
+import { choices, cornersOf } from "./optionPictures";
+import { LOOKS, applyLook, fixContrast, hardToRead, isStyled, lookOf, partsOf, put, resetStyles, type LookName } from "./styling";
 
 // Draws the live field for one text of the page; the editor supplies it.
 export type TextField = (key: string) => ReactNode;
@@ -24,8 +24,6 @@ export type PanelGroup = "content" | "background" | "layout" | Part;
 type Change = (section: DraftSection, group?: string) => void;
 type Props = { section: DraftSection; drawn: PageSection; theme: Theme; colors: Colors; media: MediaFile[]; choose: ChooseImage; onChange: Change };
 const iconButton = "inline-flex h-8 w-8 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main disabled:opacity-30";
-// The option a theme's own corners are closest to.
-const cornersOf = (radius: string): Radius => (parseFloat(radius) === 0 ? "square" : parseFloat(radius) < 18 ? "soft" : "round");
 const setter = <G extends keyof Styles>({ section, onChange }: Props, group: G) => <K extends keyof NonNullable<Styles[G]>>(key: K, value: NonNullable<Styles[G]>[K] | undefined, undoGroup?: string) =>
   onChange(put(section, group, put(section[group] as NonNullable<Styles[G]>, key, value) as DraftSection[G])!, undoGroup);
 
@@ -108,13 +106,14 @@ function ImageFields(props: Props) {
     {section.type === "text_image" && <Choice label="Side" value={section.image_side || "right"} options={choices.side} onChange={(side) => { if (side) onChange({ ...section, image_side: side }); }} />}
     {section.image_file_id && <>
       <Choice label="Shape" value={style?.shape} theme={layout === "photo" ? undefined : layout === "stacked" || layout === "centered" ? "wide" : "landscape"} options={choices.shape} onChange={(value) => set("shape", value)} />
-      <Choice label="Corners" value={style?.radius} theme={layout === "stacked" ? "square" : cornersOf(theme.radius)} options={choices.corners} onChange={(value) => set("radius", value)} />
+      <Choice label="Corners" value={style?.radius} theme={layout === "stacked" && !theme.corners ? "square" : cornersOf(theme.radius)} options={choices.corners} onChange={(value) => set("radius", value)} />
       {url && <FocalField url={url} value={style?.focal} onChange={(focal, group) => set("focal", focal, group)} />}
       <div><Label htmlFor={id}>Alt text</Label><Input id={id} data-draft-text className="mt-1" maxLength={200} value={style?.alt ?? ""} onChange={(event) => set("alt", event.target.value || undefined, "alt")} />
         <Help>Says what the picture shows, for people who can't see it.{section.type === "hero" ? " Left empty, it says your organization at work." : ""}</Help></div></>}
   </>;
 }
 
+const buttonCorners = (theme: Theme) => theme.corners ?? (theme.radius === "0px" ? "square" : "round");
 const WORDING: Record<ButtonKey, string> = { primary: "Join our talent pool", secondary: "See open roles" };
 function ButtonFields({ which, ...props }: Props & { which: ButtonKey }) {
   const { section, drawn, theme, colors, onChange } = props, button = section.buttons?.[which], id = useId();
@@ -127,7 +126,7 @@ function ButtonFields({ which, ...props }: Props & { which: ButtonKey }) {
       <div><Label htmlFor={id}>Wording</Label><Input id={id} data-draft-text className="mt-1" maxLength={60} value={button?.label ?? ""} placeholder={WORDING[which]} onChange={(event) => set("label", event.target.value.trim() ? event.target.value : undefined, `${which}-label`)} /></div>
       <Choice label="Style" value={button?.variant} theme={which === "primary" ? "filled" : "outline"} options={choices.variant} onChange={(value) => set("variant", value)} />
       <ColorField label="Colour" value={button?.color} auto={which === "secondary" && variant === "outline" ? place.on.ink : place.on.accent} against={behind} colors={colors} onChange={(color, group) => set("color", color, group)} />
-      {variant !== "text" && <Choice label="Shape" value={button?.shape} theme={theme.radius === "0px" ? "square" : "round"} options={choices.corners} onChange={(value) => set("shape", value)} />}</>}
+      {variant !== "text" && <Choice label="Shape" value={button?.shape} theme={buttonCorners(theme)} options={choices.corners} onChange={(value) => set("shape", value)} />}</>}
   </>;
 }
 
@@ -154,8 +153,26 @@ function FormFields(props: Props) {
     <ColorField label="Border colour" value={form?.border_color} auto={now.on.line} colors={colors} onChange={(color, group) => set("border_color", color, group)} />
     <Choice label="Corners" value={form?.radius} theme={cornersOf(theme.radius)} options={choices.corners} onChange={(value) => set("radius", value)} />
     <ColorField label="Button colour" value={button} auto={now.on.accent} against={buttonBox({ color: button }, "primary", now, colors).behind} colors={colors} onChange={(color, group) => set("button_color", color, group)} />
-    <Choice label="Button shape" value={form?.button_shape} theme={theme.radius === "0px" ? "square" : "round"} options={choices.corners} onChange={(value) => set("button_shape", value)} />
+    <Choice label="Button shape" value={form?.button_shape} theme={buttonCorners(theme)} options={choices.corners} onChange={(value) => set("button_shape", value)} />
   </>;
+}
+
+// A look as it would come out in this section: its background, its text, and the element it has.
+const LOOK_NAMES: Record<LookName, string> = { plain: "Plain", tinted: "Tinted", accent: "Accent", dark: "Dark" };
+function LookPicture({ drawn, theme, colors }: Pick<Props, "drawn" | "theme" | "colors">) {
+  const { on } = wordsPlace(drawn, theme, colors), item = drawn.items && cardBox(drawn, 1, theme, colors), form = drawn.type === "signup";
+  const words = <><span className="block text-sm font-semibold leading-none" style={{ color: on.ink, fontFamily: theme.heading }}>Aa</span><span className="mt-1 block h-[3px] w-4/5 rounded-full" style={{ background: on.muted }} /></>;
+  const box = (background: string, line = background) => <span className="h-3 flex-1 rounded-[2px] border" style={{ background, borderColor: line }} />, accent = <span className="mt-1.5 block h-2 w-1/2 rounded-[2px]" style={{ background: on.accent }} />;
+  return <span aria-hidden className="block h-12 w-full overflow-hidden rounded border border-black/15 p-1.5 text-left" style={{ background: sectionPlace(drawn, theme, colors).behind[0] }}>
+    {form ? <span className="mx-auto -mb-1 block h-full w-4/5 rounded-[2px] px-1 pt-1" style={{ background: wordsPlace(drawn, theme, colors).behind[0] }}>{words}{accent}</span>
+      : <>{words}{item ? <span className="mt-1.5 flex gap-1">{[0, 1].map((n) => <Fragment key={n}>{box(item.place.behind[0], item.line)}</Fragment>)}</span> : accent}</>}</span>;
+}
+function Looks({ section, drawn, theme, colors, onChange }: Props) {
+  const now = lookOf(section, theme, colors), id = useId();
+  return <div className="pb-3 pt-2"><p id={id} className="mb-1.5 text-sm font-semibold">Look</p>
+    <div role="group" aria-labelledby={id} className="grid grid-cols-4 gap-1.5">{LOOKS.map((look) => { const next = applyLook(section, look, theme, colors);
+      return <button key={look} type="button" aria-label={`${LOOK_NAMES[look]} look`} aria-pressed={look === now} onClick={() => { if (look !== now) onChange(next); }} className={`min-w-0 rounded-md border p-1 text-[11px] leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${look === now ? "border-primary bg-primary/5 font-medium text-primary" : "border-border bg-background text-text-muted hover:bg-muted hover:text-text-main"}`}>
+        <LookPicture drawn={{ ...drawnSection(next, []), image_url: drawn.image_url }} theme={theme} colors={colors} /><span className="mt-1 block">{LOOK_NAMES[look]}</span></button>; })}</div></div>;
 }
 
 const PART_LABELS: Record<Part, string> = { image: "Picture", primary: "Main button", secondary: "Second button", cards: "Cards", form: "Form" };
@@ -164,11 +181,8 @@ export default function SectionPanel({ text, group, onGroup, copied, onCopy, onP
   text: TextField; group: PanelGroup | ""; onGroup: (group: PanelGroup | "") => void; copied: boolean; onCopy: () => void; onPaste: () => void; onDuplicate?: () => void;
 }) {
   const { section, theme, colors, media, onChange } = props, find = (row: DraftSection) => hardToRead(row, drawnSection(row, media), theme, colors), problems = find(section), fixable = problems.some(({ fix }) => fix);
-  const row = (key: PanelGroup, title: string, changed: boolean, fields: ReactNode, part?: Part) => <AccordionItem key={key} value={key} data-group={key} className="-mx-1">
-    <AccordionTrigger className="rounded-sm border-0 bg-transparent px-1 py-3 text-left text-sm font-semibold text-text-main hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-      <span className="flex items-center gap-2">{title}{changed && <><span aria-hidden title="Changed from the theme" className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="sr-only">, changed from the theme</span></>}</span></AccordionTrigger>
-    <AccordionContent className="space-y-4 px-1">{fields}
-      {part && changed && <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => onChange(resetStyles(section, part))}><RotateCcw className="h-4 w-4" aria-hidden />Reset styles to theme</Button>}</AccordionContent></AccordionItem>;
+  const row = (key: PanelGroup, title: string, changed: boolean, fields: ReactNode, part?: Part) => <Fold key={key} name={key} title={title} changed={changed}>{fields}
+    {part && changed && <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => onChange(resetStyles(section, part))}><RotateCcw className="h-4 w-4" aria-hidden />Reset styles to theme</Button>}</Fold>;
   const { background, text_color, ...layout } = section.style ?? {};
   return <div>
     <div className="flex h-7 items-center justify-between pr-8"><h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">{SECTION_LABELS[section.type]}</h2>
@@ -179,6 +193,7 @@ export default function SectionPanel({ text, group, onGroup, copied, onCopy, onP
           <DropdownMenuItem disabled={!copied} onSelect={onPaste}><ClipboardPaste className="mr-2 h-4 w-4" aria-hidden />Paste style</DropdownMenuItem>
           <DropdownMenuItem disabled={!isStyled(section)} onSelect={() => onChange(resetStyles(section))}><RotateCcw className="mr-2 h-4 w-4" aria-hidden />Reset styles to theme</DropdownMenuItem>
         </DropdownMenuContent></DropdownMenu></div>
+    <Looks {...props} />
     <Accordion type="single" collapsible value={group} onValueChange={(next) => onGroup(next as PanelGroup | "")}>
       {row("content", "Content", false, <ContentFields {...props} text={text} />)}
       {partsOf(section.type).map((part) => row(part, part === "cards" ? itemsLabel(section) : PART_LABELS[part], isStyled(section, part),

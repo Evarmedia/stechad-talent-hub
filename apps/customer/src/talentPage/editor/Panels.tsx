@@ -1,31 +1,69 @@
-import { useId, useState, type DragEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Accordion } from "@stechad/ui/accordion";
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import { getErrorMessage } from "@stechad/platform-client/errors";
-import { THEMES, readableAccent, themeColors, type ThemeKey } from "../themes";
+import { FONTS, THEMES, pageLook, readableAccent, type BrandEntry, type Font, type PageStyle, type ThemeKey } from "../themes";
 import { ContrastNote, HexField } from "./ColorPicker";
-import { Help, ImageField, type ChooseImage } from "./controls";
+import { Choice, Fold, Help, ImageField, type ChooseImage } from "./controls";
 import { ADDABLE, LIMITS, SECTION_LABELS, drawnSection, move, newSection, pageApi, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
-import { fixContrast, hardToRead, isStyled } from "./styling";
+import { choices, cornerChoices, fontChoices } from "./optionPictures";
+import { applyLook, brandUses, fixContrast, hardToRead, isStyled, lookOf, newBrandColor, put, removeBrandColor } from "./styling";
 
 const iconButton = "inline-flex h-8 w-8 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main disabled:opacity-30";
 const Group = ({ title, children }: { title: string; children: ReactNode }) => <section className="space-y-4"><h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">{title}</h3>{children}</section>;
 
-export function DesignFields({ draft, onChange, media, choose, onReset }: { draft: Draft; onChange: (draft: Draft, group?: string) => void; media: MediaFile[]; choose: ChooseImage; onReset: () => void }) {
-  const theme = THEMES[draft.theme];
+type DesignProps = { draft: Draft; onChange: (draft: Draft, group?: string) => void };
+// Heading and body fonts that go well together, each drawn in itself. The first is the theme's own.
+const PAIRS: [heading?: Font, body?: Font][] = [[], ["montserrat", "inter"], ["serif", "inter"], ["inter", "serif"], ["friendly", "friendly"], ["condensed", "inter"], ["technical", "inter"], ["serif", "friendly"]];
+function PageStyleFields({ draft, onChange }: DesignProps) {
+  const own = THEMES[draft.theme], style = draft.page_style;
+  const set = <K extends keyof PageStyle>(from: PageStyle | undefined, key: K, value: PageStyle[K] | "theme") => put(from, key, value === "theme" ? undefined : value as PageStyle[K]);
+  const change = (page_style: PageStyle | undefined) => onChange(put(draft, "page_style", page_style)!);
+  const font = (key: "heading_font" | "body_font", label: string, theme: string, weight: number) => <Choice label={label} value={style?.[key] as Font | "theme" | undefined} theme="theme" options={fontChoices(theme, weight)} columns={4} onChange={(value) => change(set(style, key, value))} />;
+  return <><Fold name="fonts" title="Fonts" changed={Boolean(style?.heading_font || style?.body_font)}>
+    <div role="group" aria-label="Font pairs" className="grid grid-cols-2 gap-2">{PAIRS.map(([heading, body]) => { const on = style?.heading_font === heading && style?.body_font === body;
+      return <button key={`${heading}-${body}`} type="button" aria-pressed={on} onClick={() => change(set(set(style, "heading_font", heading), "body_font", body))} className={`min-w-0 rounded-md border px-2.5 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border bg-background hover:bg-muted"}`}>
+        <span className="block truncate text-base font-semibold leading-snug" style={{ fontFamily: heading ? FONTS[heading].css : own.heading }}>{heading ? FONTS[heading].name : `${own.name} theme`}</span>
+        <span className="block truncate text-xs text-text-muted" style={{ fontFamily: body ? FONTS[body].css : own.body }}>{!body ? "Its own fonts" : body === heading ? "for everything" : `with ${FONTS[body].name} text`}</span></button>; })}</div>
+    {font("heading_font", "Heading font", own.heading, 600)}{font("body_font", "Text font", own.body, 400)}</Fold>
+  <Fold name="page" title="Text size and corners" changed={Boolean(style?.base_size || style?.radius)}>
+    <Choice label="Text size" value={style?.base_size} theme="m" options={choices.size} onChange={(value) => change(set(style, "base_size", value))} />
+    <Choice label="Corners" value={style?.radius as NonNullable<PageStyle["radius"]> | "theme" | undefined} theme="theme" options={cornerChoices(own.radius)} onChange={(value) => change(set(style, "radius", value))} />
+    <Help>For the whole page. Corners set on a picture, button, card or form stay as they are.</Help></Fold></>;
+}
+function BrandFields({ draft, onChange, onRemove }: DesignProps & { onRemove: (entry: BrandEntry) => void }) {
+  const palette = draft.palette ?? [], change = (id: string, values: Partial<BrandEntry>, group?: string) => onChange({ ...draft, palette: palette.map((entry) => (entry.id === id ? { ...entry, ...values } : entry)) }, group);
+  // Focus goes to a new colour's name, and back to the button when a colour is removed.
+  const [fresh, setFresh] = useState(""), add = useRef<HTMLButtonElement>(null);
+  return <Fold name="brand" title="Brand colours" changed={false}>
+    <Help>Your own colours, offered in every colour picker. Changing one here changes it everywhere it's used.</Help>
+    {palette.length > 0 && <ul className="space-y-3">{palette.map((entry, index) => { const name = entry.name.trim() || `brand colour ${index + 1}`;
+      return <li key={entry.id} className="space-y-2 rounded-md border border-border p-2.5">
+        <div className="flex items-center gap-1"><Input data-draft-text aria-label={`Name of brand colour ${index + 1}`} aria-invalid={!entry.name.trim()} autoFocus={entry.id === fresh} className="h-9" maxLength={LIMITS.brandName} value={entry.name} placeholder="Name" onFocus={(event) => { if (entry.id === fresh) { event.target.select(); setFresh(""); } }} onChange={(event) => change(entry.id, { name: event.target.value }, `name-${entry.id}`)} />
+          <button type="button" className={iconButton} aria-label={`Remove ${name}`} onClick={() => { onRemove(entry); if (!brandUses(draft, entry).length) add.current?.focus(); }}><Trash2 className="h-4 w-4" aria-hidden /></button></div>
+        <HexField label={name} value={entry.color} onChange={(color, group) => change(entry.id, { color }, group)} /></li>; })}</ul>}
+    {palette.length < LIMITS.palette ? <Button ref={add} data-add-color type="button" size="sm" variant="outline" onClick={() => { const entry = newBrandColor(palette, readableAccent(draft.accent, "#ffffff").value); setFresh(entry.id); onChange({ ...draft, palette: [...palette, entry] }); }}><Plus className="h-4 w-4" aria-hidden />Add colour</Button>
+      : <Help>That's all {LIMITS.palette}. Remove one to add another.</Help>}</Fold>;
+}
+
+export function DesignFields({ draft, onChange, media, choose, onReset, onRemoveColor }: DesignProps & { media: MediaFile[]; choose: ChooseImage; onReset: () => void; onRemoveColor: (entry: BrandEntry) => void }) {
+  const { theme, colors } = pageLook(draft);
   // A new theme or accent puts new colours behind the ones people chose, so say which sections that hurts.
-  const find = (section: DraftSection) => hardToRead(section, drawnSection(section, media), theme, themeColors(theme, draft.accent));
+  const find = (section: DraftSection) => hardToRead(section, drawnSection(section, media), theme, colors);
   const problems = draft.sections.map((section) => ({ section, found: find(section) })).filter(({ found }) => found.length);
   const fix = () => onChange({ ...draft, sections: draft.sections.map((section) => fixContrast(section, find)) });
   const shown = readableAccent(draft.accent, theme.bg);
   const accentId = useId();
+  // The Dark look takes a different colour on the Dark theme, so sections that have it keep it.
+  const setTheme = (key: ThemeKey) => { const next = pageLook({ ...draft, theme: key }); onChange({ ...draft, theme: key, sections: draft.sections.map((section) => (lookOf(section, theme, colors) === "dark" ? applyLook(section, "dark", next.theme, next.colors) : section)) }); };
   return <Group title="Design">
     {problems.length > 0 && <ContrastNote onFix={problems.some(({ found }) => found.some((row) => row.fix)) ? fix : undefined}><p><span className="font-semibold">Hard to read</span> with these colours: something you coloured in {problems.map(({ section }) => section.title || SECTION_LABELS[section.type]).join(", ")}.</p></ContrastNote>}
     <fieldset><legend className="text-sm font-medium">Theme</legend>
       <div className="mt-2 grid grid-cols-1 gap-2">{(Object.keys(THEMES) as ThemeKey[]).map((key) => { const t = THEMES[key]; const on = key === draft.theme;
-        return <button key={key} type="button" aria-pressed={on} onClick={() => onChange({ ...draft, theme: key })} className={`flex items-center gap-3 rounded-md border p-2 text-left text-sm ${on ? "border-primary ring-1 ring-primary" : "border-border"}`}>
+        return <button key={key} type="button" aria-pressed={on} onClick={() => setTheme(key)} className={`flex items-center gap-3 rounded-md border p-2 text-left text-sm ${on ? "border-primary ring-1 ring-primary" : "border-border"}`}>
           <span aria-hidden className="flex h-9 w-12 shrink-0 items-end gap-0.5 overflow-hidden rounded border p-1" style={{ background: t.bg, borderColor: t.line }}><span className="h-2 w-5 rounded-sm" style={{ background: readableAccent(draft.accent, t.bg).value }} /><span className="h-4 w-3 rounded-sm" style={{ background: t.ink, opacity: 0.7 }} /></span>
           <span className="font-medium" style={{ fontFamily: t.heading }}>{t.name}</span></button>; })}</div></fieldset>
     <div><Label htmlFor={accentId}>Accent colour</Label>
@@ -33,8 +71,9 @@ export function DesignFields({ draft, onChange, media, choose, onReset }: { draf
       {shown.adjusted && <Help>Shown as {shown.value} on this theme so text stays readable.</Help>}</div>
     <ImageField label="Logo" fileId={draft.logo_file_id} media={media} choose={choose} onChange={(logo_file_id) => onChange({ ...draft, logo_file_id })} />
     {!draft.logo_file_id && <Help>Without a logo, your organization's name is shown.</Help>}
-    <div><Button type="button" size="sm" variant="outline" disabled={!draft.sections.some((section) => isStyled(section))} onClick={onReset}><RotateCcw className="h-4 w-4" aria-hidden />Reset styles to theme</Button>
-      <Help>Takes every section back to how the theme draws it. Words and pictures stay.</Help></div>
+    <Accordion type="single" collapsible className="border-t border-border"><PageStyleFields draft={draft} onChange={onChange} /><BrandFields draft={draft} onChange={onChange} onRemove={onRemoveColor} /></Accordion>
+    <div><Button type="button" size="sm" variant="outline" disabled={!draft.page_style && !draft.sections.some((section) => isStyled(section))} onClick={onReset}><RotateCcw className="h-4 w-4" aria-hidden />Reset styles to theme</Button>
+      <Help>Takes the page and every section back to how the theme draws them. Words, pictures and brand colours stay.</Help></div>
   </Group>;
 }
 

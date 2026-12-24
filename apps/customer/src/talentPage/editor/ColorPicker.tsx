@@ -1,12 +1,13 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { TriangleAlert } from "lucide-react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Plus, TriangleAlert } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@stechad/ui/popover";
-import type { Color, ThemeColor } from "../richDoc";
-import { READS, colorHex, contrastOn, isHex, readableOn, type Colors } from "../themes";
+import { isHex, type Color, type ThemeColor } from "../richDoc";
+import { READS, colorHex, contrastOn, readableOn, type Colors } from "../themes";
 import { hold } from "./history";
-import { COLOR_NAMES } from "./model";
+import { COLOR_NAMES, LIMITS, brandRef } from "./model";
+import { PaletteContext } from "./palette";
 
 // Says a colour is hard to read, with one click to correct it. It never stops anyone from publishing.
 export function ContrastNote({ children, onFix }: { children: ReactNode; onFix?: () => void }) {
@@ -28,23 +29,30 @@ export function HexField({ id, value, label, onChange }: { id?: string; value: s
   </div>;
 }
 
-// The one colour picker: theme colours by reference, then a custom one. `against` holds what it must read on.
+const SWATCHES = "grid grid-cols-7 gap-1";
+// The one colour picker: theme and brand colours by reference, then a custom one. `against` holds what it must read on.
 export default function ColorPicker({ label, value, start, onChange, colors, against, trigger, offset, clear = "Remove colour", onClosed }: {
   label: string; value?: Color; colors: Colors; against?: string[]; trigger: ReactNode; offset?: number; onClosed?: () => void;
   // `start` is what a custom colour begins from; `clear` names the way back to no colour, null where one is needed.
   start?: string; clear?: string | null; onChange: (color: Color | undefined, group?: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const heading = useId();
+  const heading = useId(), brand = useId();
+  const { palette, add } = useContext(PaletteContext), [added, setAdded] = useState<Color>();
   const hex = value && colorHex(value, colors), ratio = hex && against ? contrastOn(hex, against) : READS, better = hex && against ? readableOn(hex, against) : "";
   const choose = (color: Color | undefined) => { onChange(color); onClosed?.(); setOpen(false); };
-  return <Popover open={open} onOpenChange={setOpen}>
+  const swatch = (color: Color, name: string, spoken: string) => <button key={color} type="button" title={`${name}, ${colorHex(color, colors)}`} aria-label={spoken} aria-pressed={value === color} autoFocus={color === added} onClick={() => choose(color)}
+    className={`h-7 w-7 rounded-full border border-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${value === color ? "ring-2 ring-primary ring-offset-2" : ""}`} style={{ background: colorHex(color, colors) }} />;
+  const addable = add && value && isHex(value) && palette.length < LIMITS.palette && !palette.some(({ color }) => color === value.toLowerCase());
+  return <Popover open={open} onOpenChange={(next) => { setAdded(undefined); setOpen(next); }}>
     <PopoverTrigger asChild>{trigger}</PopoverTrigger>
     <PopoverContent data-text-tools sideOffset={offset} align={onClosed ? "center" : "end"} aria-labelledby={heading} className="w-64 space-y-3 p-3" onCloseAutoFocus={onClosed ? (event) => { event.preventDefault(); onClosed(); } : undefined}>
       <h2 id={heading} className="text-sm font-semibold">{label}</h2>
-      <div role="group" aria-label="Theme colours" className="grid grid-cols-7 gap-1">{(Object.keys(COLOR_NAMES) as ThemeColor[]).map((key) => <button key={key} type="button" title={COLOR_NAMES[key]} aria-label={COLOR_NAMES[key]} aria-pressed={value === key} onClick={() => choose(key)}
-        className={`h-7 w-7 rounded-full border border-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${value === key ? "ring-2 ring-primary ring-offset-2" : ""}`} style={{ background: colors[key] }} />)}</div>
-      <div className="space-y-1"><p className="text-xs font-medium text-text-muted">Custom</p><HexField label="a custom colour" value={hex || start || ""} onChange={onChange} /></div>
+      <div role="group" aria-label="Theme colours" className={SWATCHES}>{(Object.keys(COLOR_NAMES) as ThemeColor[]).map((key) => swatch(key, COLOR_NAMES[key], COLOR_NAMES[key]))}</div>
+      {palette.length > 0 && <div className="space-y-1.5"><p id={brand} className="text-xs font-medium text-text-muted">Brand colours</p><div role="group" aria-labelledby={brand} className={SWATCHES}>{palette.map((entry) => swatch(brandRef(entry), entry.name, `${entry.name}, ${entry.color}`))}</div></div>}
+      <div className="space-y-1"><p className="text-xs font-medium text-text-muted">Custom</p><HexField label="a custom colour" value={hex || start || ""} onChange={onChange} />
+        {addable && <Button type="button" size="sm" variant="ghost" className="h-8 w-full justify-start px-2" onClick={() => { const group = hold(), color = add(value.toLowerCase(), group); setAdded(color); onChange(color, group); }}><Plus className="h-4 w-4" aria-hidden />Add to brand colours</Button>}
+        {added && value === added && <p role="status" className="text-xs text-text-muted">Added to your brand colours. Rename it in Design.</p>}</div>
       {ratio < READS && <ContrastNote onFix={contrastOn(better, against!) > ratio ? () => onChange(better as Color) : undefined}><p>Hard to read here: contrast is {ratio.toFixed(1)}, and 4.5 is the least that reads well.</p></ContrastNote>}
       {value && clear && <Button type="button" size="sm" variant="ghost" className="h-8 w-full justify-start px-2" onClick={() => choose(undefined)}>{clear}</Button>}
     </PopoverContent>
