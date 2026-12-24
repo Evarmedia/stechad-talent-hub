@@ -61,7 +61,7 @@ it("shows the organization's published page in its theme, with its open roles, a
   expect(screen.getByText("talent pool", { selector: "strong" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Site engineer/ })).toHaveAttribute("href", "/talent/kora/jobs/job-1");
   expect(screen.getByText("Lagos · Remote")).toBeInTheDocument();
-  expect(document.title).toBe("Join Kora Studio's talent pool");
+  await waitFor(() => expect(document.title).toBe("Join Kora Studio's talent pool"));
   expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
   expect(server.calls.find((call) => call.url === "public/talent-pages/kora")?.organization).toBeUndefined();

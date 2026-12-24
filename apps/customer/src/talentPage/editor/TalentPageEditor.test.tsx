@@ -1,9 +1,13 @@
+import { useEffect, useLayoutEffect, useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
 import { beforeAll, beforeEach, expect, it } from "vitest";
 import App from "../../App";
 import api from "@stechad/platform-client/apiService";
+import { literalDoc, plainText } from "../richDoc";
+import { themeColors, THEMES } from "../themes";
 import type { DraftSection } from "./model";
+import RichEditor from "./RichEditor";
 
 // An in-memory backend for one organization: its session, product catalog and talent page admin API.
 type Call = { url: string; method: string; body: Record<string, unknown> };
@@ -119,7 +123,7 @@ it("edits a text in place on the page, and clicking it alone changes nothing", a
 it("offers only the styles a text allows and stores them in the page's format", async () => {
   render(<App />);
   const heading = await screen.findByLabelText("Heading");
-  act(() => { editorOf(heading).commands.focus(); editorOf(heading).commands.setTextSelection({ from: 11, to: 15 }); });
+  act(() => { editorOf(heading).commands.setTextSelection({ from: 11, to: 15 }); });
   fireEvent.focus(heading);
   const bar = within(await screen.findByRole("toolbar"));
   for (const name of ["Link", "Bulleted list", "Numbered list"]) expect(bar.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -187,4 +191,21 @@ it("lets an HR role with the manage permission edit, but not a plain member", as
   render(<App />);
   await waitFor(() => expect(window.location.pathname).not.toBe("/organization/talent-page"));
   expect(calls.some((call) => call.url.includes("talent-page"))).toBe(false);
+});
+
+it("keeps every letter when typing runs ahead of the page being redrawn", () => {
+  const add = (text: string) => { const { view } = editorOf(screen.getByLabelText("Heading")); view.dispatch(view.state.tr.insertText(text, view.state.doc.content.size - 1)); };
+  let shown = "";
+  const Field = () => {
+    const [doc, setDoc] = useState(literalDoc("a"));
+    shown = plainText(doc);
+    // The next letters land right after the draft is drawn, and before React's later effects have run.
+    useLayoutEffect(() => { if (shown === "ab") add("c"); });
+    useEffect(() => { if (shown === "ab") add("d"); });
+    return <RichEditor value={doc} onChange={setDoc} title limit={120} label="Heading" placeholder="" colors={themeColors(THEMES.clean, "#2563eb")} ground={() => ({})} />;
+  };
+  render(<Field />);
+  act(() => add("b"));
+  expect(shown).toBe("abcd");
+  expect(screen.getByLabelText("Heading")).toHaveTextContent("abcd");
 });

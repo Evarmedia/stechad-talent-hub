@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Doc, ThemeColor } from "../richDoc";
@@ -29,7 +29,8 @@ export default function RichEditor({ value, onChange, title, limit, label, place
     onFocus: () => setOpen(true),
   });
 
-  useEffect(() => {
+  // As part of the draw, not after it: a letter typed in between would be overwritten by the older text.
+  useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return;
     const { state } = editor, next = state.schema.nodeFromJSON(value);
     if (next.eq(state.doc)) return;

@@ -1,13 +1,16 @@
 import { Editor } from "@tiptap/core";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { literalDoc, markdownDoc, plainText, type Doc } from "../richDoc";
 import { historyReducer } from "./history";
 import { linkFrom, readText, writeText, type Draft } from "./model";
 import { extensionsFor, toDoc } from "./schema";
 
+const open: Editor[] = [];
+afterEach(() => { for (const editor of open.splice(0)) editor.destroy(); });
 const make = (title: boolean, content: Doc, limit = 100) => {
   const onNotice = vi.fn();
   const editor = new Editor({ element: document.createElement("div"), extensions: extensionsFor({ title, limit, placeholder: "", onNotice }), content });
+  open.push(editor);
   const paste = (html: string) => { editor.commands.selectAll(); editor.view.pasteHTML(html, new Event("paste") as ClipboardEvent); return toDoc(editor.getJSON()); };
   return { editor, onNotice, paste };
 };
@@ -35,6 +38,36 @@ it("derives plain text as the server does: paragraphs, list items and line break
 it("keeps what it stores the same through the editor, so opening a text changes nothing", () => {
   const doc = markdownDoc("Hi **you**\nthere\n\n- [one](https://a.test)");
   expect(toDoc(make(false, doc).editor.getJSON())).toEqual(doc);
+});
+
+// The server refuses every save that carries these, so nothing Tiptap adds may get through.
+it("stores no null attributes, no link target, rel or class, and no empty text", () => {
+  const tiptap = { type: "doc", content: [
+    { type: "paragraph", attrs: { size: null, align: null }, content: [{ type: "text", text: "Hi", marks: [{ type: "bold", attrs: {} }, { type: "link", attrs: { href: "https://a.test", target: "_blank", rel: "noopener", class: null } }] }] },
+    { type: "paragraph", attrs: { size: "xl", align: null } },
+    { type: "orderedList", attrs: { start: 1, type: null }, content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { size: null, align: "right" }, content: [{ type: "hardBreak" }] }] }] },
+  ] };
+  expect(toDoc(tiptap)).toStrictEqual({ type: "doc", content: [
+    { type: "paragraph", content: [{ type: "text", text: "Hi", marks: [{ type: "bold" }, { type: "link", attrs: { href: "https://a.test" } }] }] },
+    { type: "paragraph", attrs: { size: "xl" } },
+    { type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { align: "right" }, content: [{ type: "hardBreak" }] }] }] },
+  ] });
+  // The same from a real editor: a styled link, then everything deleted.
+  const { editor } = make(false, literalDoc("Hi"));
+  editor.chain().selectAll().setMark("link", { href: "https://a.test" }).updateAttributes("paragraph", { size: "l" }).run();
+  expect(toDoc(editor.getJSON())).toStrictEqual({ type: "doc", content: [{ type: "paragraph", attrs: { size: "l" }, content: [{ type: "text", text: "Hi", marks: [{ type: "link", attrs: { href: "https://a.test" } }] }] }] });
+  editor.chain().updateAttributes("paragraph", { size: null }).selectAll().deleteSelection().run();
+  expect(toDoc(editor.getJSON())).toStrictEqual({ type: "doc", content: [{ type: "paragraph" }] });
+});
+
+it("stops at 200 blocks, counting lists and the paragraphs in them, and at 1000 pieces", () => {
+  const { editor, onNotice } = make(false, { type: "doc", content: [{ type: "bulletList", content: Array.from({ length: 199 }, () => ({ type: "listItem", content: [{ type: "paragraph" }] })) }] }, 5000);
+  editor.view.dispatch(editor.state.tr.insert(editor.state.doc.content.size, editor.schema.nodes.paragraph.create()));
+  expect(editor.state.doc.childCount).toBe(1);
+  expect(onNotice).toHaveBeenLastCalledWith(expect.stringContaining("too many paragraphs"));
+  const pieces = make(false, { type: "doc", content: [{ type: "paragraph", content: Array.from({ length: 1000 }, () => ({ type: "hardBreak" })) }] }, 5000);
+  pieces.editor.view.dispatch(pieces.editor.state.tr.insertText("x", 1));
+  expect(plainText(toDoc(pieces.editor.getJSON()))).not.toContain("x");
 });
 
 it("reduces pasted content to what a body allows", () => {
