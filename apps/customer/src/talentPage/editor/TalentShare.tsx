@@ -55,8 +55,9 @@ function QrCode({ url, slug }: { url: string; slug: string }) {
 function CopyLink({ url }: { url: string }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
+  useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 2500); return () => clearTimeout(timer); }, [copied]);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(url); setCopied(true); setFailed(false); setTimeout(() => setCopied(false), 2500); }
+    try { await navigator.clipboard.writeText(url); setCopied(true); setFailed(false); }
     catch { setFailed(true); }
   };
   return <div className="space-y-2">

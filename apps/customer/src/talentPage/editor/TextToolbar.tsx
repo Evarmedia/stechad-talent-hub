@@ -1,19 +1,26 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useEditorState, type ChainedCommands, type Editor } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, Italic, Link2, List, ListOrdered, Minus, Plus, Strikethrough, Underline } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Highlighter, Italic, Link2, List, ListOrdered, Minus, Plus, RotateCcw, Strikethrough, Underline } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@stechad/ui/popover";
-import { type Align, type Color, type Size, type ThemeColor } from "../richDoc";
-import { colorHex } from "../themes";
+import type { Align, Color, Size } from "../richDoc";
+import { colorHex, type Colors } from "../themes";
 import ColorPicker from "./ColorPicker";
 import { linkFrom } from "./model";
 
 const SIZES: Size[] = ["s", "m", "l", "xl", "2xl"];
 const tool = (on = false) => `inline-flex h-8 min-w-8 items-center justify-center rounded-md border-0 px-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:opacity-30 ${on ? "bg-primary/10 text-primary" : "bg-transparent text-text-main hover:bg-muted"}`;
 const Divider = () => <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />;
+
+// Whether any part of the text has a size, alignment or colour of its own.
+function isStyled(editor: Editor) {
+  let found = false;
+  editor.state.doc.descendants((node) => { found ||= Boolean(node.attrs.size || node.attrs.align || node.marks.some((mark) => mark.type.name === "color" || mark.type.name === "highlight")); return !found; });
+  return found;
+}
 
 function LinkTool({ editor, href, disabled, offset, focusText }: { editor: Editor; href?: string; disabled: boolean; offset: () => number; focusText: () => void }) {
   const [open, setOpen] = useState(false);
@@ -70,16 +77,16 @@ function useFloating(editor: Editor) {
 }
 
 export default function TextToolbar({ editor, label, title, notice, colors, ground }: {
-  editor: Editor; label: string; title: boolean; notice: string; colors: Record<ThemeColor, string>;
-  // The colours behind and of the text on the page, read when a picker opens.
-  ground: () => { behind?: string; text?: string };
+  editor: Editor; label: string; title: boolean; notice: string; colors: Colors;
+  // What is behind the text on the page, and the colour it has when nobody chose one.
+  ground: { behind: string[]; text: string };
 }) {
   const bar = useFloating(editor);
-  const [seen, setSeen] = useState<{ behind?: string; text?: string; offset?: number }>({});
+  const [gap, setGap] = useState<number>();
   const now = useEditorState({ editor, selector: ({ editor: e }) => ({
     bold: e.isActive("bold"), italic: e.isActive("italic"), underline: e.isActive("underline"), strike: e.isActive("strike"), bullet: e.isActive("bulletList"), ordered: e.isActive("orderedList"),
     href: e.getAttributes("link").href as string | undefined, color: e.getAttributes("color").color as Color | undefined, highlight: e.getAttributes("highlight").color as Color | undefined,
-    size: (e.getAttributes("paragraph").size || "m") as Size, align: e.getAttributes("paragraph").align as Align | undefined, selected: !e.state.selection.empty,
+    size: (e.getAttributes("paragraph").size || "m") as Size, align: e.getAttributes("paragraph").align as Align | undefined, selected: !e.state.selection.empty, styled: isStyled(e),
   }) });
   // Popovers open below the words being styled, so the change can be seen as it is made.
   const offset = () => Math.max(4, editor.view.coordsAtPos(editor.state.selection.to, -1).bottom + 10 - bar.current!.getBoundingClientRect().bottom);
@@ -98,10 +105,15 @@ export default function TextToolbar({ editor, label, title, notice, colors, grou
   const mark = (name: "bold" | "italic" | "underline" | "strike", text: string, icon: ReactNode) => <button type="button" className={tool(now[name])} aria-label={text} title={text} aria-pressed={now[name]} onClick={() => style((chain) => (now[name] ? chain.unsetMark(name) : chain.setMark(name)))}>{icon}</button>;
   const step = (by: 1 | -1) => { const size = SIZES[SIZES.indexOf(now.size) + by]; editor.chain().updateAttributes("paragraph", { size: size === "m" ? null : size }).run(); };
   const align = (value: Align, text: string, icon: ReactNode) => <button type="button" className={tool(now.align === value)} aria-label={text} title={text} aria-pressed={now.align === value} onClick={() => editor.chain().updateAttributes("paragraph", { align: now.align === value ? null : value }).run()}>{icon}</button>;
-  const color = (name: "color" | "highlight", text: string, icon: ReactNode, against?: string) => <ColorPicker label={text} value={now[name]} colors={colors} against={against} offset={seen.offset} onClosed={focusText}
-    onChange={(value, live) => style((chain) => (value ? chain.setMark(name, { color: value }) : chain.unsetMark(name)), live ? name : undefined)}
-    trigger={<button type="button" className={`${tool()} flex-col`} aria-label={text} title={text} onClick={() => setSeen({ ...ground(), offset: offset() })}>{icon}<span aria-hidden className="h-[3px] w-4 rounded-sm" style={{ background: now[name] ? colorHex(now[name]!, colors) : "transparent" }} /></button>} />;
-  const hex = (value?: Color) => value && colorHex(value, colors);
+  const color = (name: "color" | "highlight", text: string, icon: ReactNode, against: string[]) => <ColorPicker label={text} value={now[name]} colors={colors} against={against} offset={gap} onClosed={focusText}
+    onChange={(value, group) => style((chain) => (value ? chain.setMark(name, { color: value }) : chain.unsetMark(name)), group)}
+    trigger={<button type="button" className={`${tool()} flex-col`} aria-label={text} title={text} onClick={() => setGap(offset())}>{icon}<span aria-hidden className="h-[3px] w-4 rounded-sm" style={{ background: now[name] ? colorHex(now[name]!, colors) : "transparent" }} /></button>} />;
+  const hex = (value: Color | undefined, otherwise: string[]) => (value ? [colorHex(value, colors)] : otherwise);
+  // The whole text, not only the selection: words, links, bold and italic stay.
+  const reset = () => {
+    const { from, to } = editor.state.selection;
+    editor.chain().selectAll().unsetMark("color").unsetMark("highlight").updateAttributes("paragraph", { size: null, align: null }).setTextSelection({ from, to }).run();
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Popovers are portalled out of the bar but still bubble here through React.
@@ -119,7 +131,7 @@ export default function TextToolbar({ editor, label, title, notice, colors, grou
       {mark("bold", "Bold", <Bold className="h-4 w-4" aria-hidden />)}{mark("italic", "Italic", <Italic className="h-4 w-4" aria-hidden />)}{mark("underline", "Underline", <Underline className="h-4 w-4" aria-hidden />)}{mark("strike", "Strikethrough", <Strikethrough className="h-4 w-4" aria-hidden />)}
       {!title && <LinkTool editor={editor} href={now.href} disabled={!now.href && !now.selected} offset={offset} focusText={focusText} />}
       <Divider />
-      {color("color", "Text colour", <Baseline className="h-4 w-4" aria-hidden />, hex(now.highlight) ?? seen.behind)}{color("highlight", "Highlight", <Highlighter className="h-4 w-4" aria-hidden />, hex(now.color) ?? seen.text)}
+      {color("color", "Text colour", <Baseline className="h-4 w-4" aria-hidden />, hex(now.highlight, ground.behind))}{color("highlight", "Highlight", <Highlighter className="h-4 w-4" aria-hidden />, hex(now.color, [ground.text]))}
       <Divider />
       <button type="button" className={tool()} aria-label="Smaller text" title="Smaller text" disabled={now.size === "s"} onClick={() => step(-1)}><Minus className="h-4 w-4" aria-hidden /></button>
       <span role="status" className="w-8 text-center text-xs font-semibold tabular-nums"><span className="sr-only">Text size </span>{now.size.toUpperCase()}</span>
@@ -129,6 +141,8 @@ export default function TextToolbar({ editor, label, title, notice, colors, grou
       {!title && <><Divider />
         <button type="button" className={tool(now.bullet)} aria-label="Bulleted list" title="Bulleted list" aria-pressed={now.bullet} onClick={() => editor.chain().toggleBulletList().run()}><List className="h-4 w-4" aria-hidden /></button>
         <button type="button" className={tool(now.ordered)} aria-label="Numbered list" title="Numbered list" aria-pressed={now.ordered} onClick={() => editor.chain().toggleOrderedList().run()}><ListOrdered className="h-4 w-4" aria-hidden /></button></>}
+      <Divider />
+      <button type="button" className={tool()} aria-label="Reset styles to theme" title="Reset styles to theme" disabled={!now.styled} onClick={reset}><RotateCcw className="h-4 w-4" aria-hidden /></button>
     </div>
     {notice && <p role="status" className="max-w-md px-2 pb-1 pt-1.5 text-xs text-destructive">{notice}</p>}
   </div>, document.body);
