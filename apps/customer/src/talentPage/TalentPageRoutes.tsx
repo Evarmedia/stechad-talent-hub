@@ -20,7 +20,7 @@ function usePageMeta(page: PublicPage | null, title: string, description?: strin
   useEffect(() => {
     if (!page) return;
     const hero = page.content.sections.find((section) => section.type === "hero");
-    const text = description || plain(hero?.body) || `Join ${page.organization.name}'s talent pool.`;
+    const text = description || (hero?.body_rich ? hero.body?.replace(/\s+/g, " ").trim().slice(0, 160) : plain(hero?.body)) || `Join ${page.organization.name}'s talent pool.`;
     document.title = title;
     setMeta("description", text);
     setMeta("robots", page.hide_from_search ? "noindex" : null);

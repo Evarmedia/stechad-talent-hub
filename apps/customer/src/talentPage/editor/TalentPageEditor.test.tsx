@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/core";
+import { beforeAll, beforeEach, expect, it } from "vitest";
 import App from "../../App";
 import api from "@stechad/platform-client/apiService";
+import type { DraftSection } from "./model";
 
 // An in-memory backend for one organization: its session, product catalog and talent page admin API.
 type Call = { url: string; method: string; body: Record<string, unknown> };
@@ -11,9 +13,22 @@ const draft = () => ({ theme: "clean", accent: "#2563eb", logo_file_id: null, se
   { id: "about", type: "about", enabled: true, title: "About us", body: "We build things." },
   { id: "signup", type: "signup", enabled: true, title: "Join our talent pool", body: "" },
 ] });
+// The editor loads on demand; have it ready so the first test doesn't race the import.
+beforeAll(async () => { await import("./TalentPageEditor"); });
+// jsdom draws nothing, so give the text library the measurements it asks for.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+document.elementFromPoint = () => null;
+// Tiptap keeps its editor on the element: typing goes through it, as a real keystroke's change would.
+const editorOf = (field: HTMLElement) => (field as HTMLElement & { editor: Editor }).editor;
+const type = (field: HTMLElement, text: string) => act(() => { const editor = editorOf(field); editor.view.dispatch(editor.state.tr.insertText(text)); });
+const replace = (field: HTMLElement, text: string) => act(() => { const editor = editorOf(field); editor.view.dispatch(editor.state.tr.insertText(text, 1, editor.state.doc.content.size - 1)); });
+const saved = () => (calls.filter((call) => call.url.endsWith("/draft")).pop()!.body.content as { sections: DraftSection[] }).sections;
+const save = async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); await screen.findByText("Draft saved. Publish to update the live page."); };
+const status = () => screen.getByText(/\/talent\/kora/).textContent;
 const admin = (over: Record<string, unknown> = {}) => ({ organization: { organization_id: "a", name: "Kora Studio", slug: "kora" }, draft: draft(), revision: 3, published: false, published_at: null, has_unpublished_changes: false, settings: { approval_required: true, hide_from_search: false }, versions: [], ...over });
 beforeEach(() => {
-  calls = []; features = ["hr.recruitment", "hr.talent_page"]; role = "owner"; permissions = []; conflict = false; state = admin();
+  window.innerWidth = 1440; calls = []; features = ["hr.recruitment", "hr.talent_page"]; role = "owner"; permissions = []; conflict = false; state = admin();
   window.history.replaceState({}, "", "/organization/talent-page"); sessionStorage.clear(); localStorage.clear(); api.setToken("owner"); api.setOrganization("a");
   api.api.defaults.adapter = async (config) => {
     const url = "/" + (config.url || "").replace(/^\/+/, ""), method = (config.method || "get").toUpperCase(), body = config.data && typeof config.data === "string" ? JSON.parse(config.data) : {};
@@ -38,10 +53,10 @@ beforeEach(() => {
 it("edits a section, saves the draft and publishes it, saving with the revision it loaded", async () => {
   render(<App />);
   const heading = await screen.findByLabelText("Heading");
-  expect(heading).toHaveValue("Work with Kora Studio");
+  expect(heading).toHaveTextContent("Work with Kora Studio");
   expect(screen.getByText(/Not published/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
-  fireEvent.change(heading, { target: { value: "Build with Kora" } });
+  replace(heading, "Build with Kora");
   // The preview follows the draft as it's typed.
   expect(screen.getByText("Build with Kora", { selector: "h1" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -59,12 +74,13 @@ it("edits a section, saves the draft and publishes it, saving with the revision 
 it("tells the editor when someone else saved first and reloads their version", async () => {
   conflict = true;
   render(<App />);
-  fireEvent.change(await screen.findByLabelText("Heading"), { target: { value: "Mine" } });
+  replace(await screen.findByLabelText("Heading"), "Mine");
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Someone else saved this page");
   conflict = false;
   fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-  await waitFor(() => expect(screen.getByLabelText("Heading")).toHaveValue("Work with Kora Studio"));
+  await waitFor(() => expect(screen.getByLabelText("Heading")).toHaveTextContent("Work with Kora Studio"));
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
 });
 
 it("adds a section before sign-up and blocks saving a section without a heading", async () => {
@@ -73,24 +89,84 @@ it("adds a section before sign-up and blocks saving a section without a heading"
   const parts = screen.getByRole("navigation", { name: "Talent page parts" });
   fireEvent.click(within(parts).getByRole("button", { name: "Add section" }));
   fireEvent.click(within(parts).getByRole("button", { name: "Questions" }));
-  expect(screen.getByLabelText("Heading")).toHaveValue("Questions");
-  fireEvent.change(screen.getByLabelText("Heading"), { target: { value: " " } });
+  expect(screen.getByLabelText("Heading")).toHaveTextContent("Questions");
+  replace(screen.getByLabelText("Heading"), " ");
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Questions (section 3) needs a heading");
   expect(calls.some((call) => call.url.endsWith("/draft"))).toBe(false);
 });
 
-it("remembers each person's layout choice and edits by clicking the preview in click-to-edit", async () => {
-  const { unmount } = render(<App />);
-  await screen.findByLabelText("Heading");
-  fireEvent.click(screen.getByRole("button", { name: "Click to edit" }));
-  expect(localStorage.getItem("stechad.talent-editor-layout.u1")).toBe("click");
-  fireEvent.click(document.querySelector('[data-section="about"]')!);
-  expect(screen.getByLabelText("Heading")).toHaveValue("About us");
-  unmount();
+it("edits a text in place on the page, and clicking it alone changes nothing", async () => {
   render(<App />);
   await screen.findByLabelText("Heading");
-  expect(screen.getByRole("button", { name: "Click to edit" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(document.querySelector('[data-text="about.body"]')!);
+  const live = await screen.findByLabelText("Text, on the page");
+  expect(document.querySelector('[data-text="about.body"]')).toContainElement(live);
+  expect(screen.getByRole("complementary", { name: "Edit About us" })).toBeInTheDocument();
+  expect(status()).not.toMatch(/Unsaved/);
+  expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  type(live, "Really. ");
+  expect(status()).toMatch(/Unsaved/);
+  // The same text in the panel follows.
+  expect(screen.getByLabelText("Text")).toHaveTextContent("Really.");
+  fireEvent.keyDown(live, { key: "Escape" });
+  expect(screen.queryByLabelText("Text, on the page")).not.toBeInTheDocument();
+  await save();
+  expect(saved()[1]).toMatchObject({ title: "About us", body: expect.stringContaining("Really."), body_rich: { type: "doc" } });
+  expect(saved()[0]).toEqual(draft().sections[0]);
+});
+
+it("offers only the styles a text allows and stores them in the page's format", async () => {
+  render(<App />);
+  const heading = await screen.findByLabelText("Heading");
+  act(() => { editorOf(heading).commands.focus(); editorOf(heading).commands.setTextSelection({ from: 11, to: 15 }); });
+  fireEvent.focus(heading);
+  const bar = within(await screen.findByRole("toolbar"));
+  for (const name of ["Link", "Bulleted list", "Numbered list"]) expect(bar.queryByRole("button", { name })).not.toBeInTheDocument();
+  fireEvent.click(bar.getByRole("button", { name: "Bold" }));
+  expect(bar.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(bar.getByRole("button", { name: "Bigger text" }));
+  fireEvent.click(bar.getByRole("button", { name: "Align centre" }));
+  fireEvent.click(bar.getByRole("button", { name: "Text colour" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Accent" }));
+  await save();
+  expect(saved()[0].title_rich).toEqual({ type: "doc", content: [{ type: "paragraph", attrs: { size: "l", align: "center" }, content: [
+    { type: "text", text: "Work with " }, { type: "text", text: "Kora", marks: [{ type: "color", attrs: { color: "accent" } }, { type: "bold" }] }, { type: "text", text: " Studio" }] }] });
+});
+
+it("warns about a colour that is hard to read and fixes it", async () => {
+  render(<App />);
+  const heading = await screen.findByLabelText("Heading");
+  fireEvent.focus(heading);
+  fireEvent.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Text colour" }));
+  fireEvent.change(await screen.findByLabelText("a custom colour as hex"), { target: { value: "#FDE047" } });
+  expect(screen.getByText(/Hard to read here/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Fix contrast" }));
+  expect(screen.queryByText(/Hard to read here/)).not.toBeInTheDocument();
+  // With nothing selected, the whole heading took the colour.
+  expect(editorOf(heading).getJSON().content![0].content).toHaveLength(1);
+});
+
+it("undoes and redoes every kind of change in one history that survives a save", async () => {
+  render(<App />);
+  const heading = await screen.findByLabelText("Heading");
+  type(heading, "A"); type(heading, "B");
+  fireEvent.click(screen.getByRole("button", { name: "Move About us up" }));
+  await save();
+  expect(status()).not.toMatch(/Unsaved/);
+  const order = () => [...document.querySelectorAll("[data-section]")].map((row) => row.getAttribute("data-section"));
+  expect(order()).toEqual(["about", "hero", "signup"]);
+  fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+  expect(order()).toEqual(["hero", "about", "signup"]);
+  expect(status()).toMatch(/Unsaved/);
+  // Letters typed together go together.
+  fireEvent.keyDown(heading, { key: "z", metaKey: true });
+  expect(screen.getByLabelText("Heading")).toHaveTextContent("Work with Kora Studio");
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+  fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
+  fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+  expect(order()).toEqual(["about", "hero", "signup"]);
+  expect(status()).not.toMatch(/Unsaved/);
 });
 
 it("hides the editor and its link from organizations whose plan lacks the talent page", async () => {

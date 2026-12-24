@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Button } from '@stechad/ui/button';
@@ -10,9 +10,11 @@ import OrganizationSettings from './OrganizationSettings';
 import { productPath } from './navigation';
 import { useAuthContext } from '../hooks/useAuthContext';
 import { ConsoleContext, consoleLinks, useCatalog, type ConsoleLink, type ConsoleState } from './console';
-import TalentPageEditor from '../talentPage/editor/TalentPageEditor';
 import TalentSignups from '../talentPage/editor/TalentSignups';
 import TalentShare from '../talentPage/editor/TalentShare';
+
+// Loaded on its own: it brings the text editing library, which no other page needs.
+const TalentPageEditor = lazy(() => import('../talentPage/editor/TalentPageEditor'));
 
 // The organization console: one sidebar (products, then organization pages) and one page at a time.
 // It replaces the old Workspace and Products tabs, which listed the same products twice.
@@ -86,7 +88,7 @@ export default function OrganizationConsole() {
     : path === '/organization/members' ? <OrganizationSettings section="members" />
     : path === '/organization/settings' ? <OrganizationSettings section="settings" />
     : path === '/organization/billing' ? <OrganizationBilling embedded />
-    : path === '/organization/talent-page' ? <TalentPageEditor />
+    : path === '/organization/talent-page' ? <Suspense fallback={<main id="workspace-main" tabIndex={-1} className="console-main"><p role="status">Loading your talent page…</p></main>}><TalentPageEditor /></Suspense>
     : path === '/organization/talent-page/sign-ups' ? <TalentSignups />
     : path === '/organization/talent-page/share' ? <TalentShare />
     : <main id="workspace-main" tabIndex={-1} className="console-main"><AccountSettings /></main>;
