@@ -70,9 +70,8 @@ function Hero({ section, look: outer }: SectionProps) {
     {image && <Picture section={section} alt={alt} className="mt-12 aspect-[21/9]" radius={theme.corners && theme.radius} spans />}
   </div></Section>;
   if (layout === "band") {
-    // Until someone styles them, these texts keep the look the band always had.
-    const plain = isBand(section, theme) && !section.style?.text_color;
-    const quiet = !plain ? {} : theme.hero === "band" ? { style: { opacity: 0.85 }, linkStyle: {} } : { style: { color: theme.muted }, linkStyle: { color: colors.accent } };
+    // Until someone styles it, the Bold theme's text keeps the look its band always had.
+    const quiet = theme.hero === "band" && isBand(section, theme) && !section.style?.text_color ? { style: { opacity: 0.85 }, linkStyle: {} } : {};
     return <Section section={section} look={outer}><div>
       {logo("mb-8 h-9")}{title}<Body section={section} look={look} className={lead} {...quiet} /><Actions section={section} look={look} />
     </div></Section>;

@@ -26,6 +26,17 @@ it("keeps the theme's own colours in a section nobody styled", () => {
   }
 });
 
+it("reads on Warm and Dark pages nobody styled, with any accent", () => {
+  const low: string[] = [];
+  for (const theme of [THEMES.warm, THEMES.dark]) for (const accent of ["#2563eb", "#b4532a", "#0f766e", "#fde047", "#111827", "#7c3aed", "#dc2626", "#7f7f7f", "#ffffff"]) for (const type of TYPES) {
+    const colors = themeColors(theme, accent), section = make(type) as PageSection, form = formBox(section, theme, colors);
+    const places = [sectionPlace(section, theme, colors), wordsPlace(section, theme, colors), form.place, ...(section.items ?? []).map((_, index) => cardBox(section, index, theme, colors).place)];
+    for (const { behind, on } of places) for (const key of ["ink", "muted", "accent"] as const) if (contrastOn(on[key], behind) < READS) low.push(`${theme.key} ${accent} ${type} ${key} on ${behind}`);
+    if (contrastOn((form.style as Record<string, string>)["--tp-error"], form.place.behind) < READS) low.push(`${theme.key} form error`);
+  }
+  expect(low).toEqual([]);
+});
+
 it("makes every colour nobody chose read on any background, in every theme", () => {
   const grounds: Background[] = [
     ...(["#000000", "#ffffff", "#7f7f7f", "#fde68a", "#b91c1c", "accent", "line", "surface", "ink"] as const).map((color): Background => ({ kind: "color", color })),

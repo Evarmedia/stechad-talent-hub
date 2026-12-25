@@ -29,8 +29,8 @@ export const focalCss = (focal?: Focal) => (focal ? `${focal.x}% ${focal.y}%` : 
 export type Place = { behind: string[]; on: Colors };
 export function placeOn(behind: string[], colors: Colors, chosen = true): Place {
   const base = behind[Math.floor(behind.length / 2)], accent = readableOn(colors.accent, behind);
-  // The theme's own grounds keep the theme's own colours; what sits on one of them takes the other. Its accent is only
-  // sure to read on its first ground, which is left alone until someone chooses the other.
+  // The theme's own grounds keep the theme's own colours; what sits on one of them takes the other. A light
+  // theme's accent is only sure to read on its first ground, which is left alone until someone chooses the other.
   if (behind.every((ground) => ground === colors.bg || ground === colors.surface)) return { behind, on: { ...colors, ...(chosen ? { accent, on_accent: onAccent(accent) } : {}), bg: base, surface: base === colors.bg ? colors.surface : colors.bg } };
   const ink = readableOn(contrastOn(colors.ink, behind) > contrastOn(colors.bg, behind) ? colors.ink : colors.bg, behind);
   const muted = contrastOn(colors.muted, behind) >= READS ? colors.muted : readableOn(mix(ink, base, 0.75), behind);
@@ -120,7 +120,7 @@ export function formBox(section: Styles & { type: string }, theme: Theme, colors
   const fields = contrastOn(line, place.behind) < 1.2 && border_color ? place.on.line : line;
   const style = {
     ...colorVars({ ...place.on, line: fields }), color: place.on.ink, background: place.behind[0], borderColor: line, borderRadius: radius ? CORNERS[radius] : theme.radius,
-    ...(own ? { "--tp-error": readableOn("#dc2626", place.behind) } : {}), ...(radius ? { "--tp-field-radius": FIELD_CORNERS[radius] } : {}),
+    "--tp-error": readableOn("#dc2626", place.behind), ...(radius ? { "--tp-field-radius": FIELD_CORNERS[radius] } : {}),
     ...(button ? { "--tp-button": button, "--tp-on-button": onAccent(button) } : {}), ...(button_shape ? { "--tp-pill": BUTTON_CORNERS[button_shape] } : {}),
   } as CSSProperties;
   return { place, style };

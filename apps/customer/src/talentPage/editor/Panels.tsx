@@ -6,7 +6,7 @@ import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@stechad/ui/popover";
 import { getErrorMessage } from "@stechad/platform-client/errors";
-import { FONTS, THEMES, pageLook, readableAccent, type BrandEntry, type Font, type Motion, type PageStyle, type ThemeKey } from "../themes";
+import { FONTS, THEMES, pageLook, readableAccent, themeAccent, type BrandEntry, type Font, type Motion, type PageStyle, type ThemeKey } from "../themes";
 import { LayoutPicker, StarterPicker } from "./BlankTools";
 import { ContrastNote, HexField } from "./ColorPicker";
 import { newRow, starterRows } from "./blank";
@@ -62,7 +62,7 @@ export function DesignFields({ draft, onChange, media, choose, onReset, onRemove
   const find = (section: DraftSection) => hardToRead(section, drawnSection(section, media), theme, colors);
   const problems = draft.sections.map((section) => ({ section, found: find(section) })).filter(({ found }) => found.length);
   const fix = () => onChange({ ...draft, sections: draft.sections.map((section) => fixContrast(section, find)) });
-  const shown = readableAccent(draft.accent, theme.bg);
+  const shown = themeAccent(theme, draft.accent);
   const accentId = useId();
   // The Dark look takes a different colour on the Dark theme, so sections that have it keep it.
   const setTheme = (key: ThemeKey) => { const next = pageLook({ ...draft, theme: key }); onChange({ ...draft, theme: key, sections: draft.sections.map((section) => (lookOf(section, theme, colors) === "dark" ? applyLook(section, "dark", next.theme, next.colors) : section)) }); };
@@ -71,7 +71,7 @@ export function DesignFields({ draft, onChange, media, choose, onReset, onRemove
     <fieldset><legend className="text-sm font-medium">Theme</legend>
       <div className="mt-2 grid grid-cols-1 gap-2">{(Object.keys(THEMES) as ThemeKey[]).map((key) => { const t = THEMES[key]; const on = key === draft.theme;
         return <button key={key} type="button" aria-pressed={on} onClick={() => setTheme(key)} className={`flex items-center gap-3 rounded-md border p-2 text-left text-sm ${on ? "border-primary ring-1 ring-primary" : "border-border"}`}>
-          <span aria-hidden className="flex h-9 w-12 shrink-0 items-end gap-0.5 overflow-hidden rounded border p-1" style={{ background: t.bg, borderColor: t.line }}><span className="h-2 w-5 rounded-sm" style={{ background: readableAccent(draft.accent, t.bg).value }} /><span className="h-4 w-3 rounded-sm" style={{ background: t.ink, opacity: 0.7 }} /></span>
+          <span aria-hidden className="flex h-9 w-12 shrink-0 items-end gap-0.5 overflow-hidden rounded border p-1" style={{ background: t.bg, borderColor: t.line }}><span className="h-2 w-5 rounded-sm" style={{ background: themeAccent(t, draft.accent).value }} /><span className="h-4 w-3 rounded-sm" style={{ background: t.ink, opacity: 0.7 }} /></span>
           <span className="font-medium" style={{ fontFamily: t.heading }}>{t.name}</span></button>; })}</div></fieldset>
     <div><Label htmlFor={accentId}>Accent colour</Label>
       <div className="mt-1"><HexField id={accentId} label="the accent colour" value={draft.accent} onChange={(accent, group) => onChange({ ...draft, accent }, group)} /></div>

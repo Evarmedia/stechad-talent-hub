@@ -47,6 +47,8 @@ export function readableAccent(accent: unknown, bg: string) {
   for (let tries = 0; contrast(value, bg) < 4.5 && tries < 40; tries += 1) value = shade(value, dark ? 8 : -8);
   return { value, adjusted: value !== start };
 }
+// The Dark theme's cards and forms are lighter than its ground, so its accent has to read on those too.
+export const themeAccent = (theme: Theme, accent: unknown) => readableAccent(accent, theme.key === "dark" ? theme.surface : theme.bg);
 export const mix = (a: string, b: string, share: number) => "#" + [16, 8, 0].map((s) => Math.round(((parseInt(a.slice(1), 16) >> s) & 255) * share + ((parseInt(b.slice(1), 16) >> s) & 255) * (1 - share)).toString(16).padStart(2, "0")).join("");
 // The least contrast a colour has on any of the colours behind it: a gradient has several.
 export const contrastOn = (color: string, behind: string[]) => Math.min(...behind.map((ground) => contrast(color, ground)));
@@ -65,7 +67,7 @@ export const onAccent = (accent: string) => { const better = contrast(accent, "#
 export type BrandEntry = { id: string; name: string; color: string };
 export type Colors = Record<ThemeColor, string> & { [brand: BrandColor]: string };
 export function themeColors(theme: Theme, accentInput: string, palette: BrandEntry[] = []): Colors {
-  const accent = readableAccent(accentInput, theme.bg).value;
+  const accent = themeAccent(theme, accentInput).value;
   return { accent, on_accent: onAccent(accent), ink: theme.ink, muted: theme.muted, bg: theme.bg, surface: theme.surface, line: theme.line, ...Object.fromEntries(palette.map(({ id, color }) => [`brand:${id}`, color])) };
 }
 // The text colour stands in for a brand colour that is gone, as for a moment after undoing the step that added it.

@@ -147,6 +147,13 @@ it("an accent that is hard to read on the theme's ground is adjusted until it re
   expect(readableAccent("#2563eb", "#ffffff")).toEqual({ value: "#2563eb", adjusted: false });
 });
 
+it("the Warm theme's hero without a photo writes in the colour that reads on the accent", async () => {
+  server.design = { theme: "warm", accent: "#2563eb" };
+  show();
+  const words = await screen.findByText("talent pool", { selector: "strong" });
+  expect(words.closest("[style*=color]")).toHaveStyle({ color: "#ffffff" });
+});
+
 it("tells someone who opened an invite link which address joins straight away, and says when the link no longer works", async () => {
   show("/talent/kora?invite=good-code-0123456789");
   expect(await screen.findByText("Kora Studio invited you.")).toBeInTheDocument();
