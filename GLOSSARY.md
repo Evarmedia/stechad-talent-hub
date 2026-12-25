@@ -125,3 +125,15 @@ _Avoid_: Token, API call
 **Pinned answer**:
 An "Ask your data" answer a person has put on their own admin dashboard, up to 8. It keeps the question's plan, never the numbers, and shows today's figures with no AI request.
 _Avoid_: PIN (that is a code), widget, saved report
+
+**Payroll**:
+One organization's pay for one month, prepared, approved and paid together. It is the HR plan feature `hr.payroll`, behind a platform switch that starts off (see "Payroll" in `DESIGN.md`).
+_Avoid_: Pay run, salary batch
+
+**Preparer / approver**:
+The person who submits a payroll, and the different person who approves it.
+_Avoid_: HR admin (that alone gives no access to pay)
+
+**Bank change**:
+A person's request to be paid into a different bank account. It waits until someone else with payroll access decides; until then the old account is paid.
+_Avoid_: Profile edit
