@@ -57,9 +57,9 @@ export default function PayrollPeople() {
         <span role="status" className="sr-only">{list.loading ? "Loading people…" : ""}</span>
         {!people.length ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{empty}</p> : <>
           <ul aria-label="People and pay" className="divide-y rounded-lg border md:hidden">{people.map(item => <li key={item.user_id} className="space-y-3 p-4">
-            <div className="flex items-start justify-between gap-3"><Person person={item} /><State person={item} /></div>
+            <Person person={item} />
             <dl className="grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Gross a month</dt><dd className="font-medium"><Pay person={item} /></dd></div><div><dt className="text-xs text-muted-foreground">Bank</dt><dd><Bank bank={item.bank} /></dd></div></dl>
-            {action(item)}
+            <div className="flex flex-wrap items-center justify-between gap-3">{action(item)}<State person={item} /></div>
           </li>)}</ul>
           <div className="hidden md:block"><Table aria-label="People and pay"><TableHeader><TableRow><TableHead>Person</TableHead><TableHead className="text-right">Gross a month</TableHead><TableHead>Bank</TableHead><TableHead>Status</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
             <TableBody>{people.map(item => <TableRow key={item.user_id}><TableCell><Person person={item} /></TableCell><TableCell className="text-right"><Pay person={item} /></TableCell><TableCell><Bank bank={item.bank} /></TableCell><TableCell><State person={item} /></TableCell><TableCell className="text-right">{action(item)}</TableCell></TableRow>)}</TableBody></Table></div>

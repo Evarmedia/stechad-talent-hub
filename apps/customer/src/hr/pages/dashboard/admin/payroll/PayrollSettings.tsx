@@ -34,7 +34,7 @@ function SettingsForm({ settings, remote }: { settings: OrganizationPay; remote:
     finally { setBusy(false); }
   };
   return <form noValidate onSubmit={event => void save(event)} className="max-w-2xl space-y-6 rounded-lg border p-4 md:p-6">
-    <fieldset disabled={!status?.can_prepare || busy} className="min-w-0 space-y-6">
+    <fieldset disabled={!status?.can_prepare || busy} className={`min-w-0 space-y-6 ${status?.can_prepare ? "" : "[&_:disabled]:opacity-100"}`}>
       {!status?.can_prepare && <p className="text-sm text-muted-foreground">Only people who prepare payroll can change these settings.</p>}
       <section aria-labelledby="split-title" className="space-y-4"><div><h2 id="split-title" className="text-lg font-semibold">How gross pay is split</h2><p className="mt-1 text-sm text-muted-foreground">Used for everyone's payslip. The four parts must add up to 100%.</p></div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">{splitParts.map(([key, label], index) => <TextField key={key} id={`split-${key}`} label={label} suffix="%" inputMode="decimal" autoComplete="off" className="tabular-nums" value={form.split[key]} error={points[index] === null ? "Enter a number." : undefined} aria-describedby="split-total" onChange={event => setForm(current => ({ ...current, split: { ...current.split, [key]: event.target.value } }))} />)}</div>

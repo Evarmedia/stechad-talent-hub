@@ -63,7 +63,7 @@ import StaffProfile from "./pages/dashboard/staff/Profile";
 import MessagesPage from "./pages/dashboard/Messages";
 
 export default function HRApplication() {
-  return <DataProvider><PayrollProvider><ChatProvider><ChatAlerts><Routes><Route element={<PublicLayout />}>
+  return <PayrollProvider><DataProvider><ChatProvider><ChatAlerts><Routes><Route element={<PublicLayout />}>
                   <Route path="/onboarding" element={
                       <ProtectedRoute requiredRole="talent">
                         <Onboarding />
@@ -322,5 +322,5 @@ export default function HRApplication() {
 
                   {/* 404 fallback */}
                   <Route path="*" element={<NotFound />} />
-                </Routes></ChatAlerts></ChatProvider></PayrollProvider></DataProvider>;
+                </Routes></ChatAlerts></ChatProvider></DataProvider></PayrollProvider>;
 }

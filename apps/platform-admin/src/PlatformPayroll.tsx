@@ -42,7 +42,7 @@ export default function PlatformPayroll({ identity, onAuthorizationChanged }: { 
     {error && <div role="alert" className="space-y-3 text-destructive"><p>{error}</p><Button variant="outline" onClick={() => setReload(value => value + 1)}>Retry</Button></div>}
     {data && <>
       {!canManage && <p className="text-sm text-muted-foreground">You can see this page but not change it. That needs the permission to manage payroll.</p>}
-      {data.enabled && !configured && <p className="flex items-center gap-2 text-sm text-destructive"><TriangleAlert aria-hidden="true" size={16} className="shrink-0" />Payroll is on without a Fairsure key, so bank accounts can't be checked and nobody can be paid.</p>}
+      {data.enabled && !configured && <p className="flex items-start gap-2 text-sm text-destructive"><TriangleAlert aria-hidden="true" size={16} className="mt-0.5 shrink-0" />Payroll is on without a Fairsure key, so bank accounts can't be checked and nobody can be paid.</p>}
       <dl className="grid divide-y rounded-lg border md:grid-cols-3 md:divide-x md:divide-y-0">
         {fact('Fairsure', configured ? <Badge variant="outline" className="gap-1 border-emerald-600/40 text-emerald-700"><KeyRound aria-hidden="true" size={12} />Key set</Badge> : <Badge variant="outline" className="gap-1 border-destructive/40 text-destructive"><TriangleAlert aria-hidden="true" size={12} />Key not set</Badge>, 'The wallet key lives in the server environment, not here.')}
         {fact('Environment', live ? 'Live' : 'Sandbox', live ? 'Payments move real money.' : 'Test wallets only. No real money moves.')}

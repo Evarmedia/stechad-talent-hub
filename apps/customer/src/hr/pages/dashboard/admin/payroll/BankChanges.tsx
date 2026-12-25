@@ -29,7 +29,7 @@ export default function BankChanges() {
     reload();
   };
   return <section aria-labelledby="bank-changes" aria-busy={loading} className="space-y-4">
-    <div><h2 id="bank-changes" className="text-lg font-semibold">Bank changes</h2><p className="mt-1 max-w-prose text-sm text-muted-foreground">People ask here to be paid into a different account. The current account is paid until you approve. Call the person on a number you already know before approving.</p></div>
+    <div><h2 id="bank-changes" className="text-lg font-semibold">Bank changes</h2><p className="mt-1 max-w-prose text-sm text-muted-foreground">When someone asks on their profile to be paid into a different account, it waits here. The current account is paid until you approve. Before approving, call them on a number you already know.</p></div>
     {!data.length ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No bank changes are waiting.</p>
       : <ul aria-label="Waiting bank changes" className="grid gap-4 xl:grid-cols-2">{data.map(change => <li key={change.id} className="min-w-0 space-y-4 rounded-lg border p-4">
         <div><p className="break-words font-medium">{change.name}</p><p className="break-words text-xs text-muted-foreground">{change.email} · Asked {date(change.requested_at)}</p></div>
@@ -38,7 +38,7 @@ export default function BankChanges() {
           : <p className="text-sm text-muted-foreground">This is your own change, so someone else has to decide it.</p>}
       </li>)}</ul>}
     {deciding && <ReasonDialog key={deciding.change.id} title={deciding.action === "approve" ? "Approve bank change" : "Reject bank change"} requireReason={deciding.action === "reject"}
-      description={deciding.action === "approve" ? `${deciding.change.name}'s pay will go to ${deciding.change.new.account_name} at ${deciding.change.new.bank_name}, account ${deciding.change.new.account_number}. They are emailed.` : `${deciding.change.name} keeps being paid into the current account. They are emailed your reason.`}
+      description={deciding.action === "approve" ? `${deciding.change.name}'s pay will go to ${deciding.change.new.account_name} at ${deciding.change.new.bank_name}, account ${deciding.change.new.account_number}. We email them to say so.` : `${deciding.change.name} keeps being paid into the current account. We email them your reason, so write it for them.`}
       action={deciding.action === "approve" ? "Approve change" : "Reject change"} onConfirm={decide} onClose={() => setDeciding(null)} />}
   </section>;
 }
