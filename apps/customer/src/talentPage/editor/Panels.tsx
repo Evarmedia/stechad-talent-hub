@@ -5,7 +5,7 @@ import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import { getErrorMessage } from "@stechad/platform-client/errors";
-import { FONTS, THEMES, pageLook, readableAccent, type BrandEntry, type Font, type PageStyle, type ThemeKey } from "../themes";
+import { FONTS, THEMES, pageLook, readableAccent, type BrandEntry, type Font, type Motion, type PageStyle, type ThemeKey } from "../themes";
 import { ContrastNote, HexField } from "./ColorPicker";
 import { Choice, Fold, Help, ImageField, type ChooseImage } from "./controls";
 import { ADDABLE, LIMITS, SECTION_LABELS, drawnSection, move, newSection, pageApi, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
@@ -18,7 +18,7 @@ const Group = ({ title, children }: { title: string; children: ReactNode }) => <
 type DesignProps = { draft: Draft; onChange: (draft: Draft, group?: string) => void };
 // Heading and body fonts that go well together, each drawn in itself. The first is the theme's own.
 const PAIRS: [heading?: Font, body?: Font][] = [[], ["montserrat", "inter"], ["serif", "inter"], ["inter", "serif"], ["friendly", "friendly"], ["condensed", "inter"], ["technical", "inter"], ["serif", "friendly"]];
-function PageStyleFields({ draft, onChange }: DesignProps) {
+function PageStyleFields({ draft, onChange, onPlay }: DesignProps & { onPlay: (motion: Motion) => void }) {
   const own = THEMES[draft.theme], style = draft.page_style;
   const set = <K extends keyof PageStyle>(from: PageStyle | undefined, key: K, value: PageStyle[K] | "theme") => put(from, key, value === "theme" ? undefined : value as PageStyle[K]);
   const change = (page_style: PageStyle | undefined) => onChange(put(draft, "page_style", page_style)!);
@@ -32,7 +32,10 @@ function PageStyleFields({ draft, onChange }: DesignProps) {
   <Fold name="page" title="Text size and corners" changed={Boolean(style?.base_size || style?.radius)}>
     <Choice label="Text size" value={style?.base_size} theme="m" options={choices.size} onChange={(value) => change(set(style, "base_size", value))} />
     <Choice label="Corners" value={style?.radius as NonNullable<PageStyle["radius"]> | "theme" | undefined} theme="theme" options={cornerChoices(own.radius)} onChange={(value) => change(set(style, "radius", value))} />
-    <Help>For the whole page. Corners set on a picture, button, card or form stay as they are.</Help></Fold></>;
+    <Help>For the whole page. Corners set on a picture, button, card or form stay as they are.</Help></Fold>
+  <Fold name="animation" title="Animation" changed={Boolean(style?.animation)}>
+    <Choice label="When people scroll to a section" value={style?.animation} theme="none" options={choices.animation} onChange={(value) => { change(set(style, "animation", value)); onPlay(value ?? "none"); }} />
+    <Help>A section can have its own. What is on screen when the page opens stays still, and so does everything for people who ask for less motion.</Help></Fold></>;
 }
 function BrandFields({ draft, onChange, onRemove }: DesignProps & { onRemove: (entry: BrandEntry) => void }) {
   const palette = draft.palette ?? [], change = (id: string, values: Partial<BrandEntry>, group?: string) => onChange({ ...draft, palette: palette.map((entry) => (entry.id === id ? { ...entry, ...values } : entry)) }, group);
@@ -49,7 +52,7 @@ function BrandFields({ draft, onChange, onRemove }: DesignProps & { onRemove: (e
       : <Help>That's all {LIMITS.palette}. Remove one to add another.</Help>}</Fold>;
 }
 
-export function DesignFields({ draft, onChange, media, choose, onReset, onRemoveColor }: DesignProps & { media: MediaFile[]; choose: ChooseImage; onReset: () => void; onRemoveColor: (entry: BrandEntry) => void }) {
+export function DesignFields({ draft, onChange, media, choose, onReset, onRemoveColor, onPlay }: DesignProps & { onPlay: (motion: Motion) => void; media: MediaFile[]; choose: ChooseImage; onReset: () => void; onRemoveColor: (entry: BrandEntry) => void }) {
   const { theme, colors } = pageLook(draft);
   // A new theme or accent puts new colours behind the ones people chose, so say which sections that hurts.
   const find = (section: DraftSection) => hardToRead(section, drawnSection(section, media), theme, colors);
@@ -71,7 +74,7 @@ export function DesignFields({ draft, onChange, media, choose, onReset, onRemove
       {shown.adjusted && <Help>Shown as {shown.value} on this theme so text stays readable.</Help>}</div>
     <ImageField label="Logo" fileId={draft.logo_file_id} media={media} choose={choose} onChange={(logo_file_id) => onChange({ ...draft, logo_file_id })} />
     {!draft.logo_file_id && <Help>Without a logo, your organization's name is shown.</Help>}
-    <Accordion type="single" collapsible className="border-t border-border"><PageStyleFields draft={draft} onChange={onChange} /><BrandFields draft={draft} onChange={onChange} onRemove={onRemoveColor} /></Accordion>
+    <Accordion type="single" collapsible className="border-t border-border"><PageStyleFields draft={draft} onChange={onChange} onPlay={onPlay} /><BrandFields draft={draft} onChange={onChange} onRemove={onRemoveColor} /></Accordion>
     <div><Button type="button" size="sm" variant="outline" disabled={!draft.page_style && !draft.sections.some((section) => isStyled(section))} onClick={onReset}><RotateCcw className="h-4 w-4" aria-hidden />Reset styles to theme</Button>
       <Help>Takes the page and every section back to how the theme draws them. Words, pictures and brand colours stay.</Help></div>
   </Group>;
@@ -94,7 +97,7 @@ export function SectionList({ sections, picked, pick, onChange }: { sections: Dr
     <ul className="space-y-1" onDrop={drop}>{sections.map((section, index) => <li key={section.id} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("application/x-talent-section", section.id); setDrag({ from: index, to: index }); }} onDragOver={(event) => over(event, index)} onDragEnd={() => setDrag(null)}
       className={`group/row relative flex items-center gap-1 rounded-md pr-1 ${picked === section.id ? "bg-primary/10" : "hover:bg-muted"} ${drag?.from === index ? "opacity-50" : ""} ${lands(index) ? "before:absolute before:inset-x-0 before:-top-[3px] before:h-0.5 before:bg-primary" : ""} ${index === sections.length - 1 && lands(index + 1) ? "after:absolute after:inset-x-0 after:-bottom-[3px] after:h-0.5 after:bg-primary" : ""}`}>
       <GripVertical className="absolute left-0 h-4 w-3 cursor-grab text-text-muted opacity-0 group-hover/row:opacity-100" aria-hidden />
-      <button type="button" aria-current={picked === section.id ? "true" : undefined} onClick={() => pick(section.id)} className={`min-w-0 flex-1 truncate border-0 bg-transparent py-2 pl-3 pr-1 text-left text-sm ${section.enabled ? "" : "text-text-muted line-through"}`}>{section.title || SECTION_LABELS[section.type]}{section.title !== SECTION_LABELS[section.type] && <span className="block text-xs font-normal text-text-muted no-underline">{SECTION_LABELS[section.type]}</span>}</button>
+      <button type="button" aria-current={picked === section.id ? "true" : undefined} onClick={() => pick(section.id)} className={`min-w-0 flex-1 truncate border-0 bg-transparent py-2 pl-3 pr-1 text-left text-sm ${section.enabled ? "" : "text-text-muted line-through"}`}>{section.title || SECTION_LABELS[section.type]}{section.title !== SECTION_LABELS[section.type] && <span className="block text-xs font-normal text-text-muted no-underline">{SECTION_LABELS[section.type]}</span>}{section.enabled && section.style?.phone?.hidden && <span className="block whitespace-normal text-xs font-normal text-text-muted">Hidden on phones</span>}</button>
       {/* Controls show on the picked row, and on hover or keyboard focus, so titles keep their room. */}
       <span className={`items-center ${picked === section.id ? "flex" : "hidden group-hover/row:flex group-focus-within/row:flex"}`}>
       <button type="button" className={iconButton} aria-label={`Move ${section.title} up`} disabled={index === 0} onClick={() => onChange(move(sections, index, index - 1))}><ArrowUp className="h-4 w-4" aria-hidden /></button>

@@ -24,9 +24,9 @@ export function PageBody({ at, className, style, linkStyle, text, rich, literal 
   const edit = useContext(PageContext)?.edit;
   const aligns = rich ? new Set(paragraphsOf(rich).map((block) => block.attrs?.align)) : null;
   const shared = aligns?.size === 1 ? [...aligns][0] : undefined;
-  const box = shared === "center" ? "flex justify-center" : shared === "right" ? "flex justify-end" : undefined;
+  const box = shared === "center" ? "tp-line flex justify-center" : shared === "right" ? "tp-line flex justify-end" : undefined;
   const drawn = rich ? (empty(rich) ? null : <RichDoc doc={rich} className={className} style={style} linkStyle={linkStyle} />)
-    : literal ? <p className={className} style={style}>{text}</p> : <RichText text={text} className={className} style={style} linkStyle={linkStyle} />;
+    : literal ? <p className={`tp-text ${className}`} style={style}>{text}</p> : <RichText text={text} className={className} style={style} linkStyle={linkStyle} />;
   if (!edit) return box ? <div className={box}>{drawn}</div> : drawn;
   const live = edit.live(at, className);
   if (live) return <div className={box} style={{ ...style, "--tp-link": linkStyle?.color ?? "inherit" } as CSSProperties} data-text={at}>{live}</div>;

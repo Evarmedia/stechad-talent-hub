@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { isHex, type BrandColor, type Color, type ThemeColor } from "./richDoc";
+import { isHex, type BrandColor, type Color, type Size, type ThemeColor } from "./richDoc";
 
 // The typefaces a page can use. A key names a role, so the family behind it can change. All are self-hosted (fonts.css):
 // a public page makes no third-party font requests. `tracking` is the letter spacing that suits it as a heading.
@@ -77,8 +77,10 @@ export const colorCss = (color: Color) => (isHex(color) ? color : /^([a-z_]+|bra
 // colours people chose. --tp-* are the theme's ones that read where they are: a section sets them again for its own background.
 export const colorVars = (colors: Colors, prefix = "") => Object.fromEntries(Object.entries(colors).filter(([name]) => prefix || !name.startsWith("brand:")).map(([name, value]) => [`--tp-${prefix}${varName(name)}`, value])) as CSSProperties;
 
+// How a section appears when someone scrolls to it (reveal.ts).
+export type Motion = "none" | "fade" | "slide";
 // What the whole page shares: its theme with the page's own fonts and corners in it, its colours, and the root's style.
-export type PageStyle = { heading_font?: Font; body_font?: Font; base_size?: "s" | "m" | "l"; radius?: Radius };
+export type PageStyle = { heading_font?: Font; body_font?: Font; base_size?: "s" | "m" | "l"; radius?: Radius; animation?: Motion };
 export type PageDesign = { theme: string; accent: string; palette?: BrandEntry[]; page_style?: PageStyle };
 const SCALE = { s: 0.925, m: undefined, l: 1.125 };
 export function pageLook({ theme: key, accent, palette, page_style = {} }: PageDesign): { theme: Theme; colors: Colors; style: CSSProperties } {
@@ -94,9 +96,20 @@ export function pageLook({ theme: key, accent, palette, page_style = {} }: PageD
 }
 // A page with its own text size scales every text class it uses. Small print stays at 12px or more, and headings keep
 // their size on phones, where a long word would run out of room. A class with its own leading keeps that.
-const scaled = (name: string, size: number, line?: number) => `[style*="--tp-scale"] .${name}{font-size:max(.75rem,calc(${size}rem*var(--tp-scale)))}${line ? ` [style*="--tp-scale"] .${name}:not([class*=leading-]){line-height:calc(${line}rem*var(--tp-scale))}` : ""}`;
-const TP_SCALE = `.tp[style*="--tp-scale"]{font-size:calc(1rem*var(--tp-scale))} ${scaled("text-xs", 0.75, 1)} ${scaled("text-sm", 0.875, 1.25)} ${scaled("text-lg", 1.125, 1.75)} ${scaled("text-xl", 1.25, 1.75)}`
-  + ` @media (min-width:640px){${scaled("text-3xl", 1.875, 2.25)} ${scaled("text-4xl", 2.25, 2.5)} ${scaled("text-5xl", 3)} ${scaled("sm\\:text-4xl", 2.25, 2.5)} ${scaled("sm\\:text-5xl", 3)} ${scaled("sm\\:text-6xl", 3.75)}}`;
+type TextClass = [name: string, size: number, line?: number];
+const TEXTS: TextClass[] = [["text-xs", 0.75, 1], ["text-sm", 0.875, 1.25], ["text-lg", 1.125, 1.75], ["text-xl", 1.25, 1.75]], HEADINGS: TextClass[] = [["text-3xl", 1.875, 2.25], ["text-4xl", 2.25, 2.5], ["text-5xl", 3]];
+const scaled = (classes: TextClass[], on = "--tp-scale", by = "var(--tp-scale)") => classes.map(([name, size, line]) => `[style*="${on}"] .${name}{font-size:max(.75rem,calc(${size}rem*${by}))}${line ? ` [style*="${on}"] .${name}:not([class*=leading-]){line-height:calc(${line}rem*${by})}` : ""}`).join(" ");
+const TP_SCALE = `.tp[style*="--tp-scale"]{font-size:calc(1rem*var(--tp-scale))} ${scaled(TEXTS)}`
+  + ` @media (min-width:640px){${scaled([...HEADINGS, ["sm\\:text-4xl", 2.25, 2.5], ["sm\\:text-5xl", 3], ["sm\\:text-6xl", 3.75]])}}`;
+// What a section changes on phones only. Its text size is one more step on top of the page's, and single texts keep their
+// own steps on top of that; headings, which leave out the page's size on phones, take the section's.
+export const PHONE_SIZES: Record<Size, number> = { s: 0.85, m: 1, l: 1.1, xl: 1.25, "2xl": 1.4 };
+const both = "var(--tp-scale,1)*var(--tp-phone)", LISTS = ":is(.list-disc,.list-decimal)";
+// Alignment wins over the one a text has. tp-line holds text or buttons in a row; tp-mark is a block that moves whole, as lists do.
+const aligned = (["left", "center", "right"] as const).map((side) => { const at = `[data-phone-align=${side}]`, justify = side === "center" ? side : side === "left" ? "flex-start" : "flex-end";
+  return `${at},${at} :is(.tp-line,[style*=text-align]){text-align:${side}!important;justify-content:${justify}!important} ${at} :is(.tp-mark,.list-disc,.list-decimal){margin-left:${side === "left" ? 0 : "auto"}!important;margin-right:${side === "right" ? 0 : "auto"}!important}`; }).join(" ");
+const TP_PHONE = `@media not all and (min-width:640px){[style*="--tp-phone"]{font-size:calc(1rem*${both})} ${scaled(TEXTS, "--tp-phone", both)} ${scaled(HEADINGS, "--tp-phone", "var(--tp-phone)")}`
+  + ` ${aligned} [data-phone-align] ${LISTS}{width:fit-content} [data-phone-align] ${LISTS},[data-phone-align] ${LISTS} [style*=text-align]{text-align:left!important}}`;
 // Scoped resets: the app's base styles colour every heading and whiten every button.
 // :where keeps them as weak as the base rules they undo, so utility classes still win.
 export const TP_RESET = ":where(.tp) :is(h1,h2,h3){color:inherit} :where(.tp) button{background:transparent;border:0}"
@@ -106,7 +119,11 @@ export const TP_RESET = ":where(.tp) :is(h1,h2,h3){color:inherit} :where(.tp) bu
   + " [class*=tp-size-]{line-height:1.5} :is(h1,h2,h3) [class*=tp-size-]{line-height:1.1}"
   // An aligned list moves as a block, so its bullets stay beside its words.
   + " :is(ul,ol):has([data-align=center],[data-align=right]){width:fit-content;margin-left:auto} :is(ul,ol):has([data-align=center]){margin-right:auto} li [data-align]{text-align:left!important} "
-  + TP_SCALE;
+  // On phones, where everything is one column, a word wider than the screen breaks instead of making the page scroll sideways.
+  + " @media not all and (min-width:768px){.tp :is(h1,h2,h3,summary,.tp-text,[data-text]){overflow-wrap:anywhere}} "
+  // Only a script marks a section as waiting to appear (reveal.ts). Paper and people who ask for less motion never wait.
+  + " @media screen and (prefers-reduced-motion:no-preference){[data-wait]{opacity:0}} "
+  + TP_SCALE + " " + TP_PHONE;
 // --tp-button is a button colour someone chose; without one a button takes the accent.
 const button = "inline-flex min-h-11 items-center justify-center rounded-[var(--tp-pill)] px-5 text-sm font-semibold transition-transform hover:-translate-y-px active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tp-accent)] disabled:opacity-60";
 export const tpButton = `${button} bg-[var(--tp-button,var(--tp-accent))] text-[var(--tp-on-button,var(--tp-on-accent))]`;

@@ -7,7 +7,8 @@
 .talent-canvas [data-text]:has(.ProseMirror)::after { content: ""; position: absolute; inset: -9px; border: 3px solid #2563eb; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; pointer-events: none; }
 .rich-field .ProseMirror { outline: none; }
 /* Tiptap's own spacing and ligature rules would wrap lines differently from the published page. */
-.talent-canvas .rich-field .ProseMirror { white-space: pre-wrap; font-variant-ligatures: inherit; font-feature-settings: inherit; }
+/* So would its rule for long words. */
+.talent-canvas .rich-field .ProseMirror { overflow-wrap: inherit; white-space: pre-wrap; font-variant-ligatures: inherit; font-feature-settings: inherit; }
 .talent-canvas .rich-field .ProseMirror a { color: var(--tp-link); }
 /* The words being styled stay marked while a colour or link field has the focus. */
 .ProseMirror .selection { background: rgb(147 197 253 / 0.55); }
@@ -21,3 +22,9 @@
 .talent-canvas [data-part]:hover:not([data-picked], :has([data-text]:hover)) { outline: 3px dashed #93c5fd; outline-offset: 4px; }
 .talent-canvas img[data-part][data-part] { outline-offset: -3px; }
 .talent-canvas [data-part][data-picked] { outline: 3px solid #2563eb; outline-offset: 4px; box-shadow: 0 0 0 3px #fff; }
+/* The phone preview is drawn at its own size, so the marks are finer there. */
+@media not all and (min-width: 640px) {
+  .talent-canvas [data-text]:hover { outline-width: 1.5px; outline-offset: 4px; }
+  .talent-canvas [data-text]:has(.ProseMirror)::after { inset: -6px; border-width: 2px; box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
+  .talent-canvas [data-part]:hover:not([data-picked], :has([data-text]:hover)), .talent-canvas [data-part][data-picked] { outline-width: 2px; outline-offset: 2px; }
+}

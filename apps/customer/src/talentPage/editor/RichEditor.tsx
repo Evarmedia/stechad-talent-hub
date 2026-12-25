@@ -3,6 +3,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Doc } from "../richDoc";
 import type { Colors } from "../themes";
+import { frameOf } from "./frame";
 import TextToolbar from "./TextToolbar";
 import { extensionsFor, toDoc, undoGroup } from "./schema";
 import "./editor.css";
@@ -59,11 +60,13 @@ export default function RichEditor({ value, onChange, title, limit, label, place
     if (!open || !editor) return;
     const leave = (event: Event) => {
       const target = event.target as Element;
-      if (editor.isDestroyed || editor.view.dom.contains(target) || target.closest?.("[data-text-tools]") || target.matches?.("[data-pane]")) return;
+      // Pressing in the phone preview also reaches the window around it, as a press on its iframe.
+      if (editor.isDestroyed || editor.view.dom.contains(target) || target === frameOf(editor.view.dom) || target.closest?.("[data-text-tools]") || target.matches?.("[data-pane]")) return;
       setOpen(false); setNotice(""); done.current?.();
     };
-    document.addEventListener("pointerdown", leave); document.addEventListener("focusin", leave);
-    return () => { document.removeEventListener("pointerdown", leave); document.removeEventListener("focusin", leave); };
+    const windows = new Set([document, editor.view.dom.ownerDocument]);
+    windows.forEach((page) => { page.addEventListener("pointerdown", leave); page.addEventListener("focusin", leave); });
+    return () => windows.forEach((page) => { page.removeEventListener("pointerdown", leave); page.removeEventListener("focusin", leave); });
   }, [open, editor]);
 
   return <>

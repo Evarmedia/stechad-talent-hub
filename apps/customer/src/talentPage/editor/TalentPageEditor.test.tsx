@@ -341,6 +341,71 @@ it("puts a picture behind a section, and says when one is no longer in the libra
   expect(saved()[1].style).toEqual({ background: { ...image("f1").background, focal: { x: 45, y: 50 } } });
 });
 
+it("shows the page as a phone does, and edits it there", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  fireEvent.click(screen.getByRole("radio", { name: "Phone" }));
+  const frame = screen.getByTitle<HTMLIFrameElement>("Your page on a phone"), phone = await waitFor(() => { const body = frame.contentDocument!.body; expect(body.querySelector("h1")).not.toBeNull(); return within(body); });
+  const inner = frame.contentWindow as Window & typeof globalThis;
+  Object.assign(inner.Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() }); inner.document.elementFromPoint = () => null;
+  // The page is in the phone alone, with the app's styles.
+  expect(document.querySelector("h1[id=tp-hero]")).toBeNull(); expect(frame.style.width).toBe("390px");
+  fireEvent.click(phone.getByText("We build things."));
+  type(await phone.findByLabelText("Text, on the page"), "Really. ");
+  expect(screen.getByLabelText("Text")).toHaveTextContent("Really.");
+  expect(screen.getByRole("toolbar")).toBeInTheDocument();
+  fireEvent.keyDown(phone.getByLabelText("Text, on the page"), { key: "z", ctrlKey: true });
+  expect(phone.getByLabelText("Text, on the page").textContent).toBe("We build things."); expect(status()).not.toMatch(/Unsaved/);
+  fireEvent.keyDown(phone.getByLabelText("Text, on the page"), { key: "Escape" });
+  expect(phone.queryByLabelText("Text, on the page")).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Desktop" }));
+  expect(document.querySelector("h1[id=tp-hero]")).not.toBeNull(); expect(screen.queryByTitle("Your page on a phone")).not.toBeInTheDocument();
+});
+
+it("hides a section on phones, keeps it findable there, and never offers that for sign-up", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  const parts = within(screen.getByRole("navigation", { name: "Talent page parts" })), shown = () => screen.getByRole("checkbox", { name: "Show this section on phones" });
+  fireEvent.click(parts.getByRole("button", { name: "About us" })); fireEvent.click(screen.getByRole("button", { name: "On phones" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Text size" })).getByRole("radio", { name: "XL" }));
+  fireEvent.click(shown());
+  await save();
+  expect(saved()[1]).toEqual({ ...draft().sections[1], style: { phone: { size: "xl", hidden: true } } });
+  expect(parts.getByText("Hidden on phones")).toBeInTheDocument();
+  // The strip in its place opens the option that brings it back.
+  fireEvent.click(parts.getByRole("button", { name: "Design" }));
+  const strip = () => screen.queryByText((_, node) => node?.textContent === "About us is hidden on phones");
+  fireEvent.click(strip()!);
+  expect(shown()).not.toBeChecked(); fireEvent.click(shown());
+  expect(strip()).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Same as larger screens" }));
+  await save();
+  expect(saved()).toEqual(draft().sections);
+  fireEvent.click(document.querySelector('[data-section="signup"]')!); fireEvent.click(screen.getByRole("button", { name: "On phones" }));
+  expect(screen.queryByRole("checkbox", { name: "Show this section on phones" })).not.toBeInTheDocument();
+});
+
+it("plays an animation when it is chosen, and keeps everything in sight while editing", async () => {
+  const played: string[] = [];
+  Object.assign(HTMLElement.prototype, { animate(this: HTMLElement) { played.push(this.parentElement!.getAttribute("data-section")!); } });
+  try {
+    render(<App />);
+    await screen.findByLabelText("Heading");
+    const parts = within(screen.getByRole("navigation", { name: "Talent page parts" }));
+    fireEvent.click(parts.getByRole("button", { name: "About us" })); fireEvent.click(screen.getByRole("button", { name: "Animation" }));
+    fireEvent.click(screen.getByRole("radio", { name: "None" }));
+    expect(played).toEqual([]);
+    fireEvent.click(parts.getByRole("button", { name: "Design" })); fireEvent.click(screen.getByRole("button", { name: "Animation" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Slide up" }));
+    expect(played).toEqual(["hero", "signup"]); expect(document.querySelector("[data-wait]")).toBeNull();
+    await save();
+    expect(savedPage()).toMatchObject({ page_style: { animation: "slide" }, sections: [{ id: "hero" }, { style: { animation: "none" } }, { id: "signup" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" })); fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await save();
+    expect(savedPage()).toEqual(draft());
+  } finally { delete (HTMLElement.prototype as Partial<HTMLElement>).animate; }
+});
+
 it("hides the editor and its link from organizations whose plan lacks the talent page", async () => {
   features = ["hr.recruitment"];
   render(<App />);

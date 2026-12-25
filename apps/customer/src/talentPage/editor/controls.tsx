@@ -17,7 +17,7 @@ import { PaletteContext } from "./palette";
 // option, and a group name for changes that belong to one drag.
 export const Help = ({ children }: { children: ReactNode }) => <p className="mt-1 text-xs text-text-muted">{children}</p>;
 // One group of options inside an accordion, marked when something in it was changed.
-export const Fold = ({ name, title, changed, children }: { name: string; title: string; changed: boolean; children: ReactNode }) => <AccordionItem value={name} data-group={name} className="-mx-1">
+export const Fold = ({ name, title, changed, children }: { name: string; title: ReactNode; changed: boolean; children: ReactNode }) => <AccordionItem value={name} data-group={name} className="-mx-1">
   <AccordionTrigger className="rounded-sm border-0 bg-transparent px-1 py-3 text-left text-sm font-semibold text-text-main hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
     <span className="flex items-center gap-2">{title}{changed && <><span aria-hidden title="Changed from the theme" className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="sr-only">, changed from the theme</span></>}</span></AccordionTrigger>
   <AccordionContent className="space-y-4 px-1">{children}</AccordionContent></AccordionItem>;

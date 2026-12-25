@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
-import { ExternalLink, History, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Palette, Redo2, Settings, Undo2 } from "lucide-react";
+import { ExternalLink, History, Monitor, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Palette, Redo2, Settings, Smartphone, Undo2 } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@stechad/ui/alert-dialog";
+import { ToggleGroup, ToggleGroupItem } from "@stechad/ui/toggle-group";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useAuthContext } from "../../hooks/useAuthContext";
 import { canEditTalentPage } from "../../workspace/console";
 import PublicTalentPage from "../PublicTalentPage";
 import { loadPage, type PageRole } from "../api";
 import type { PageEditing, Part } from "../pageContext";
-import { pageLook, tpButton, tpGhost, type BrandEntry, type Colors } from "../themes";
+import { play } from "../reveal";
+import { pageLook, tpButton, tpGhost, type BrandEntry, type Colors, type Motion } from "../themes";
 import MediaLibrary from "./MediaLibrary";
+import PhoneFrame from "./PhoneFrame";
 import RichEditor, { type StartAt } from "./RichEditor";
 import TalentPageNav from "./TalentPageNav";
 import { DesignFields, SectionList, SettingsFields, VersionsList } from "./Panels";
@@ -18,7 +21,7 @@ import SectionPanel, { type PanelGroup } from "./SectionPanel";
 import type { ChooseImage } from "./controls";
 import { groupAt, useDraftHistory } from "./history";
 import { PaletteContext } from "./palette";
-import { brandUses, duplicateSection, keepColors, newBrandColor, pasteStyles, put, removeBrandColor, resetStyles, textPlace } from "./styling";
+import { brandUses, duplicateSection, keepColors, newBrandColor, partsOf, pasteStyles, put, removeBrandColor, resetStyles, textPlace } from "./styling";
 import { LIMITS, SECTION_LABELS, brandRef, draftProblem, drawnSection, pageApi, readText, toPreview, writeText, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
 
 // What the options panel shows: one of the three page-wide parts, or a section by its id.
@@ -28,7 +31,7 @@ const PARTS = [["design", "Design", Palette], ["settings", "Settings", Settings]
 function Scaled({ children }: { children: ReactNode }) {
   const outer = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ scale: 1, height: 0 });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const o = outer.current, i = inner.current;
     if (!o || !i || typeof ResizeObserver === "undefined") return;
     const measure = () => setSize({ scale: Math.min(1, o.clientWidth / 1280), height: i.scrollHeight });
@@ -37,8 +40,7 @@ function Scaled({ children }: { children: ReactNode }) {
   }, []);
   return <div ref={outer} data-pane tabIndex={-1} className="talent-canvas h-full overflow-y-auto overflow-x-hidden bg-white focus:outline-none">
     <div style={{ height: size.height ? size.height * size.scale : undefined }}>
-      {/* Links in the preview never leave the editor. */}
-      <div ref={inner} onClickCapture={(event) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); }} style={{ width: 1280, transform: `scale(${size.scale})`, transformOrigin: "top left" }}>{children}</div>
+      <div ref={inner} style={{ width: 1280, transform: `scale(${size.scale})`, transformOrigin: "top left" }}>{children}</div>
     </div>
   </div>;
 }
@@ -50,7 +52,7 @@ const SignupPreview = () => <div className="space-y-4" aria-hidden><span classNa
 const CONFIRM = {
   unpublish: ["Take your talent page offline?", "People who open the link will see that the page isn't available. Your draft and versions are kept, and you can publish again any time.", "Take offline"],
   restore: ["Replace your draft with this version?", "Your current draft, including unsaved changes, is replaced. The live page doesn't change until you publish.", "Restore as draft"],
-  reset: ["Reset the page's styles to the theme?", "Fonts, text size, corners, backgrounds, colours, alignment and every other style go back to how the theme draws them. Words, links, bold, italic, pictures, button wording and your brand colours stay. You can undo this.", "Reset styles to theme"],
+  reset: ["Reset the page's styles to the theme?", "Fonts, text size, corners, backgrounds, colours, alignment, animations, phone options and every other style go back to how the theme draws them. Words, links, bold, italic, pictures, button wording and your brand colours stay. You can undo this.", "Reset styles to theme"],
 } as const;
 const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39).trimEnd()}…` : text);
 // Where a brand colour is used, for the question asked before it goes.
@@ -75,7 +77,10 @@ function Editor({ organizationId }: { organizationId: string }) {
   const [group, setGroup] = useState<PanelGroup | "">("content");
   const [copied, setCopied] = useState<{ section: DraftSection; colors: Colors } | null>(null);
   // Picking in the list brings the section into view; clicking in the page leaves the page where it is.
-  const [reveal, setReveal] = useState<{ id: Pick } | null>(null);
+  const [reveal, setReveal] = useState<{ id: Pick; jump?: boolean } | null>(null);
+  // The phone preview is a window of its own, with its own document.
+  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const [phone, setPhone] = useState<Document | null>(null);
   // On narrower windows the page gets the room first; both sides open from their edge.
   const [listOpen, setListOpen] = useState(() => window.innerWidth >= 1100);
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1024);
@@ -101,7 +106,8 @@ function Editor({ organizationId }: { organizationId: string }) {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { document.title = "Talent page | STECHAD"; }, []);
   const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => { frame.current?.querySelector(`[data-section="${reveal?.id}"]`)?.scrollIntoView?.({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [reveal]);
+  const inPage = useCallback((selector: string) => [...(phone ?? frame.current)?.querySelectorAll(selector) ?? []], [phone]);
+  useEffect(() => { inPage(`[data-section="${reveal?.id}"]`).forEach((row) => row.scrollIntoView?.({ block: "nearest", behavior: reveal?.jump || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })); }, [reveal, inPage]);
   // The panel starts at its top for a new section, shows the group just opened, and follows the text edited on the page.
   const panel = useRef<HTMLElement>(null);
   useEffect(() => { if (group === "content") panel.current?.scrollTo?.({ top: 0 }); else panel.current?.querySelector(`[data-group="${group}"]`)?.scrollIntoView?.({ block: "nearest" }); }, [group, picked]);
@@ -117,9 +123,10 @@ function Editor({ organizationId }: { organizationId: string }) {
       act(event, key === "z" && !event.shiftKey);
     };
     const onInput = (event: InputEvent) => { if (!modal && !plainField(event) && ["historyUndo", "historyRedo"].includes(event.inputType)) act(event, event.inputType === "historyUndo"); };
-    document.addEventListener("keydown", onKey, true); document.addEventListener("beforeinput", onInput, true);
-    return () => { document.removeEventListener("keydown", onKey, true); document.removeEventListener("beforeinput", onInput, true); };
-  }, [modal, undo, redo]);
+    const windows = phone ? [document, phone] : [document];
+    windows.forEach((page) => { page.addEventListener("keydown", onKey, true); page.addEventListener("beforeinput", onInput, true); });
+    return () => windows.forEach((page) => { page.removeEventListener("keydown", onKey, true); page.removeEventListener("beforeinput", onInput, true); });
+  }, [modal, undo, redo, phone]);
   // Leaving with unsaved changes asks first.
   useEffect(() => {
     if (!dirty) return;
@@ -155,6 +162,8 @@ function Editor({ organizationId }: { organizationId: string }) {
     catch (cause) { fail(cause, "Could not publish the page."); }
   });
   const show = (id: Pick) => { setPicked(id); setGroup("content"); setReveal({ id }); setPanelOpen(true); };
+  // An animation plays once in the preview when someone chooses it. It never plays while they edit.
+  const animate = (motion: Motion | undefined, sections: DraftSection[]) => sections.forEach(({ id }) => inPage(`[data-section="${id}"] > [data-content]`).forEach((content) => play(content, motion ?? "none")));
   const confirmed = () => {
     const action = confirm; setConfirm(null);
     if (action?.kind === "unpublish") void run("unpublish", async () => { try { setState(await pageApi.unpublish(organizationId)); setNotice("Your page is offline. People who open the link see that it isn't available."); } catch (cause) { fail(cause, "Could not take the page offline."); } });
@@ -186,22 +195,24 @@ function Editor({ organizationId }: { organizationId: string }) {
     const key = text.getAttribute("data-text")!;
     if (editing?.key === key) return;
     // Words already selected by dragging or double-clicking stay selected once the text is live.
-    const selection = window.getSelection(), rects = selection && !selection.isCollapsed && text.contains(selection.anchorNode) && text.contains(selection.focusNode) ? selection.getRangeAt(0).getClientRects() : [];
+    const selection = text.ownerDocument.getSelection(), rects = selection && !selection.isCollapsed && text.contains(selection.anchorNode) && text.contains(selection.focusNode) ? selection.getRangeAt(0).getClientRects() : [];
     const first = rects[0], last = rects[rects.length - 1], click = { left: event.clientX, top: event.clientY };
     setEditing({ key, startAt: first ? { from: { left: first.left, top: first.top + first.height / 2 }, to: { left: last.right, top: last.top + last.height / 2 } } : { from: click, to: click } });
   };
   const section = draft.sections.find((row) => row.id === picked);
-  const pageEditing: PageEditing = { picked, part: group === "content" || group === "background" || group === "layout" ? undefined : group || undefined, typing: Boolean(editing), onSectionClick, live: (key, className) => (editing?.key === key ? textEditor(key, "page", className) : null) };
+  const pageEditing: PageEditing = { picked, part: section ? partsOf(section.type).find((part) => part === group) : undefined, typing: Boolean(editing), onSectionClick, live: (key, className) => (editing?.key === key ? textEditor(key, "page", className) : null) };
 
   const duplicate = (id: string) => { const next = duplicateSection(draft.sections, id); edit({ ...draft, sections: next.sections }); show(next.id); };
-  const fields = picked === "design" ? <DesignFields draft={draft} onChange={edit} media={media} choose={choose} onReset={() => setConfirm({ kind: "reset" })} onRemoveColor={(entry) => { if (brandUses(draft, entry).length) setConfirm({ kind: "brand", entry }); else edit(removeBrandColor(draft, entry)); }} />
+  const fields = picked === "design" ? <DesignFields draft={draft} onChange={edit} onPlay={(motion) => animate(motion, draft.sections.filter(({ style }) => !style?.animation))} media={media} choose={choose} onReset={() => setConfirm({ kind: "reset" })} onRemoveColor={(entry) => { if (brandUses(draft, entry).length) setConfirm({ kind: "brand", entry }); else edit(removeBrandColor(draft, entry)); }} />
     : picked === "settings" ? <SettingsFields state={state} onSaved={(next) => { setState({ ...next, draft: state.draft }); setNotice("Setting saved."); }} />
     : picked === "versions" ? <VersionsList state={state} onRestore={(versionId) => setConfirm({ kind: "restore", versionId })} />
     : section ? <SectionPanel key={section.id} section={section} drawn={drawnSection(section, media)} theme={theme} colors={colors} onChange={editSection} media={media} choose={choose} text={(key) => <div data-field={key} className="panel-field">{textEditor(key, "panel")}</div>}
-        group={group} onGroup={setGroup} copied={Boolean(copied)} onCopy={() => { setCopied({ section, colors }); setNotice("Style copied. Pick another section, open its actions and choose Paste style."); }} onPaste={() => editSection(keepColors(pasteStyles(section, copied!.section), colors, copied!.colors))}
+        group={group} onGroup={setGroup} onPhone={device === "phone"} onPlay={(motion) => { setReveal({ id: section.id }); animate(motion ?? draft.page_style?.animation, [section]); }} copied={Boolean(copied)} onCopy={() => { setCopied({ section, colors }); setNotice("Style copied. Pick another section, open its actions and choose Paste style."); }} onPaste={() => editSection(keepColors(pasteStyles(section, copied!.section), colors, copied!.colors))}
         onDuplicate={draft.sections.length < LIMITS.sections ? () => duplicate(section.id) : undefined} />
     : <p className="text-sm text-text-muted">Choose a section to edit it.</p>;
-  const page = toPreview(state, draft, media, roles), asked = confirm?.kind === "brand" ? [`Remove ${short(confirm.entry.name.trim() || "this colour")}?`, <UsesOf draft={draft} entry={confirm.entry} />, "Remove colour"] as const : CONFIRM[confirm?.kind ?? "reset"];
+  // Links in the preview never leave the editor.
+  const preview = <div onClickCapture={(event) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); }}><PublicTalentPage page={toPreview(state, draft, media, roles)} signup={<SignupPreview />} edit={pageEditing} /></div>;
+  const asked = confirm?.kind === "brand" ? [`Remove ${short(confirm.entry.name.trim() || "this colour")}?`, <UsesOf draft={draft} entry={confirm.entry} />, "Remove colour"] as const : CONFIRM[confirm?.kind ?? "reset"];
   const status = !state.published ? "Not published" : dirty || state.has_unpublished_changes ? "Live · changes not published" : "Live";
   const parts = PARTS.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={picked === key} aria-label={listOpen ? undefined : label} title={listOpen ? undefined : label} onClick={() => show(key)}
     className={listOpen ? `flex w-full items-center gap-2 rounded-md border-0 px-2 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${picked === key ? "bg-primary/10 font-semibold text-primary" : "bg-transparent text-text-main hover:bg-muted"}` : `${iconButton} ${picked === key ? "bg-primary/10 text-primary" : ""}`}><Icon className="h-4 w-4 shrink-0" aria-hidden />{listOpen && label}</button>);
@@ -210,6 +221,9 @@ function Editor({ organizationId }: { organizationId: string }) {
     <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
       <div className="mr-auto min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
         <p className="text-xs text-text-muted"><span className={state.published ? "text-emerald-700" : ""}>{status}</span> · /talent/{state.organization.slug}{dirty ? " · Unsaved changes" : ""}</p></div>
+      <ToggleGroup type="single" aria-label="Preview" className="hidden rounded-md border border-border p-0.5 md:flex" value={device} onValueChange={(next) => { if (next) { setDevice(next as typeof device); setReveal({ id: picked, jump: true }); } }}>
+        {([["desktop", "Desktop", Monitor], ["phone", "Phone", Smartphone]] as const).map(([value, label, Icon]) => <ToggleGroupItem key={value} value={value} className="h-8 gap-1.5 border-0 bg-transparent px-2.5 text-text-muted hover:bg-muted hover:text-text-main data-[state=on]:bg-primary/10 data-[state=on]:text-primary"><Icon className="h-4 w-4" aria-hidden />{label}</ToggleGroupItem>)}
+      </ToggleGroup>
       {/* Undo works on the text being edited too, so pressing it keeps the caret there. */}
       <div role="group" aria-label="History" data-text-tools className="flex" onMouseDown={(event) => event.preventDefault()}>
         <button type="button" className={iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled={!canUndo} onClick={() => { setNotice(""); undo(); }}><Undo2 className="h-4 w-4" aria-hidden /></button>
@@ -230,8 +244,8 @@ function Editor({ organizationId }: { organizationId: string }) {
           <div><h2 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Sections</h2>
             <SectionList sections={draft.sections} picked={picked} pick={show} onChange={(sections) => edit({ ...draft, sections })} /></div></> : parts}
       </nav>
-      <div className="min-w-0 flex-1 bg-muted p-3 lg:p-4"><div ref={frame} className="h-full overflow-hidden rounded-md border border-border shadow-sm">
-        <Scaled><PublicTalentPage page={page} signup={<SignupPreview />} edit={pageEditing} /></Scaled></div></div>
+      <div className="min-w-0 flex-1 bg-muted p-3 lg:p-4"><div ref={frame} className={`h-full ${device === "phone" ? "" : "overflow-hidden rounded-md border border-border shadow-sm"}`}>
+        {device === "phone" ? <PhoneFrame onPage={setPhone}>{preview}</PhoneFrame> : <Scaled>{preview}</Scaled>}</div></div>
       <aside ref={panel} aria-label={section ? `Edit ${SECTION_LABELS[section.type]}` : "Options"} className={`shrink-0 overflow-y-auto border-l border-border bg-background ${panelOpen ? "w-[300px] p-4 lg:w-[340px]" : "flex w-12 justify-center py-3"}`}>
         <button type="button" className={`${iconButton} ${panelOpen ? "float-right -mr-1 -mt-2" : ""}`} aria-label={panelOpen ? "Collapse the options" : "Show the options"} aria-expanded={panelOpen} title={panelOpen ? "Collapse" : "Options"} onClick={() => setPanelOpen(!panelOpen)}>{panelOpen ? <PanelRightClose className="h-4 w-4" aria-hidden /> : <PanelRightOpen className="h-4 w-4" aria-hidden />}</button>
         {panelOpen && fields}

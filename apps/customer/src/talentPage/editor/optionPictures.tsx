@@ -17,7 +17,13 @@ export const fontChoices = (theme: string, weight: number): Option<Font | "theme
   ...(Object.keys(FONTS) as Font[]).map((font) => option(font, FONTS[font].name, letters({ fontFamily: FONTS[font].css, fontWeight: weight, fontSize: 18 })))];
 export const cornerChoices = (theme: string): Option<Radius | "theme">[] => [option("theme" as const, "Theme", choices.corners.find(({ value }) => value === cornersOf(theme))!.picture), ...choices.corners];
 
+const animation = [option("none" as const, "None", picture(solid(5, 4, 18, 12))), option("fade" as const, "Subtle fade", picture(<path d="M7 4V16" strokeWidth="4" opacity=".2" />, <path d="M14 4V16" strokeWidth="4" opacity=".5" />, <path d="M21 4V16" strokeWidth="4" />)),
+  option("slide" as const, "Slide up", picture(<rect x="5" y="10" width="18" height="8" rx="1" opacity=".45" />, <path d="M14 14V3M9.5 7.5L14 3L18.5 7.5" strokeWidth="2" />))];
 export const choices = {
+  animation, sectionAnimation: [option("theme" as const, "As the page", picture(frame, <path d="M7 7H21M7 11H17" opacity=".45" />)), ...animation],
+  // Phone text sizes are the steps of the text toolbar.
+  phoneSize: ([["s", 11], ["m", 13], ["l", 15], ["xl", 18], ["2xl", 21]] as const).map(([value, fontSize]) => option(value, value.toUpperCase(), letters({ fontSize }))),
+  phoneAlign: ([["theme", "Same", "M4 5H24M7 10H21M4 15H16"], ["left", "Left", "M4 5H24M4 10H18M4 15H22"], ["center", "Centre", "M4 5H24M7 10H21M5 15H23"], ["right", "Right", "M4 5H24M10 10H24M6 15H24"]] as const).map(([value, label, path]) => option(value, label, picture(<path d={path} opacity={value === "theme" ? 0.45 : 1} strokeDasharray={value === "theme" ? "2 2" : undefined} />))),
   size: ([["s", "Small", 13], ["m", "Normal", 16], ["l", "Large", 19]] as const).map(([value, label, fontSize]) => option(value, label, letters({ fontSize }))),
   corners: [option("square" as const, "Square", corner("M8 17V4H22")), option("soft" as const, "Soft", corner("M8 17V8Q8 4 12 4H22")), option("round" as const, "Round", corner("M8 17V16Q8 4 20 4H22"))],
   spacing: ([["none", "None", 16], ["compact", "Compact", 11], ["normal", "Normal", 7], ["roomy", "Roomy", 3]] as const).map(([value, label, height]) => option(value, label, picture(frame, solid(4, 10 - height / 2, 20, height)))),

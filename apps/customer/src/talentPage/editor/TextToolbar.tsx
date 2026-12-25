@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@stechad/ui/popover";
 import type { Align, Color, Size } from "../richDoc";
 import { colorHex, type Colors } from "../themes";
 import ColorPicker from "./ColorPicker";
+import { frameOf, onScreen } from "./frame";
 import { linkFrom } from "./model";
 
 const SIZES: Size[] = ["s", "m", "l", "xl", "2xl"];
@@ -45,6 +46,8 @@ function LinkTool({ editor, href, disabled, offset, focusText }: { editor: Edito
   </Popover>;
 }
 
+// The room the toolbar has: the part of the window that scrolls the text, or all of the space around the phone.
+const paneOf = (dom: Element) => frameOf(dom)?.closest("[data-room]") ?? dom.closest("[data-pane]") ?? document.documentElement;
 // Floats above the text being edited. It is drawn over the window rather than inside the scaled page, so it keeps
 // its size, and it is placed from on-screen rectangles, which already include the page's scale.
 function useFloating(editor: Editor) {
@@ -53,8 +56,8 @@ function useFloating(editor: Editor) {
     const place = () => {
       const box = bar.current;
       if (!box || editor.isDestroyed) return;
-      const text = editor.view.dom.getBoundingClientRect(), pane = (editor.view.dom.closest("[data-pane]") ?? document.documentElement).getBoundingClientRect();
-      const { from, to } = editor.state.selection, start = editor.view.coordsAtPos(from), end = editor.view.coordsAtPos(to, -1);
+      const { dom } = editor.view, text = onScreen(dom, dom.getBoundingClientRect()), pane = paneOf(dom).getBoundingClientRect();
+      const { from, to } = editor.state.selection, start = onScreen(dom, editor.view.coordsAtPos(from)), end = onScreen(dom, editor.view.coordsAtPos(to, -1));
       const { offsetWidth: width, offsetHeight: height } = box;
       let top = Math.max(text.top - height - 12, pane.top + 8);
       // Never over the words being styled.
@@ -68,10 +71,12 @@ function useFloating(editor: Editor) {
     place();
     const observer = new ResizeObserver(place);
     observer.observe(editor.view.dom); if (bar.current) observer.observe(bar.current);
-    const pane = editor.view.dom.closest("[data-pane]"); if (pane) observer.observe(pane);
+    observer.observe(paneOf(editor.view.dom));
     editor.on("transaction", place);
-    window.addEventListener("scroll", place, true); window.addEventListener("resize", place);
-    return () => { observer.disconnect(); editor.off("transaction", place); window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
+    // The phone preview scrolls in a window of its own.
+    const page = editor.view.dom.ownerDocument;
+    window.addEventListener("scroll", place, true); window.addEventListener("resize", place); page.addEventListener("scroll", place, true);
+    return () => { observer.disconnect(); editor.off("transaction", place); window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); page.removeEventListener("scroll", place, true); };
   }, [editor]);
   return bar;
 }
@@ -89,7 +94,7 @@ export default function TextToolbar({ editor, label, title, notice, colors, grou
     size: (e.getAttributes("paragraph").size || "m") as Size, align: e.getAttributes("paragraph").align as Align | undefined, selected: !e.state.selection.empty, styled: isStyled(e),
   }) });
   // Popovers open below the words being styled, so the change can be seen as it is made.
-  const offset = () => Math.max(4, editor.view.coordsAtPos(editor.state.selection.to, -1).bottom + 10 - bar.current!.getBoundingClientRect().bottom);
+  const offset = () => Math.max(4, onScreen(editor.view.dom, editor.view.coordsAtPos(editor.state.selection.to, -1)).bottom + 10 - bar.current!.getBoundingClientRect().bottom);
   const focusText = () => { if (!editor.isDestroyed) editor.view.focus(); };
   // With nothing selected, a style goes on the whole paragraph the caret is in, so a click always shows something.
   const style = (apply: (chain: ChainedCommands) => ChainedCommands, group?: string) => {
