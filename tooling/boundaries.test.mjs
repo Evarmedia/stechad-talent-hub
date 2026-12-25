@@ -20,7 +20,8 @@ test('application and shared-package imports respect workspace ownership and dec
     const base = path.join(root, workspace), manifest = JSON.parse(await readFile(path.join(base, 'package.json'), 'utf8'));
     for (const filename of await files(path.join(base, 'src'))) {
       const source = await readFile(filename, 'utf8');
-      for (const match of source.matchAll(/(?:from\s*|import\s*\(|import\s+|vi.mock\s*\()\s*["']([^"']+)["']/g)) {
+      // "from" as a whole word, so a field name like "pay_from" isn't read as an import.
+      for (const match of source.matchAll(/(?:(?<![\w-])from\s*|import\s*\(|import\s+|vi.mock\s*\()\s*["']([^"']+)["']/g)) {
         const specifier = match[1];
         if (specifier.startsWith('.')) {
           if (!path.resolve(path.dirname(filename), specifier).startsWith(base + path.sep)) violations.push(`${path.relative(root, filename)} imports another workspace by path: ${specifier}`);
