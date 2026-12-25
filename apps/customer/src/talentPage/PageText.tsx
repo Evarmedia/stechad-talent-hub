@@ -13,7 +13,7 @@ export function PageTitle({ at, as: Tag, id, className, style, text, rich }: { a
   const [line] = paragraphsOf(rich ?? literalDoc(text));
   const align = line.attrs?.align;
   const live = edit?.live(at);
-  const words = edit && !text.trim() ? <span className="opacity-50">Add a heading</span> : <Inlines nodes={line.content} />;
+  const words = edit && !text.trim() ? <span className="opacity-50">{edit.hint(at)}</span> : <Inlines nodes={line.content} />;
   // Narrow headings sit at one side of a wider section, so the box moves with the alignment.
   return <Tag id={id} className={className} style={{ ...style, whiteSpace: "pre-wrap", ...(align ? { textAlign: align } : {}), ...push(align) }} data-text={edit ? at : undefined}>
     {live ?? (line.attrs?.size ? <span className={`${Tag === "summary" ? "" : "block "}${sizeClass(line.attrs.size)}`}>{words}</span> : words)}
@@ -32,5 +32,5 @@ export function PageBody({ at, className, style, linkStyle, text, rich, literal 
   if (live) return <div className={box} style={{ ...style, "--tp-link": linkStyle?.color ?? "inherit" } as CSSProperties} data-text={at}>{live}</div>;
   const missing = rich ? empty(rich) : !text?.trim();
   // An empty text shows where to click, only in the section being worked on.
-  return <div className={box} data-text={at}>{!missing ? drawn : edit.picked === at.split(".")[0] ? <p className={className} style={style}><span className="opacity-50">Add text</span></p> : null}</div>;
+  return <div className={box} data-text={at}>{!missing ? drawn : edit.picked === at.split(".")[0] ? <p className={className} style={style}><span className="opacity-50">{edit.hint(at)}</span></p> : null}</div>;
 }

@@ -1,12 +1,13 @@
 import apiService from "@stechad/platform-client/apiService";
-import type { PageRole, PageSection, PublicPage, SectionType } from "../api";
+import type { PageItem, PageRole, PageSection, PublicPage, SectionType } from "../api";
 import { SAFE_LINK, isHex, literalDoc, markdownDoc, paragraphsOf, plainText, type BrandColor, type Color, type Doc, type Inline, type Paragraph, type ThemeColor } from "../richDoc";
 import type { Styles } from "../sectionStyles";
 import type { BrandEntry, PageStyle, ThemeKey } from "../themes";
+import { videoPlayer } from "../video";
 
 // The draft as the server stores it: images are media file ids, and every section says whether it is shown.
-export type DraftItem = { title: string; title_rich?: Doc; text: string; text_rich?: Doc };
-export type DraftSection = Styles & { id: string; type: SectionType; enabled: boolean; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: DraftItem[]; image_file_id?: string | null; image_side?: "left" | "right" };
+export type DraftItem = Omit<PageItem, "image_url"> & { image_file_id?: string | null };
+export type DraftSection = Styles & { id: string; type: SectionType; enabled: boolean; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: DraftItem[]; image_file_id?: string | null; image_side?: "left" | "right"; video_url?: string };
 export type Draft = { theme: ThemeKey; accent: string; palette?: BrandEntry[]; page_style?: PageStyle; logo_file_id: string | null; sections: DraftSection[] };
 export type Version = { version_id: string; published_at: string; published_by: string | null };
 export type EditorState = {
@@ -16,27 +17,35 @@ export type EditorState = {
 };
 export type MediaFile = { file_id: string; url: string; created_at: string };
 
-export const SECTION_LABELS: Record<SectionType, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up" };
+export const SECTION_LABELS: Record<SectionType, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up", stats: "Stats", testimonials: "Testimonials", logos: "Logos", gallery: "Gallery", video: "Video", cta: "Call to action" };
 export const COLOR_NAMES: Record<ThemeColor, string> = { accent: "Accent", on_accent: "On accent", ink: "Text", muted: "Quiet text", bg: "Page", surface: "Surface", line: "Lines" };
 export const brandRef = ({ id }: BrandEntry): BrandColor => `brand:${id}`;
 export const isThemeColor = (color: Color): color is ThemeColor => typeof COLOR_NAMES[color as ThemeColor] === "string";
 export const colorName = (color: Color, palette: BrandEntry[] = []) => (isThemeColor(color) ? COLOR_NAMES[color] : palette.find((entry) => brandRef(entry) === color)?.name ?? color);
 // Hero and sign-up appear exactly once; the rest can be added, repeated and removed.
-export const ADDABLE: SectionType[] = ["about", "why", "roles", "how", "faq", "text_image"];
-export const LIMITS = { palette: 8, brandName: 40, sections: 30, title: 200, body: 5000, items: 12, itemTitle: 120, itemText: 600 };
-export const itemNoun = (type: SectionType) => (type === "faq" ? "question" : type === "how" ? "step" : "reason");
+export const ADDABLE = ["about", "why", "stats", "testimonials", "logos", "gallery", "text_image", "video", "how", "faq", "roles", "cta"] as const satisfies SectionType[];
+export const LIMITS = { palette: 8, brandName: 40, sections: 30, title: 200, body: 5000, items: 12, itemTitle: 120, itemText: 600, role: 120 };
+// What a section's items are called, and their texts. Some sections can be saved before they have any.
+type ItemWords = { noun: string; title: string; text?: string; none?: boolean };
+const ITEMS: Partial<Record<SectionType, ItemWords>> = {
+  why: { noun: "reason", title: "title", text: "text" }, how: { noun: "step", title: "title", text: "text" }, faq: { noun: "question", title: "title", text: "text" },
+  stats: { noun: "stat", title: "figure", text: "label", none: true }, testimonials: { noun: "testimonial", title: "name", text: "quote", none: true },
+  logos: { noun: "logo", title: "company name", none: true }, gallery: { noun: "picture", title: "description", none: true },
+};
+export const itemWords = (type: SectionType) => ITEMS[type] ?? ITEMS.why!;
+export const itemNoun = (type: SectionType) => itemWords(type).noun;
 
 // One text of the draft, named by its key on the page (see textKey). Text not edited since rich text arrived is
 // converted on reading only, so opening it changes nothing: bodies from Markdown, the rest exactly as written.
-export function readText(draft: Draft, key: string): { doc: Doc; title: boolean; limit: number; label: string } | null {
+export function readText(draft: Draft, key: string): { doc: Doc; title: boolean; limit: number; label: string; hint: string } | null {
   const [sectionId, ...rest] = key.split("."), field = rest.pop(), section = draft.sections.find((row) => row.id === sectionId);
   if (!section) return null;
-  if (!rest.length) return field === "title" ? { doc: section.title_rich ?? literalDoc(section.title), title: true, limit: LIMITS.title, label: "Heading" }
-    : { doc: section.body_rich ?? markdownDoc(section.body), title: false, limit: LIMITS.body, label: "Text" };
-  const index = Number(rest[0]), item = section.items?.[index], name = `${itemNoun(section.type)} ${index + 1}`;
+  if (!rest.length) return field === "title" ? { doc: section.title_rich ?? literalDoc(section.title), title: true, limit: LIMITS.title, label: "Heading", hint: "Add a heading" }
+    : { doc: section.body_rich ?? markdownDoc(section.body), title: false, limit: LIMITS.body, label: "Text", hint: "Add text" };
+  const index = Number(rest[0]), item = section.items?.[index], words = itemWords(section.type), name = `${words.noun} ${index + 1}`;
   if (!item) return null;
-  return field === "title" ? { doc: item.title_rich ?? literalDoc(item.title), title: true, limit: LIMITS.itemTitle, label: `${name} title` }
-    : { doc: item.text_rich ?? literalDoc(item.text), title: false, limit: LIMITS.itemText, label: `${name} text` };
+  return field === "title" ? { doc: item.title_rich ?? literalDoc(item.title), title: true, limit: LIMITS.itemTitle, label: `${name} ${words.title}`, hint: words.title === "title" ? "Add a heading" : `Add a ${words.title}` }
+    : { doc: item.text_rich ?? literalDoc(item.text), title: false, limit: LIMITS.itemText, label: `${name} ${words.text}`, hint: words.text === "text" ? "Add text" : `Add a ${words.text}` };
 }
 export const mapParagraphs = (doc: Doc, change: (block: Paragraph) => Paragraph): Doc => ({ ...doc, content: doc.content.map((block) => (block.type === "paragraph" ? change(block)
   : { ...block, content: block.content.map((item) => ({ ...item, content: item.content.map(change) })) })) });
@@ -71,6 +80,13 @@ export function newSection(type: SectionType): DraftSection {
     case "faq": return { id, type, enabled: true, title: "Questions", items: item("A question people ask") };
     case "text_image": return { id, type, enabled: true, title: "A heading", body: "", image_file_id: null, image_side: "right" };
     case "roles": return { id, type, enabled: true, title: "Open roles" };
+    // Nothing invented: no sample figures, quotes, people or companies.
+    case "stats": return { id, type, enabled: true, title: "In numbers", items: [] };
+    case "testimonials": return { id, type, enabled: true, title: "What people say", items: [] };
+    case "logos": return { id, type, enabled: true, title: "Who we work with", items: [] };
+    case "gallery": return { id, type, enabled: true, title: "Our work", items: [] };
+    case "video": return { id, type, enabled: true, title: "See how we work", body: "", video_url: "", image_file_id: null };
+    case "cta": return { id, type, enabled: true, title: "Ready to work with us?", body: "" };
     default: return { id, type, enabled: true, title: "About us", body: "" };
   }
 }
@@ -91,17 +107,44 @@ export function toPreview(state: EditorState, draft: Draft, media: MediaFile[], 
     content: { theme: draft.theme, accent: draft.accent, palette: draft.palette, page_style: draft.page_style, logo_url: imageUrl(media, draft.logo_file_id), sections: draft.sections.filter((section) => section.enabled).map((section) => drawnSection(section, media)) },
   };
 }
-// Mirrors the server's checks so most mistakes show beside the field before saving.
-export function draftProblem(draft: Draft): string {
-  for (const [index, section] of draft.sections.entries()) {
-    const name = `${SECTION_LABELS[section.type]} (section ${index + 1})`;
-    if (!section.title.trim()) return `${name} needs a heading`;
-    if (section.items && !section.items.length) return `${name} needs at least one item`;
-    if (section.items?.some((item) => !item.title.trim())) return `Every item in ${name} needs a title`;
-  }
-  if (draft.palette?.some(({ name }) => !name.trim())) return "Every brand colour needs a name";
-  if (!/^#[0-9a-f]{6}$/i.test(draft.accent)) return "The accent colour must look like #2563eb";
-  return "";
+// Mirrors the server's checks, so most mistakes show beside their field before saving. `at` is the field's key, `needs`
+// completes "Logos (section 3) needs …", and `fix` is said beside the field. `blank` ones are still to be filled in.
+export type Problem = { at: string; needs: string; fix: string; blank?: boolean };
+export const isWebLink = (link: string) => { try { return /^https?:\/\/\S+$/i.test(link) && Boolean(new URL(link)); } catch { return false; } };
+export function sectionProblems({ id, type, title, items, video_url }: DraftSection): Problem[] {
+  const words = itemWords(type), found: Problem[] = [];
+  const blank = (at: string, value: string | undefined, what: string, where = "") => { if (!value?.trim()) found.push({ at, needs: `a ${what}${where}`, fix: `Add a ${what} before you save.`, blank: true }); };
+  blank(`${id}.title`, title, "heading");
+  if (video_url && !videoPlayer(video_url)) found.push({ at: `${id}.video_url`, needs: "a link to a YouTube or Vimeo video", fix: "This isn't a link to one YouTube or Vimeo video. Open the video there and copy its address." });
+  if (items?.length === 0 && !words.none) found.push({ at: `${id}.title`, needs: `at least one ${words.noun}`, fix: `Add at least one ${words.noun}.` });
+  items?.forEach((item, index) => {
+    const where = ` for ${words.noun} ${index + 1}`;
+    blank(`${id}.${index}.title`, item.title, words.title, where);
+    if (type === "testimonials") blank(`${id}.${index}.text`, item.text, "quote", where);
+    if (item.url && !isWebLink(item.url)) found.push({ at: `${id}.${index}.url`, needs: `a web address that works${where}`, fix: "This isn't a web address. Use one like https://example.com, or leave it empty." });
+  });
+  return found;
+}
+export const sectionPlaceName = (draft: Draft, id: string) => { const index = draft.sections.findIndex((section) => section.id === id); return `${SECTION_LABELS[draft.sections[index].type]} (section ${index + 1})`; };
+// The first thing that would stop the page from being saved, and the section and field it is in.
+export function draftProblem(draft: Draft): { message: string; section?: string; at?: string; group?: undefined } | null {
+  for (const section of draft.sections) for (const { at, needs } of sectionProblems(section)) return { message: `${sectionPlaceName(draft, section.id)} needs ${needs}`, section: section.id, at };
+  if (draft.palette?.some(({ name }) => !name.trim())) return { message: "Every brand colour needs a name" };
+  if (!/^#[0-9a-f]{6}$/i.test(draft.accent)) return { message: "The accent colour must look like #2563eb" };
+  return null;
+}
+const shows = (value: unknown, test: (fileId: unknown) => boolean): boolean => Boolean(value) && typeof value === "object" && Object.entries(value!).some(([key, child]) => (key in FILE_KEYS ? test(child) : shows(child, test)));
+// Where the draft shows a picture, for someone who wants to delete it.
+export const imageUse = (draft: Draft, fileId: string) => (draft.logo_file_id === fileId ? "your logo" : draft.sections.filter((section) => shows(section, (id) => id === fileId)).map(({ id }) => sectionPlaceName(draft, id))[0]);
+// The picture the server no longer has, once it has refused the page for one. The library lists only the newest
+// images, so one that isn't in it is no reason to stop a save beforehand.
+export function lostImage(draft: Draft, media: MediaFile[]): { message: string; section: string; group: "content" | "image" | "background"; at?: string } | null {
+  const lost = (id: unknown) => typeof id === "string" && !imageUrl(media, id), fix = "isn't in your library any more. Choose another or remove it.";
+  if (lost(draft.logo_file_id)) return { message: `Your logo ${fix}`, section: "design", group: "content" };
+  const section = draft.sections.find((row) => shows(row, lost));
+  if (!section) return null;
+  const item = section.items?.findIndex(({ image_file_id }) => lost(image_file_id)) ?? -1;
+  return { message: `A picture in ${sectionPlaceName(draft, section.id)} ${fix}`, section: section.id, ...(item >= 0 ? { group: "content", at: `${section.id}.${item}.title` } : { group: lost(section.image_file_id) ? "image" : "background" }) };
 }
 
 const base = (organizationId: string) => `organizations/${organizationId}/talent-page`;

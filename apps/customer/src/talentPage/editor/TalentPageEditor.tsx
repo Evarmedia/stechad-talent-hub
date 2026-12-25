@@ -18,11 +18,11 @@ import RichEditor, { type StartAt } from "./RichEditor";
 import TalentPageNav from "./TalentPageNav";
 import { DesignFields, SectionList, SettingsFields, VersionsList } from "./Panels";
 import SectionPanel, { type PanelGroup } from "./SectionPanel";
-import type { ChooseImage } from "./controls";
+import { ProblemNote, type ChooseImage } from "./controls";
 import { groupAt, useDraftHistory } from "./history";
 import { PaletteContext } from "./palette";
 import { brandUses, duplicateSection, keepColors, newBrandColor, partsOf, pasteStyles, put, removeBrandColor, resetStyles, textPlace } from "./styling";
-import { LIMITS, SECTION_LABELS, brandRef, draftProblem, drawnSection, pageApi, readText, toPreview, writeText, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
+import { LIMITS, SECTION_LABELS, brandRef, draftProblem, drawnSection, imageUse, lostImage, pageApi, readText, sectionProblems, toPreview, writeText, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
 
 // What the options panel shows: one of the three page-wide parts, or a section by its id.
 type Pick = "design" | "settings" | "versions" | string;
@@ -78,6 +78,9 @@ function Editor({ organizationId }: { organizationId: string }) {
   const [copied, setCopied] = useState<{ section: DraftSection; colors: Colors } | null>(null);
   // Picking in the list brings the section into view; clicking in the page leaves the page where it is.
   const [reveal, setReveal] = useState<{ id: Pick; jump?: boolean } | null>(null);
+  // The field the options scroll to: the one clicked on the page, or the one that keeps the page from being saved.
+  const [seek, setSeek] = useState<{ at: string } | null>(null);
+  const [tried, setTried] = useState(false);
   // The phone preview is a window of its own, with its own document.
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [phone, setPhone] = useState<Document | null>(null);
@@ -111,7 +114,8 @@ function Editor({ organizationId }: { organizationId: string }) {
   // The panel starts at its top for a new section, shows the group just opened, and follows the text edited on the page.
   const panel = useRef<HTMLElement>(null);
   useEffect(() => { if (group === "content") panel.current?.scrollTo?.({ top: 0 }); else panel.current?.querySelector(`[data-group="${group}"]`)?.scrollIntoView?.({ block: "nearest" }); }, [group, picked]);
-  useEffect(() => { if (editing) panel.current?.querySelector(`[data-field="${editing.key}"]`)?.scrollIntoView?.({ block: "nearest" }); }, [editing]);
+  useEffect(() => { if (editing) setSeek({ at: editing.key }); }, [editing]);
+  useEffect(() => { if (seek) panel.current?.querySelector(`[data-field="${seek.at}"]`)?.scrollIntoView?.({ block: "nearest" }); }, [seek]);
   // One history for the whole draft. Address and hex fields keep the browser's own undo while they're typed in.
   const modal = Boolean(confirm || library);
   useEffect(() => {
@@ -141,17 +145,29 @@ function Editor({ organizationId }: { organizationId: string }) {
   const edit = (next: Draft | ((draft: Draft) => Draft), group?: string) => { change(next, group); setNotice(""); };
   const editSection = (section: DraftSection, undoGroup?: string) => edit((current) => (current.sections.includes(section) ? current : { ...current, sections: current.sections.map((row) => (row.id === section.id ? section : row)) }), groupAt(undoGroup, section.id));
   const choose: ChooseImage = (apply) => setLibrary(() => apply);
+  const codeOf = (cause: unknown) => (cause && typeof cause === "object" && "code" in cause ? (cause as { code?: string }).code : undefined);
   const fail = (cause: unknown, fallback: string) => {
-    const code = cause && typeof cause === "object" && "code" in cause ? (cause as { code?: string }).code : undefined;
-    if (code === "TALENT_PAGE_CONFLICT") setConflict(true);
+    if (codeOf(cause) === "TALENT_PAGE_CONFLICT") setConflict(true);
     setError(getErrorMessage(cause, fallback));
+  };
+  // Says what keeps the page from being saved, and opens the options at it.
+  const point = ({ message, section, group, at }: NonNullable<ReturnType<typeof draftProblem> | ReturnType<typeof lostImage>>) => {
+    setError(message);
+    if (section) show(section);
+    if (group) setGroup(group);
+    if (at) setSeek({ at });
   };
   const save = async (): Promise<EditorState | null> => {
     const problem = draftProblem(draft);
-    if (problem) { setError(problem); return null; }
+    if (problem) { setTried(true); point(problem); return null; }
     setError("");
-    try { const next = await pageApi.save(organizationId, draft, state.revision); setState(next); saved(draft, next.draft); setConflict(false); return next; }
-    catch (cause) { fail(cause, "Could not save your changes."); return null; }
+    try { const next = await pageApi.save(organizationId, draft, state.revision); setState(next); saved(draft, next.draft); setConflict(false); setTried(false); return next; }
+    catch (cause) {
+      const files = codeOf(cause) === "TALENT_PAGE_MEDIA_UNKNOWN" && await pageApi.media(organizationId).catch(() => null), lost = files && lostImage(draft, files);
+      if (files) setMedia(files);
+      if (lost) point(lost); else fail(cause, "Could not save your changes.");
+      return null;
+    }
   };
   const run = async (kind: typeof busy, work: () => Promise<void>) => { setBusy(kind); try { await work(); } finally { setBusy(""); } };
   const onSave = () => run("save", async () => { if (await save()) setNotice("Draft saved. Publish to update the live page."); });
@@ -177,7 +193,7 @@ function Editor({ organizationId }: { organizationId: string }) {
   const textEditor = (key: string, place: "page" | "panel", className?: string) => {
     const text = readText(draft, key);
     if (!text) return null;
-    return <RichEditor key={`${place}.${key}`} value={text.doc} title={text.title} limit={text.limit} label={place === "page" ? `${text.label}, on the page` : text.label} placeholder={text.title ? "Add a heading" : "Add text"}
+    return <RichEditor key={`${place}.${key}`} value={text.doc} title={text.title} limit={text.limit} label={place === "page" ? `${text.label}, on the page` : text.label} placeholder={text.hint}
       className={place === "page" ? className : `${boxed} ${text.title ? "" : `space-y-2 ${key.endsWith(".body") ? "min-h-28" : "min-h-16"}`} focus:ring-2 focus:ring-ring focus:ring-offset-2`} colors={colors}
       ground={textPlace(drawnSection(draft.sections.find((row) => row.id === key.split(".")[0])!, media), key.split(".").pop()!, key.split(".").length > 2 ? Number(key.split(".")[1]) : undefined, theme, colors)}
       onChange={(doc, group) => edit((current) => writeText(current, key, doc), groupAt(group, key))}
@@ -190,7 +206,12 @@ function Editor({ organizationId }: { organizationId: string }) {
     if (picked !== id) setPicked(id);
     const text = (event.target as Element).closest("[data-text]");
     // Beside the texts, a click picks the picture, button, cards or form under it, or else the section itself.
-    if (!text) { setGroup((event.target as Element).closest("[data-part]")?.getAttribute("data-part") as Part ?? "background"); setPanelOpen(true); return; }
+    if (!text) {
+      const part = (event.target as Element).closest("[data-part]"), item = part?.getAttribute("data-item");
+      setGroup(part?.getAttribute("data-part") as PanelGroup ?? "background"); setPanelOpen(true);
+      if (item) setSeek({ at: `${id}.${item}.title` });
+      return;
+    }
     setGroup("content");
     const key = text.getAttribute("data-text")!;
     if (editing?.key === key) return;
@@ -200,13 +221,14 @@ function Editor({ organizationId }: { organizationId: string }) {
     setEditing({ key, startAt: first ? { from: { left: first.left, top: first.top + first.height / 2 }, to: { left: last.right, top: last.top + last.height / 2 } } : { from: click, to: click } });
   };
   const section = draft.sections.find((row) => row.id === picked);
-  const pageEditing: PageEditing = { picked, part: section ? partsOf(section.type).find((part) => part === group) : undefined, typing: Boolean(editing), onSectionClick, live: (key, className) => (editing?.key === key ? textEditor(key, "page", className) : null) };
+  const pageEditing: PageEditing = { picked, part: section ? partsOf(section.type).find((part) => part === group) : undefined, typing: Boolean(editing), onSectionClick, live: (key, className) => (editing?.key === key ? textEditor(key, "page", className) : null), hint: (key) => readText(draft, key)?.hint ?? "" };
+  const problems = { found: section ? sectionProblems(section) : [], tried };
 
   const duplicate = (id: string) => { const next = duplicateSection(draft.sections, id); edit({ ...draft, sections: next.sections }); show(next.id); };
   const fields = picked === "design" ? <DesignFields draft={draft} onChange={edit} onPlay={(motion) => animate(motion, draft.sections.filter(({ style }) => !style?.animation))} media={media} choose={choose} onReset={() => setConfirm({ kind: "reset" })} onRemoveColor={(entry) => { if (brandUses(draft, entry).length) setConfirm({ kind: "brand", entry }); else edit(removeBrandColor(draft, entry)); }} />
     : picked === "settings" ? <SettingsFields state={state} onSaved={(next) => { setState({ ...next, draft: state.draft }); setNotice("Setting saved."); }} />
     : picked === "versions" ? <VersionsList state={state} onRestore={(versionId) => setConfirm({ kind: "restore", versionId })} />
-    : section ? <SectionPanel key={section.id} section={section} drawn={drawnSection(section, media)} theme={theme} colors={colors} onChange={editSection} media={media} choose={choose} text={(key) => <div data-field={key} className="panel-field">{textEditor(key, "panel")}</div>}
+    : section ? <SectionPanel key={section.id} section={section} drawn={drawnSection(section, media)} theme={theme} colors={colors} onChange={editSection} media={media} choose={choose} problems={problems} text={(key) => <div data-field={key} className="panel-field">{textEditor(key, "panel")}<ProblemNote at={key} problems={problems} /></div>}
         group={group} onGroup={setGroup} onPhone={device === "phone"} onPlay={(motion) => { setReveal({ id: section.id }); animate(motion ?? draft.page_style?.animation, [section]); }} copied={Boolean(copied)} onCopy={() => { setCopied({ section, colors }); setNotice("Style copied. Pick another section, open its actions and choose Paste style."); }} onPaste={() => editSection(keepColors(pasteStyles(section, copied!.section), colors, copied!.colors))}
         onDuplicate={draft.sections.length < LIMITS.sections ? () => duplicate(section.id) : undefined} />
     : <p className="text-sm text-text-muted">Choose a section to edit it.</p>;
@@ -251,7 +273,7 @@ function Editor({ organizationId }: { organizationId: string }) {
         {panelOpen && fields}
       </aside>
     </div>
-    <MediaLibrary organizationId={organizationId} files={media} onFiles={setMedia} open={Boolean(library)} onClose={() => setLibrary(null)} onPick={(file) => { library?.(file.file_id); setLibrary(null); }} />
+    <MediaLibrary organizationId={organizationId} files={media} onFiles={setMedia} open={Boolean(library)} onClose={() => setLibrary(null)} whereUsed={(fileId) => imageUse(draft, fileId)} onPick={(file) => { library?.(file.file_id); setLibrary(null); }} />
     <AlertDialog open={Boolean(confirm)} onOpenChange={(open) => { if (!open) setConfirm(null); }}>
       <AlertDialogContent onCloseAutoFocus={(event) => { if (!colorGone.current) return; colorGone.current = false; event.preventDefault(); panel.current?.querySelector<HTMLElement>("[data-add-color]")?.focus(); }}>
         <AlertDialogHeader>

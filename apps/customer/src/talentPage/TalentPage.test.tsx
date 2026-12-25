@@ -269,3 +269,70 @@ it("keeps an animated section waiting only until it is reached, and never the fi
     expect(waiting(drawPage(SECTIONS, { animation: "fade" }))).toEqual([]);
   } finally { delete (HTMLElement.prototype as Partial<HTMLElement>).animate; }
 });
+
+// The new sections as a visitor gets them, or as the editor draws them.
+const drawn = (sections: PublicPage["content"]["sections"], edit = false) => render(<MemoryRouter><PublicTalentPage page={{ ...page("clean"), content: { ...page("clean").content, sections } } as PublicPage} signup={null}
+  edit={edit ? { picked: "", typing: false, onSectionClick: () => {}, live: () => null, hint: () => "Add a figure" } : undefined} /></MemoryRouter>).container;
+const hero = { id: "hero", type: "hero", title: "Kora", body: "" } as const, signup = { id: "signup", type: "signup", title: "Join", body: "" } as const;
+
+it("draws nothing for a section without anything in it, and shows the editor what to add", () => {
+  const empty = [{ id: "s", type: "stats", title: "In numbers", items: [] }, { id: "t", type: "testimonials", title: "What people say", items: [] }, { id: "l", type: "logos", title: "Who we work with", items: [] }, { id: "g", type: "gallery", title: "Our work", items: [] }, { id: "v", type: "video", title: "See how we work", body: "Two minutes.", video_url: "", image_url: "/cover.jpg" }] satisfies PublicPage["content"]["sections"];
+  // The ids React makes up differ from one drawing to the next.
+  const html = (container: HTMLElement) => container.querySelector("main")!.innerHTML.replace(/:r\w+:/g, "");
+  expect(html(drawn([hero, ...empty, signup]))).toBe(html(drawn([hero, signup])));
+  const editor = drawn([hero, ...empty, signup], true);
+  for (const text of ["In numbers", "No stats yet", "No testimonials yet", "No logos yet", "No pictures yet", "No video yet"]) expect(within(editor).getByText(text)).toBeInTheDocument();
+});
+
+it("marks up quotes, names logos and pictures, and links only to web addresses", () => {
+  const container = drawn([hero, { id: "t", type: "testimonials", title: "What people say", items: [{ title: "Adaora Example", text: "They listened.", role: "Site manager", image_url: "/a.jpg" }, { title: "Tunde Sample", text: "Quick." }] },
+    { id: "l", type: "logos", title: "Who we work with", items: [{ title: "Iroko", image_url: "/l.png", url: "https://example.com" }, { title: "Tumbi", image_url: "/m.png" }, { title: "Bad", image_url: "/n.png", url: "javascript:alert(1)" }, { title: "Gone", image_url: null }] },
+    { id: "g", type: "gallery", title: "Our work", items: [{ title: "A crane", image_url: "/p.jpg" }, { title: "Gone too", image_url: null }] }, signup]);
+  const [first, second] = [...container.querySelectorAll("figure")];
+  expect(first.querySelector("blockquote")).toHaveTextContent(/^They listened\.$/);
+  expect(first.querySelector("figcaption")).toHaveTextContent("Adaora ExampleSite manager");
+  expect(first.querySelector("img")).toHaveAttribute("alt", "");
+  expect(second.querySelector("img")).toBeNull();
+  expect(within(container).getByRole("link", { name: "Iroko" })).toHaveAttribute("rel", "noopener noreferrer nofollow");
+  expect(within(container).getByRole("img", { name: "Tumbi" }).closest("a")).toBeNull();
+  expect(within(container).getByRole("img", { name: "Bad" }).closest("a")).toBeNull();
+  // A picture that's gone leaves no hole for visitors.
+  expect([...container.querySelectorAll("img")].map((image) => image.alt)).toEqual(["", "Iroko", "Tumbi", "Bad", "A crane"]);
+  expect(container.querySelectorAll("li")).toHaveLength(6);
+});
+
+it("opens a gallery picture whole", () => {
+  // jsdom has the element, not its methods.
+  const showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; }), close = vi.fn(function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); });
+  Object.assign(HTMLDialogElement.prototype, { showModal, close });
+  drawn([hero, { id: "g", type: "gallery", title: "Our work", items: [{ title: "A crane", image_url: "/p.jpg" }, { title: "A desk", image_url: "/q.jpg" }] }, signup]);
+  fireEvent.click(screen.getByRole("button", { name: "A desk" }));
+  const large = screen.getByRole("dialog", { name: "A desk" });
+  expect(within(large).getByRole("img", { name: "A desk" })).toHaveAttribute("src", "/q.jpg");
+  fireEvent.click(within(large).getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("asks nothing of a video site until someone presses play, and never in the editor", () => {
+  const video = { id: "v", type: "video", title: "See how we work", body: "", video_url: "https://vimeo.com/123456789/abc123def4", image_url: null } as const;
+  const container = drawn([hero, video, signup]);
+  expect(container.innerHTML).not.toMatch(/vimeo|youtube|iframe/i);
+  fireEvent.click(within(container).getByRole("button", { name: "Play video: See how we work" }));
+  const player = within(container).getByTitle("See how we work");
+  expect(player).toHaveAttribute("src", "https://player.vimeo.com/video/123456789?h=abc123def4&autoplay=1&dnt=1");
+  expect(player).toHaveAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+  expect(player).toHaveAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
+  expect(player).toHaveFocus();
+  const editor = drawn([hero, video, signup], true);
+  expect(within(editor).queryByRole("button", { name: /^Play video/ })).toBeNull();
+  fireEvent.click(within(editor).getByText("Play video"));
+  expect(editor.querySelector("iframe")).toBeNull();
+});
+
+it("gives the call to action the hero's buttons, and only the ones that lead somewhere", () => {
+  const cta = { id: "c", type: "cta", title: "Ready?", body: "", buttons: { primary: { label: "Send your CV" } } } as const, roles = { id: "r", type: "roles", title: "Open roles" } as const;
+  const links = (container: HTMLElement) => [...container.querySelector('[data-section="c"]')!.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href"), link.className.includes("max-sm:hidden")]);
+  expect(links(drawn([hero, cta, roles, signup]))).toEqual([["Send your CV", "#join", false], ["See open roles", "#roles", false]]);
+  expect(links(drawn([hero, cta, signup]))).toEqual([["Send your CV", "#join", false]]);
+  expect(links(drawn([hero, cta, { ...roles, style: { phone: { hidden: true } } }, signup]))[1]).toEqual(["See open roles", "#roles", true]);
+});

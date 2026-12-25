@@ -1,14 +1,14 @@
 import type { MouseEvent, ReactNode } from "react";
 import { partMark, useEditing } from "./pageContext";
 import { useReveal } from "./reveal";
-import { EDGE, backgroundCss, buttonBox, edgeClip, edgeOf, focalCss, type ButtonKey, type Edge, type Look } from "./sectionStyles";
-import { CORNERS, PHONE_SIZES, colorVars, tpButton, tpGhost, tpTextButton } from "./themes";
+import { EDGE, backgroundCss, buttonBox, edgeClip, edgeOf, focalCss, pictureBox, type ButtonKey, type Edge, type Look } from "./sectionStyles";
+import { PHONE_SIZES, colorVars, tpButton, tpGhost, tpTextButton } from "./themes";
 import type { PageSection } from "./api";
 
 // The parts every section type is built from: its frame, pictures and buttons, each with its own style options.
 export type SectionProps = { section: PageSection; look: Look };
 
-const SECTION_NAMES: Record<string, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up" };
+const SECTION_NAMES: Record<string, string> = { hero: "Hero", about: "About us", why: "Why work with us", roles: "Open roles", how: "How it works", faq: "Questions", text_image: "Text and image", signup: "Sign-up", stats: "Stats", testimonials: "Testimonials", logos: "Logos", gallery: "Gallery", video: "Video", cta: "Call to action" };
 // On phones and from 640px up.
 const SPACING = { none: ["", "sm:py-0"], compact: ["py-8", "sm:py-10"], normal: ["py-16", "sm:py-20"], roomy: ["py-24", "sm:py-32"] };
 const WIDTH = { narrow: "max-w-3xl", normal: "max-w-5xl", wide: "max-w-6xl", full: "" };
@@ -41,13 +41,10 @@ export function Section({ section, look, id, children }: SectionProps & { id?: s
   </>;
 }
 
-const SHAPES = { landscape: "4 / 3", square: "1", portrait: "3 / 4", wide: "21 / 9" };
-// Where a picture spans the section, a tall shape gets narrower rather than taller than the screen.
-const SPAN_WIDTH = { landscape: undefined, square: 640, portrait: 480, wide: undefined };
 export function Picture({ section, alt, className, radius, spans }: { section: PageSection; alt: string; className: string; radius?: string; spans?: boolean }) {
-  const edit = useEditing(), { shape, radius: corners, focal, alt: words } = section.image_style ?? {};
+  const edit = useEditing(), { focal, alt: words } = section.image_style ?? {};
   return <img src={section.image_url!} alt={words ?? alt} className={`w-full object-cover ${className}`} {...partMark(edit, section.id, "image")}
-    style={{ borderRadius: corners ? CORNERS[corners] : radius, objectPosition: focalCss(focal), aspectRatio: shape && SHAPES[shape], maxWidth: shape && spans ? SPAN_WIDTH[shape] : undefined }} />;
+    style={{ ...pictureBox(section, radius, spans), objectPosition: focalCss(focal) }} />;
 }
 
 export function PageButton({ section, look, which, href, className = "", children }: SectionProps & { which: ButtonKey; href: string; className?: string; children: string }) {
