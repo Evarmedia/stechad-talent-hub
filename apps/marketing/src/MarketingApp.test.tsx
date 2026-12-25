@@ -89,6 +89,13 @@ it('pricing shows live plans, prices the team size and carries the plan into sig
   expect(within(table).getByRole('row', { name: /Free trial/ })).toHaveTextContent('7 days');
 });
 
+it('pricing names payroll and the talent page instead of showing their keys', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ success: true, data: { plans: [{ ...standard, features: { ...standard.features, 'hr.payroll': feature(), 'hr.talent_page': feature() } }] } })));
+  render(<MarketingApp pathname="/hr/pricing" config={hosted} />);
+  expect((await screen.findAllByText('Payroll')).length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Public talent page').length).toBeGreaterThan(0);
+  expect(screen.queryByText(/hr\./)).not.toBeInTheDocument();
+});
 it('pricing explains when plans cannot load and still offers the free start', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => json({ success: false }, 503)));
   render(<MarketingApp pathname="/pricing" config={paths} />);

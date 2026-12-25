@@ -9,7 +9,7 @@ import { Label } from '@stechad/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@stechad/ui/dialog';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
-import { type BillingSummary, type Invoice, type Line, type Plan, type Quote, type Payment, type Subscription, money, trialLeft } from '@stechad/platform-client/contracts/billing';
+import { type BillingSummary, type Invoice, type Line, type Plan, type Quote, type Payment, type Subscription, featureNames, money, trialLeft } from '@stechad/platform-client/contracts/billing';
 import { notify } from '@stechad/ui/sonner';
 import { redirect } from './redirect';
 const selectClass = 'min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm';
@@ -93,7 +93,7 @@ const seatBreakdown = (plan: Plan, seats: number) => {
   return `${plan.included_seats} included in the base fee (${money(plan.base_amount_minor, plan.currency)}) + ${extra} extra × ${money(plan.seat_amount_minor, plan.currency)} = ${money(plan.base_amount_minor + extra * plan.seat_amount_minor, plan.currency)} per month.${limit}`;
 };
 const monthly = (subscription: Subscription) => subscription.plan.base_amount_minor + Math.max(0, (subscription.seat_quantity ?? 0) - subscription.plan.included_seats) * subscription.plan.seat_amount_minor;
-const featureName = (key: string) => key === 'hr.core' ? 'Core HR' : key === 'hr.projects' ? 'HR projects' : key === 'hr.jobs' || key === 'hr.job_postings' ? 'Job postings' : sentence(key.replace(/^hr\./, ''));
+const featureName = (key: string) => featureNames[key] || sentence(key.replace(/^hr\./, ''));
 // AI requests are capped, not billed; they show under Organization settings › AI features.
 const billedUsage = (quantities: Record<string, number>) => Object.entries(quantities).filter(([feature]) => feature !== 'hr.ai');
 const usageName = (key: string) => key === 'hr.projects' ? 'HR projects created' : 'Job postings created';

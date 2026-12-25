@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import api from '@stechad/platform-client/apiService';
 import { Toaster } from '@stechad/ui/sonner';
@@ -105,6 +105,43 @@ it('corrects or deletes a version nothing has used', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Delete plan version' }));
   await waitFor(() => expect(requests).toHaveLength(2));
   expect(requests[1]).toEqual({ method: 'delete', url: 'platform/billing/plans/p-pro', data: { reason: 'Never used' } });
+});
+
+it('keeps payroll, talent pages and AI in a new version of a paid plan that never mentioned them, and off the free plan', async () => {
+  const requests: { method?: string; url?: string; data?: Record<string, unknown> }[] = []; editable(requests);
+  const box = (feature: string) => within(screen.getByRole('group', { name: feature })).getByRole('checkbox');
+  const publish = async (name: string) => {
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: `New ${name}` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    return requests.at(-1)?.data as { plan_key: string; features: Record<string, unknown> };
+  };
+  const feature = (enabled: boolean) => ({ enabled, included_units: null, hard_limit: null, unit_amount_minor: 0 });
+  fireEvent.click(await screen.findByRole('button', { name: 'New version of Pro' }));
+  expect(box('Payroll')).toBeChecked(); expect(box('Talent page')).toBeChecked();
+  const pro = await publish('Pro');
+  expect(pro).toMatchObject({ plan_key: 'pro', features: { 'hr.payroll': feature(true), 'hr.talent_page': feature(true), 'hr.ai': feature(true) } });
+  // Every feature the server knows, because it saves a missing one as off.
+  expect(Object.keys(pro.features).sort()).toEqual(['hr.ai', 'hr.analytics', 'hr.chat', 'hr.core', 'hr.payroll', 'hr.performance', 'hr.projects', 'hr.recruitment', 'hr.talent_page']);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'New version of HR Free' }));
+  expect(box('Payroll')).not.toBeChecked(); expect(box('Payroll')).toBeDisabled(); expect(box('AI features')).toBeDisabled();
+  expect(box('Talent page')).not.toBeChecked(); expect(box('Talent page')).toBeEnabled();
+  expect(await publish('Free')).toMatchObject({ plan_key: 'free', features: { 'hr.payroll': feature(false), 'hr.talent_page': feature(false), 'hr.ai': feature(false) } });
+});
+
+it('leaves payroll off in a new version when the saved plan says so, and off a first plan named Free', async () => {
+  api.setToken('billing-operator'); let sent: { features: Record<string, { enabled: boolean }> } | undefined;
+  const pro = { ...plan, plan_id: 'p-pro', plan_key: 'pro', name: 'Pro', base_amount_minor: 300000, features: { ...plan.features, 'hr.payroll': { enabled: false, included_units: null, hard_limit: null, unit_amount_minor: 0 } } };
+  api.api.defaults.adapter = async config => { if (config.method === 'post') sent = JSON.parse(config.data); return { config, data: { success: true, data: { plans: [pro], providers: [] } }, status: 200, statusText: 'OK', headers: {} }; };
+  render(<PlatformBilling identity={identity(['platform.billing.read', 'platform.billing.manage'])} onAuthorizationChanged={() => {}} />);
+  const publish = async () => { sent = undefined; fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Reviewed' } }); fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' })); await waitFor(() => expect(sent).toBeDefined()); await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()); return sent!.features; };
+  fireEvent.click(await screen.findByRole('button', { name: 'New version of Pro' }));
+  expect((await publish())['hr.payroll'].enabled).toBe(false);
+  fireEvent.click(await screen.findByRole('button', { name: 'Publish a new plan' }));
+  fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Free' } });
+  const features = await publish();
+  expect(features['hr.payroll'].enabled).toBe(false); expect(features['hr.ai'].enabled).toBe(false); expect(features['hr.projects'].enabled).toBe(true);
 });
 
 it('previews a plan move, schedules it with a reason, and cancels it', async () => {
