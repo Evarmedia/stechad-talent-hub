@@ -515,3 +515,102 @@ it("takes only a link to one video, and says so beside it", async () => {
   expect(saved()[2]).toMatchObject({ type: "video", video_url: "https://youtu.be/abcdefghijk" });
   expect(document.querySelector("iframe")).toBeNull();
 });
+
+// Building a blank section from its options alone, the way a keyboard or a screen reader does.
+const addBlank = (start: string) => { addSection("Blank section"); fireEvent.click(within(screen.getByRole("dialog", { name: "Choose a section to add" })).getByRole("button", { name: start })); };
+const panel = () => within(document.querySelector<HTMLElement>("aside [data-panel-title]")!.closest("aside")!);
+const add = async (place: string, element: string) => { fireEvent.click(panel().getByRole("button", { name: `Add an element to ${place}` })); fireEvent.click(within(await screen.findByRole("dialog", { name: "Choose an element to add" })).getByRole("button", { name: element })); };
+const go = (step: string) => fireEvent.click(within(screen.getByRole("navigation", { name: "Where this is" })).getByRole("button", { name: step }));
+const blankRows = () => savedPage().sections.find((section) => section.type === "blank")!.rows!;
+const spoken = () => [...document.querySelectorAll("[aria-live=polite].sr-only")].pop()!.textContent!.trim();
+
+it("builds a blank section from a layout, and says what each action did", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  addBlank("Two equal");
+  const list = within(screen.getByRole("navigation", { name: "Talent page parts" }));
+  expect(list.getByText("Empty, not shown")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Name (optional)"), { target: { value: "A week with us" } });
+  expect(list.getByText("A week with us")).toBeInTheDocument();
+
+  await add("row 1, column 1", "Heading");
+  expect(spoken()).toBe("Heading added. Row 1, column 1, 1 of 1.");
+  replace(await screen.findByLabelText("Heading, on the page"), "On site");
+  go("A week with us"); await add("row 1, column 2", "Button");
+  await waitFor(() => expect(screen.getByLabelText("Wording")).toHaveFocus());
+  fireEvent.change(screen.getByLabelText("Wording"), { target: { value: "Join us" } });
+  // A new button leads to the sign-up, and shows its sections by name.
+  const sections = screen.getByLabelText<HTMLSelectElement>("Section");
+  expect(sections).toHaveValue("signup"); expect([...sections.options].map(({ text }) => text)).toEqual(["Work with Kora Studio", "About us", "Join our talent pool"]);
+  fireEvent.click(screen.getByLabelText("Move button left"));
+  expect(spoken()).toBe("Button moved. Row 1, column 1, 1 of 2.");
+  fireEvent.click(screen.getByLabelText("Duplicate button"));
+  expect(spoken()).toBe("Button duplicated. Row 1, column 1, 2 of 3.");
+  await save();
+  const [row, ...more] = blankRows(), [button, copy, heading] = row.columns[0].elements;
+  expect([more, row.layout, row.columns[1].elements]).toEqual([[], "two", []]);
+  expect(button).toMatchObject({ type: "button", label: "Join us", target: { kind: "section", section_id: "signup" } }); expect(copy).toEqual({ ...button, id: expect.not.stringMatching(button.id) }); expect(heading).toMatchObject({ type: "heading", title: "On site" });
+});
+
+it("changes a row to fewer columns without losing anything, and takes it back in one step", async () => {
+  const rows = [{ id: "r1", layout: "two", columns: [{ id: "c1", elements: [{ id: "t1", type: "text", text: "One" }] }, { id: "c2", elements: [{ id: "t2", type: "text", text: "Two" }, { id: "t3", type: "text", text: "Three" }] }] }];
+  state = admin({ draft: { ...draft(), sections: [...draft().sections.slice(0, 2), { id: "built", type: "blank", enabled: true, rows }, draft().sections[2]] } });
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Talent page parts" })).getByRole("button", { name: /^Blank section/ }));
+  fireEvent.click(panel().getByRole("button", { name: /^Row 1/ })); fireEvent.click(screen.getByRole("radio", { name: "One column" }));
+  expect(spoken()).toBe("Layout changed to one column. 2 elements moved to the bottom of column 1.");
+  await save();
+  expect(blankRows()).toEqual([{ id: "r1", layout: "one", columns: [{ id: "c1", elements: [...rows[0].columns[0].elements, ...rows[0].columns[1].elements] }] }]);
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await save();
+  expect(blankRows()).toEqual(rows);
+});
+
+it("saves the rest while an address isn't finished, and keeps what was typed", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  addBlank("One column"); await add("row 1", "Button");
+  fireEvent.change(await screen.findByLabelText("Wording"), { target: { value: "Our site" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Email" }));
+  const email = screen.getByLabelText("Email address");
+  fireEvent.focus(email); fireEvent.change(email, { target: { value: "jobs@" } });
+  expect(email).not.toHaveAttribute("aria-invalid", "true");
+  fireEvent.blur(email);
+  expect(email).toHaveAccessibleDescription(/This email address isn't finished, so it isn't saved yet/);
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  expect(await screen.findByText("Draft saved, except for an address that isn't finished. Publish to update the live page.")).toBeInTheDocument();
+  expect(blankRows()[0].columns[0].elements).toEqual([{ id: expect.any(String), type: "button", label: "Our site" }]);
+  expect(email).toHaveValue("jobs@"); expect(status()).toMatch(/Unsaved/);
+  fireEvent.change(email, { target: { value: "jobs@kora.test" } });
+  await save();
+  expect(blankRows()[0].columns[0].elements).toMatchObject([{ target: { kind: "email", address: "jobs@kora.test" } }]);
+  expect(status()).not.toMatch(/Unsaved/);
+});
+
+it("explains the limits of a blank section before anything is refused", async () => {
+  const words = Array.from({ length: 40 }, (_, index) => ({ id: `t${index}`, type: "text", text: `Words ${index}` }));
+  state = admin({ draft: { ...draft(), sections: [...draft().sections.slice(0, 2), { id: "full", type: "blank", enabled: true, rows: Array.from({ length: 6 }, (_, index) => ({ id: `r${index}`, layout: "one", columns: [{ id: `c${index}`, elements: index ? [] : words }] })) }, draft().sections[2]] } });
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Talent page parts" })).getByRole("button", { name: /^Blank section/ }));
+  expect(panel().getByText(/all 6 rows it can have/)).toBeInTheDocument(); expect(panel().getByText(/all 40 elements it can have/)).toBeInTheDocument();
+  expect(panel().queryByRole("button", { name: "Add row" })).toBeNull();
+  fireEvent.click(panel().getByRole("button", { name: "Add an element to row 2" }));
+  expect(within(await screen.findByRole("dialog", { name: "Choose an element to add" })).getByText(/Delete one to make room/)).toBeInTheDocument();
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  fireEvent.click(panel().getByRole("button", { name: /^Row 1/ }));
+  fireEvent.click(panel().getByRole("button", { name: "Duplicate row" }));
+  expect(spoken()).toMatch(/all 6 rows it can have/); expect(status()).not.toMatch(/Unsaved/);
+});
+
+it("gives the keyboard its place back when the library closes, and one in the options when an undo takes its place away", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  addBlank("One column"); await add("row 1", "Picture");
+  const library = await screen.findByRole("dialog", { name: "Images" }), title = () => document.querySelector("[data-panel-title]");
+  fireEvent.keyDown(library, { key: "Escape" });
+  await waitFor(() => expect(title()).toHaveFocus()); expect(title()).toHaveTextContent("Picture");
+  fireEvent.keyDown(document.activeElement!, { key: "z", ctrlKey: true });
+  await waitFor(() => expect(title()).toHaveFocus()); expect(title()).toHaveTextContent("Blank section");
+});

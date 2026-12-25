@@ -1,13 +1,14 @@
 import { expect, it } from "vitest";
 import type { Color, Doc, Mark } from "../richDoc";
 import { literalDoc } from "../richDoc";
-import type { PageSection } from "../api";
+import { elementsOf, type PageSection } from "../api";
+import { columnBox, type BlankElement } from "../blank";
 import { backgroundCss, buttonBox, cardBox, cardColumns, flows, formBox, sectionPlace, wordsPlace, type Background } from "../sectionStyles";
 import { FONTS, READS, THEMES, colorHex, contrast, contrastOn, onAccent, pageLook, themeColors, type Theme } from "../themes";
 import { groupAt, historyReducer, hold } from "./history";
 import { videoPlayer } from "../video";
 import { ADDABLE, draftProblem, drawnSection, imageUse, lostImage, newSection, writeText, type Draft, type DraftSection } from "./model";
-import { LOOKS, applyLook, brandUses, duplicateSection, fixContrast, hardToRead, isStyled, keepColors, lookOf, newBrandColor, pasteStyles, put, removeBrandColor, resetStyles, textPlace } from "./styling";
+import { LOOKS, applyLook, brandUses, duplicateSection, fixContrast, hardToRead, isElementStyled, isStyled, keepColors, lookOf, newBrandColor, pasteElement, pasteStyles, put, removeBrandColor, resetElement, resetStyles, textPlace } from "./styling";
 
 const items = [{ title: "One", text: "First" }, { title: "Two", text: "Second" }];
 const make = (type: DraftSection["type"], over: Partial<DraftSection> = {}): DraftSection => ({ id: type, type, enabled: true, title: "Heading", ...(["why", "how", "faq", "stats", "testimonials", "logos", "gallery"].includes(type) ? { items } : {}), ...over });
@@ -109,7 +110,7 @@ it("finds every chosen colour a background makes hard to read, and fixes them to
   const fixed = fixContrast(section, problems);
   expect(problems(fixed)).toEqual([]);
   expect(fixed).toMatchObject({ style: { background: section.style!.background }, cards: { background: "#111827" }, title: "Heading" });
-  const { behind, text } = textPlace(drawnSection(section, []), "text", 1, ...clean);
+  const { behind, text } = textPlace(drawnSection(section, []), `${section.id}.1.text`, ...clean);
   expect([behind, text]).toEqual([["#111827"], "#1f2937"]);
   expect(problems(make("hero", { buttons: { secondary: { variant: "text", color: "#fef9c3" } } })).map(({ name }) => name)).toEqual(["Second button"]);
   expect(problems(make("signup", { form: { background: "#111827", text_color: "ink" } })).map(({ name }) => name)).toEqual(["Form text"]);
@@ -263,4 +264,65 @@ it("finds where a picture is used, and which one has left the library", () => {
   expect(lostImage(page({ sections: [make("video", { image_file_id: "f9" })] }), media)).toMatchObject({ section: "video", group: "image" });
   expect(lostImage(page({ sections: [make("cta", { style: { background: { kind: "image", image_file_id: "f9", overlay: "ink", overlay_opacity: 60 } } })] }), media)).toMatchObject({ section: "cta", group: "background" });
   expect(lostImage(page({ sections: [make("hero")] }), media)).toBeNull();
+});
+
+// A blank section with one row: elements straight on the section, and the same in a box.
+const element = <T extends BlankElement["type"]>(type: T, over: object = {}, id: string = type) => ({ id, type, ...over }) as Extract<BlankElement, { type: T }>;
+const built = (elements: BlankElement[], box?: object, over: Partial<DraftSection> = {}) => make("blank", { title: undefined, rows: [{ id: "r1", layout: "two", columns: [{ id: "c1", elements: [] }, { id: "c2", ...(box ? { box } : {}), elements }] }], ...over });
+
+it("reads inside every box and on every background of a blank section, in every look", () => {
+  const low: string[] = [];
+  let checked = 0;
+  for (const accent of ["#2563eb", "#b4532a", "#fde047", "#7f7f7f", "#000000", "#ffffff"]) for (const theme of Object.values(THEMES)) for (const look of LOOKS) {
+    const colors = themeColors(theme, accent);
+    for (const box of [undefined, { border: "line" }, ...(["accent", "ink", "bg", "surface", "#7f7f7f", "#fde68a", "#b91c1c"] as const).map((background) => ({ background }))]) {
+      const styled = applyLook(built([element("text", { text: "Hi" })], box), look, theme, colors), { behind, on } = columnBox(drawnSection(styled, []), styled.rows![0].columns[1], theme, colors).place;
+      for (const [name, ratio] of [...(["ink", "muted", "accent"] as const).map((key) => [key, contrastOn(on[key], behind)] as const), ["button", contrast(on.on_accent, on.accent)] as const]) { checked += 1; if (ratio < READS) low.push(`${theme.key} ${accent} ${look} ${JSON.stringify(box)}: ${name} ${ratio.toFixed(2)}`); }
+      expect(problems(styled, theme, colors)).toEqual([]);
+    }
+  }
+  expect(low).toEqual([]);
+  expect(checked).toBeGreaterThan(4000);
+});
+
+it("finds what is hard to read inside a box, and fixes it there", () => {
+  const color = (value: Color): Mark => ({ type: "color", attrs: { color: value } });
+  const section = built([element("heading", { title: "Head", title_rich: marked("Head", color("#1e3a8a")) }), element("button", { label: "Go", color: "#1f2937", variant: "outline" }), element("icon", { icon: "clock", color: "#1e293b" }), element("icon", { icon: "clock", color: "#111827", background: "#ffffff" }, "tile")], { background: "#0f172a", text_color: "#334155" });
+  expect(problems(section).map(({ name }) => name)).toEqual(["Text colour of the box in row 1, column 2", "Heading in row 1, column 2", "Button in row 1, column 2", "Icon in row 1, column 2"]);
+  const fixed = fixContrast(section, problems);
+  expect(problems(fixed)).toEqual([]);
+  expect(fixed.rows![0].columns[1]).toMatchObject({ box: { background: "#0f172a" }, elements: [{ title: "Head" }, { variant: "outline" }, { icon: "clock" }, { id: "tile", color: "#111827" }] });
+  expect(textPlace(drawnSection(section, []), `${section.id}.heading.title`, ...clean).behind).toEqual(["#0f172a"]);
+});
+
+it("resets and pastes an element's styles, keeping what it shows", () => {
+  const link: Mark = { type: "link", attrs: { href: "https://a.test" } }, bold: Mark = { type: "bold" }, tint: Mark = { type: "color", attrs: { color: "accent" } };
+  const heading = element("heading", { title: "Head", level: "small", title_rich: { type: "doc", content: [{ type: "paragraph", attrs: { align: "center", size: "l" }, content: [{ type: "text", text: "Head", marks: [tint] }] }] } }), words = element("text", { text: "Join us", text_rich: marked("Join us", bold, link) });
+  const button = element("button", { label: "Go", target: { kind: "url", href: "https://a.test" }, color: "ink", variant: "outline", align: "center" }), picture = element("picture", { image_file_id: "f1", align: "center", image_style: { shape: "wide", alt: "A desk", focal: { x: 10, y: 10 } } });
+  expect(resetElement(heading)).toEqual({ ...element("heading", { title: "Head", level: "small" }), title_rich: literalDoc("Head") });
+  expect([resetElement(button), resetElement(picture)]).toEqual([element("button", { label: "Go", target: button.target }), element("picture", { image_file_id: "f1", image_style: { alt: "A desk" } })]);
+  expect([button, picture, resetElement(button), words, element("spacer", { size: "xl" })].map(isElementStyled)).toEqual([true, true, false, false, false]);
+  expect(pasteElement(element("button", { label: "Mail", target: { kind: "email", address: "a@b.test" }, shape: "square" }), button)).toEqual(element("button", { label: "Mail", target: { kind: "email", address: "a@b.test" }, color: "ink", variant: "outline", align: "center" }));
+  expect(pasteElement(element("picture", { image_file_id: "f2", image_style: { alt: "A door", focal: { x: 90, y: 90 } } }), picture)).toEqual(element("picture", { image_file_id: "f2", align: "center", image_style: { alt: "A door", focal: { x: 90, y: 90 }, shape: "wide" } }));
+  // A colour all of a text's words have moves with its style. Links and bold belong to the words.
+  expect(pasteElement(element("heading", { title: "Other" }), heading)).toEqual({ ...element("heading", { title: "Other", level: "small" }), title_rich: { type: "doc", content: [{ type: "paragraph", attrs: { align: "center", size: "l" }, content: [{ type: "text", text: "Other", marks: [tint] }] }] } });
+  expect((pasteElement(words, element("text", { text: "x", text_rich: marked("x", tint) })) as typeof words).text_rich).toEqual(marked("Join us", bold, link, tint));
+  // The whole section: rows keep their columns and what is in them.
+  const section = built([button, picture], { background: "ink" }, { name: "Our week", style: { spacing: "roomy" } }), rows = section.rows!.map((row) => ({ ...row, gap: "large" as const, phone: "side_by_side" as const }));
+  expect(resetStyles({ ...section, rows })).toEqual({ ...built([resetElement(button), resetElement(picture)]), name: "Our week" });
+  expect([isStyled(section), isStyled(built([resetElement(button)]))]).toEqual([true, false]);
+});
+
+it("follows brand colours and pictures into the boxes and elements of a blank section", () => {
+  const sun = { id: "sun", name: "Sun", color: "#ffb300" }, ref: Color = "brand:sun", media = [{ file_id: "f1", url: "/f1.jpg", created_at: "" }];
+  const section = built([element("heading", { title: "brand:sun", title_rich: marked("brand:sun", { type: "color", attrs: { color: ref } }) }), element("icon", { icon: "clock", color: ref, background: ref }), element("divider", { color: ref }), element("picture", { image_file_id: "f1" }), element("video", { video_url: "", image_file_id: "f9" })], { border_color: ref }, { name: "Our week" });
+  const draft: Draft = { theme: "clean", accent: "#2563eb", logo_file_id: null, palette: [sun], sections: [make("hero"), section] };
+  expect(brandUses(draft, sun)).toEqual([{ section: "Our week", parts: ["box in row 1, column 2", "heading in row 1, column 2", "icon in row 1, column 2", "divider in row 1, column 2"] }]);
+  const after = removeBrandColor(draft, sun).sections[1], [heading, ...rest] = elementsOf(after.rows);
+  expect(after.rows![0].columns[1].box).toEqual({ border_color: "#ffb300" });
+  expect(heading).toMatchObject({ title: "brand:sun", title_rich: marked("brand:sun", { type: "color", attrs: { color: "#ffb300" } }) });
+  expect(rest).toMatchObject([{ color: "#ffb300", background: "#ffb300" }, { color: "#ffb300" }, {}, {}]);
+  expect(elementsOf(drawnSection(section, media).rows).slice(3)).toMatchObject([{ image_url: "/f1.jpg" }, { image_url: null }]);
+  expect(["f1", "f2"].map((id) => imageUse(draft, id))).toEqual(["Our week (section 2)", undefined]);
+  expect(lostImage(draft, media)).toMatchObject({ section: "blank", inside: "video", message: expect.stringContaining("Our week (section 2)") });
 });

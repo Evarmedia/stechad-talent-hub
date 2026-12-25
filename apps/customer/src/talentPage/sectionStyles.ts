@@ -21,6 +21,8 @@ export type FormStyle = { background?: Color; text_color?: Color; border_color?:
 export type Styles = { style?: SectionStyle; image_style?: ImageStyle; buttons?: Partial<Record<ButtonKey, ButtonStyle>>; cards?: CardStyle; form?: FormStyle };
 
 const SHADOWS = { none: undefined, soft: "0 1px 3px rgb(0 0 0 / 0.1), 0 8px 24px rgb(0 0 0 / 0.08)", strong: "0 4px 10px rgb(0 0 0 / 0.14), 0 20px 48px rgb(0 0 0 / 0.24)" };
+// Where a block narrower than its place goes.
+export const sideCss = (align?: Align): CSSProperties => (align === "center" ? { marginInline: "auto" } : align === "right" ? { marginLeft: "auto" } : {});
 export const focalCss = (focal?: Focal) => (focal ? `${focal.x}% ${focal.y}%` : undefined);
 
 // A place on the page: the colours behind it, and the theme's colours adjusted to read there.
@@ -98,7 +100,7 @@ export function cardBox(section: PageSection, index: number, theme: Theme, color
   const outer = sectionPlace(section, theme, colors), background = section.cards?.background ?? lightTile(section, outer.on.bg, colors), kind = cardKind(section, theme), edge = border ?? cardBorder(section, theme) ?? "none";
   const boxed = Boolean(background) || kind === "cards" || kind === "blocks" || edge !== "none" || shadow !== "none";
   const onAccentCard = isAccentCard(section, index, theme);
-  const own = !boxed ? outer : onAccentCard ? placeOnAccent(outer.on) : placeOn([background ? colorHex(background, colors) : outer.on.surface], colors, Boolean(background || section.style?.background));
+  const own = !boxed ? outer : onAccentCard ? placeOnAccent(outer.on) : placeOn([background ? colorHex(background, colors) : outer.on.surface], colors, Boolean(background || section.style?.background || section.type === "blank"));
   const place = inked(own, text_color ?? (background || onAccentCard ? undefined : section.style?.text_color), colors);
   const line = border_color ? colorHex(border_color, colors) : edge === "strong" ? place.on.ink : outer.on.line;
   const style: CSSProperties = { color: place.on.ink, ...(boxed ? { background: place.behind[0], borderRadius: radius ? CORNERS[radius] : theme.radius, border: edge === "none" ? undefined : `${edge === "strong" ? 2 : 1}px solid ${line}`, boxShadow: SHADOWS[shadow] } : {}) };
@@ -127,7 +129,7 @@ export function formBox(section: Styles & { type: string }, theme: Theme, colors
 const SHAPES = { landscape: "4 / 3", square: "1", portrait: "3 / 4", wide: "21 / 9" };
 // Where a picture spans the section, a tall shape gets narrower rather than taller than the screen.
 const SPAN_WIDTH = { landscape: undefined, square: 640, portrait: 480, wide: undefined };
-export function pictureBox({ image_style }: PageSection, radius?: string, spans?: boolean): CSSProperties {
+export function pictureBox({ image_style }: Pick<PageSection, "image_style">, radius?: string, spans?: boolean): CSSProperties {
   const { shape, radius: corners } = image_style ?? {};
   return { borderRadius: corners ? CORNERS[corners] : radius, aspectRatio: shape && SHAPES[shape], maxWidth: shape && spans ? SPAN_WIDTH[shape] : undefined };
 }

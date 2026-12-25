@@ -1,16 +1,17 @@
 import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Briefcase, Building2, CirclePlay, Eye, EyeOff, GripVertical, Handshake, HelpCircle, Images, LayoutPanelLeft, ListOrdered, Megaphone, MessageSquareQuote, Plus, RotateCcw, ThumbsUp, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowLeft, Briefcase, Building2, CirclePlay, Eye, EyeOff, GripVertical, Handshake, HelpCircle, Images, LayoutPanelLeft, ListOrdered, Megaphone, MessageSquareQuote, Plus, RotateCcw, SquareDashed, ThumbsUp, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
 import { Accordion } from "@stechad/ui/accordion";
 import { Button } from "@stechad/ui/button";
 import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@stechad/ui/popover";
 import { getErrorMessage } from "@stechad/platform-client/errors";
-import { isEmpty } from "../api";
 import { FONTS, THEMES, pageLook, readableAccent, type BrandEntry, type Font, type Motion, type PageStyle, type ThemeKey } from "../themes";
+import { LayoutPicker, StarterPicker } from "./BlankTools";
 import { ContrastNote, HexField } from "./ColorPicker";
+import { newRow, starterRows } from "./blank";
 import { Choice, Fold, Help, ImageField, type ChooseImage } from "./controls";
-import { ADDABLE, LIMITS, SECTION_LABELS, drawnSection, move, newSection, pageApi, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
+import { ADDABLE, LIMITS, SECTION_LABELS, drawnSection, move, newSection, pageApi, sectionName, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
 import { choices, cornerChoices, fontChoices } from "./optionPictures";
 import { applyLook, brandUses, fixContrast, hardToRead, isStyled, lookOf, newBrandColor, put, removeBrandColor } from "./styling";
 
@@ -65,7 +66,7 @@ export function DesignFields({ draft, onChange, media, choose, onReset, onRemove
   // The Dark look takes a different colour on the Dark theme, so sections that have it keep it.
   const setTheme = (key: ThemeKey) => { const next = pageLook({ ...draft, theme: key }); onChange({ ...draft, theme: key, sections: draft.sections.map((section) => (lookOf(section, theme, colors) === "dark" ? applyLook(section, "dark", next.theme, next.colors) : section)) }); };
   return <Group title="Design">
-    {problems.length > 0 && <ContrastNote onFix={problems.some(({ found }) => found.some((row) => row.fix)) ? fix : undefined}><p><span className="font-semibold">Hard to read</span> with these colours: something you coloured in {problems.map(({ section }) => section.title || SECTION_LABELS[section.type]).join(", ")}.</p></ContrastNote>}
+    {problems.length > 0 && <ContrastNote onFix={problems.some(({ found }) => found.some((row) => row.fix)) ? fix : undefined}><p><span className="font-semibold">Hard to read</span> with these colours: something you coloured in {problems.map(({ section }) => sectionName(section)).join(", ")}.</p></ContrastNote>}
     <fieldset><legend className="text-sm font-medium">Theme</legend>
       <div className="mt-2 grid grid-cols-1 gap-2">{(Object.keys(THEMES) as ThemeKey[]).map((key) => { const t = THEMES[key]; const on = key === draft.theme;
         return <button key={key} type="button" aria-pressed={on} onClick={() => setTheme(key)} className={`flex items-center gap-3 rounded-md border p-2 text-left text-sm ${on ? "border-primary ring-1 ring-primary" : "border-border"}`}>
@@ -87,20 +88,31 @@ const ABOUT_SECTIONS: Record<(typeof ADDABLE)[number], [icon: LucideIcon, about:
   testimonials: [MessageSquareQuote, "Quotes about your work"], logos: [Handshake, "Companies you work with"], gallery: [Images, "Photos side by side"],
   text_image: [LayoutPanelLeft, "A text beside a picture"], video: [CirclePlay, "One from YouTube or Vimeo"], how: [ListOrdered, "Steps, numbered in order"],
   faq: [HelpCircle, "Answers people can open"], roles: [Briefcase, "Your public jobs, up to date"], cta: [Megaphone, "A message and a button"],
+  blank: [SquareDashed, "Build your own from rows, columns and elements"],
 };
-function AddSection({ onAdd }: { onAdd: (section: DraftSection) => void }) {
-  const [open, setOpen] = useState(false);
-  return <Popover open={open} onOpenChange={setOpen}>
+// A blank section starts from a layout or a starter, chosen in the same place. Focus then goes on into the section.
+function AddSection({ signup, onAdd }: { signup: string; onAdd: (section: DraftSection) => void }) {
+  const [open, setOpen] = useState(false), [blank, setBlank] = useState(false), added = useRef(false);
+  const start = (rows: DraftSection["rows"]) => { added.current = true; setOpen(false); onAdd({ ...newSection("blank"), rows }); };
+  return <Popover open={open} onOpenChange={(next) => { if (next) setBlank(false); setOpen(next); }}>
     <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" className="w-full"><Plus className="mr-1 h-4 w-4" aria-hidden />Add section</Button></PopoverTrigger>
-    <PopoverContent side="right" align="end" sideOffset={12} collisionPadding={12} aria-label="Choose a section to add" className="max-h-[var(--radix-popover-content-available-height)] w-[480px] overflow-y-auto p-2">
-      <ul className="grid grid-cols-2 gap-1">{ADDABLE.map((type) => { const [Icon, about] = ABOUT_SECTIONS[type];
-        return <li key={type}><button type="button" onClick={() => { setOpen(false); onAdd(newSection(type)); }} className="flex h-full w-full items-center gap-3 rounded-md border-0 bg-transparent p-2 text-left hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+    <PopoverContent side="right" align="end" sideOffset={12} collisionPadding={12} aria-label="Choose a section to add" className="max-h-[var(--radix-popover-content-available-height)] w-[480px] overflow-y-auto p-2" onCloseAutoFocus={(event) => { if (added.current) event.preventDefault(); added.current = false; }}>
+      {blank ? <div className="space-y-3 p-1">
+        <div className="flex items-center gap-1"><button type="button" autoFocus className={iconButton} aria-label="Back to all sections" onClick={() => setBlank(false)}><ArrowLeft className="h-4 w-4" aria-hidden /></button><h2 className="text-sm font-semibold">Blank section</h2></div>
+        <section><h3 className="px-2 text-xs font-medium text-text-muted">Start with an empty layout</h3><LayoutPicker onPick={(layout) => start([newRow(layout)])} /></section>
+        <section><h3 className="px-2 text-xs font-medium text-text-muted">Or fill in a starter</h3><StarterPicker onPick={(starter) => start(starterRows(starter, signup))} /></section></div>
+      : <ul className="grid grid-cols-2 gap-1">{ADDABLE.map((type) => { const [Icon, about] = ABOUT_SECTIONS[type];
+        return <li key={type} className={type === "blank" ? "col-span-2" : ""}><button type="button" onClick={() => { if (type === "blank") setBlank(true); else { setOpen(false); onAdd(newSection(type)); } }} className="flex h-full w-full items-center gap-3 rounded-md border-0 bg-transparent p-2 text-left hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><Icon className="h-5 w-5" aria-hidden /></span>
-          <span className="min-w-0"><span className="block text-sm font-medium text-text-main">{SECTION_LABELS[type]}</span><span className="block text-xs text-text-muted">{about}</span></span></button></li>; })}</ul>
+          <span className="min-w-0"><span className="block text-sm font-medium text-text-main">{SECTION_LABELS[type]}</span><span className="block text-xs text-text-muted">{about}</span></span></button></li>; })}</ul>}
     </PopoverContent></Popover>;
 }
 
-export function SectionList({ sections, picked, pick, onChange }: { sections: DraftSection[]; picked: string; pick: (id: string) => void; onChange: (sections: DraftSection[]) => void }) {
+export function SectionList({ sections, shown, picked, pick, onChange, onAdd }: {
+  sections: DraftSection[]; picked: string; pick: (id: string) => void; onChange: (sections: DraftSection[]) => void; onAdd: (section: DraftSection) => void;
+  // The sections visitors get: the ones with something to show.
+  shown: { id: string }[];
+}) {
   // The row being dragged and the gap it would land in, counted from the top.
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const over = (event: DragEvent<HTMLLIElement>, index: number) => {
@@ -116,16 +128,16 @@ export function SectionList({ sections, picked, pick, onChange }: { sections: Dr
     <ul className="space-y-1" onDrop={drop}>{sections.map((section, index) => <li key={section.id} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("application/x-talent-section", section.id); setDrag({ from: index, to: index }); }} onDragOver={(event) => over(event, index)} onDragEnd={() => setDrag(null)}
       className={`group/row relative flex items-center gap-1 rounded-md pr-1 ${picked === section.id ? "bg-primary/10" : "hover:bg-muted"} ${drag?.from === index ? "opacity-50" : ""} ${lands(index) ? "before:absolute before:inset-x-0 before:-top-[3px] before:h-0.5 before:bg-primary" : ""} ${index === sections.length - 1 && lands(index + 1) ? "after:absolute after:inset-x-0 after:-bottom-[3px] after:h-0.5 after:bg-primary" : ""}`}>
       <GripVertical className="absolute left-0 h-4 w-3 cursor-grab text-text-muted opacity-0 group-hover/row:opacity-100" aria-hidden />
-      <button type="button" aria-current={picked === section.id ? "true" : undefined} onClick={() => pick(section.id)} className={`min-w-0 flex-1 truncate border-0 bg-transparent py-2 pl-3 pr-1 text-left text-sm ${section.enabled ? "" : "text-text-muted line-through"}`}>{section.title || SECTION_LABELS[section.type]}{section.title !== SECTION_LABELS[section.type] && <span className="block text-xs font-normal text-text-muted no-underline">{SECTION_LABELS[section.type]}</span>}{section.enabled && section.style?.phone?.hidden && <span className="block whitespace-normal text-xs font-normal text-text-muted">Hidden on phones</span>}{section.enabled && isEmpty(section) && <span className="block whitespace-normal text-xs font-normal text-text-muted">Empty, not shown</span>}</button>
+      <button type="button" aria-current={picked === section.id ? "true" : undefined} onClick={() => pick(section.id)} className={`min-w-0 flex-1 truncate border-0 bg-transparent py-2 pl-3 pr-1 text-left text-sm ${section.enabled ? "" : "text-text-muted line-through"}`}>{sectionName(section)}{sectionName(section) !== SECTION_LABELS[section.type] && <span className="block text-xs font-normal text-text-muted no-underline">{SECTION_LABELS[section.type]}</span>}{section.enabled && section.style?.phone?.hidden && <span className="block whitespace-normal text-xs font-normal text-text-muted">Hidden on phones</span>}{section.enabled && !shown.some(({ id }) => id === section.id) && <span className="block whitespace-normal text-xs font-normal text-text-muted">Empty, not shown</span>}</button>
       {/* Controls show on the picked row, and on hover or keyboard focus, so titles keep their room. */}
       <span className={`items-center ${picked === section.id ? "flex" : "hidden group-hover/row:flex group-focus-within/row:flex"}`}>
-      <button type="button" className={iconButton} aria-label={`Move ${section.title} up`} disabled={index === 0} onClick={() => onChange(move(sections, index, index - 1))}><ArrowUp className="h-4 w-4" aria-hidden /></button>
-      <button type="button" className={iconButton} aria-label={`Move ${section.title} down`} disabled={index === sections.length - 1} onClick={() => onChange(move(sections, index, index + 1))}><ArrowDown className="h-4 w-4" aria-hidden /></button>
-      {section.type !== "signup" && <button type="button" className={iconButton} aria-label={`${section.enabled ? "Hide" : "Show"} ${section.title}`} aria-pressed={!section.enabled} onClick={() => onChange(sections.map((row) => (row.id === section.id ? { ...row, enabled: !row.enabled } : row)))}>{section.enabled ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}</button>}
-      {!fixed(section) && <button type="button" className={iconButton} aria-label={`Delete ${section.title}`} onClick={() => onChange(sections.filter((row) => row.id !== section.id))}><Trash2 className="h-4 w-4" aria-hidden /></button>}
+      <button type="button" className={iconButton} aria-label={`Move ${sectionName(section)} up`} disabled={index === 0} onClick={() => onChange(move(sections, index, index - 1))}><ArrowUp className="h-4 w-4" aria-hidden /></button>
+      <button type="button" className={iconButton} aria-label={`Move ${sectionName(section)} down`} disabled={index === sections.length - 1} onClick={() => onChange(move(sections, index, index + 1))}><ArrowDown className="h-4 w-4" aria-hidden /></button>
+      {section.type !== "signup" && <button type="button" className={iconButton} aria-label={`${section.enabled ? "Hide" : "Show"} ${sectionName(section)}`} aria-pressed={!section.enabled} onClick={() => onChange(sections.map((row) => (row.id === section.id ? { ...row, enabled: !row.enabled } : row)))}>{section.enabled ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}</button>}
+      {!fixed(section) && <button type="button" className={iconButton} aria-label={`Delete ${sectionName(section)}`} onClick={() => onChange(sections.filter((row) => row.id !== section.id))}><Trash2 className="h-4 w-4" aria-hidden /></button>}
     </span>
     </li>)}</ul>
-    {sections.length < LIMITS.sections && <AddSection onAdd={(section) => { const at = sections.findIndex((row) => row.type === "signup"); onChange([...sections.slice(0, at), section, ...sections.slice(at)]); pick(section.id); }} />}
+    {sections.length < LIMITS.sections && <AddSection signup={sections.find(({ type }) => type === "signup")!.id} onAdd={onAdd} />}
   </div>;
 }
 

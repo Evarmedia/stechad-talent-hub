@@ -37,6 +37,8 @@ export default function PhoneFrame({ onPage, children }: {
     void Promise.all(copy().filter((own) => own.matches("link")).map((own) => new Promise((done) => { own.addEventListener("load", done); own.addEventListener("error", done); }))).then(() => { if (here) setReady(true); });
     return () => { here = false; observer.disconnect(); };
   }, [page]);
+  // What the editor draws on the page keeps its size on screen, however small the phone is drawn.
+  useEffect(() => { page?.body.style.setProperty("--ui", String(1 / size.scale)); }, [page, size.scale]);
   useEffect(() => { if (!ready) return; onPage(page); return () => onPage(null); }, [ready, page, onPage]);
   return <div ref={room} data-room className="flex h-full justify-center">
     <div className="shrink-0 overflow-hidden rounded-[28px] bg-white shadow-[0_0_0_1px_#cbd5e1,0_4px_16px_rgb(0_0_0/0.08)]" style={{ width: WIDTH * size.scale, height: size.height * size.scale }}>
