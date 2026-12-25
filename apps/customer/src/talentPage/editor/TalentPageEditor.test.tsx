@@ -588,6 +588,21 @@ it("saves the rest while an address isn't finished, and keeps what was typed", a
   expect(status()).not.toMatch(/Unsaved/);
 });
 
+it("counts a double-click in a picker once", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  addBlank("One column");
+  expect(document.querySelector("[data-once]")).toBeNull(); // no pointer, nothing to guard
+  fireEvent.click(panel().getByRole("button", { name: /^Add an element to/ }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Choose an element to add" })).getByRole("button", { name: "Heading" }), { detail: 1, clientX: 200, clientY: 100 });
+  const heading = await screen.findByLabelText("Heading, on the page"), spot = document.querySelector<HTMLElement>("[data-once]")!;
+  expect(spot).toHaveStyle({ left: "184px", top: "84px" });
+  // The second press neither ends the editing nor takes the focus.
+  fireEvent.pointerDown(spot); expect(fireEvent.mouseDown(spot)).toBe(false);
+  expect(heading).toBeInTheDocument(); expect(screen.getByLabelText("Heading, on the page")).toBe(heading);
+  await waitFor(() => expect(spot).not.toBeInTheDocument());
+});
+
 it("explains the limits of a blank section before anything is refused", async () => {
   const words = Array.from({ length: 40 }, (_, index) => ({ id: `t${index}`, type: "text", text: `Words ${index}` }));
   state = admin({ draft: { ...draft(), sections: [...draft().sections.slice(0, 2), { id: "full", type: "blank", enabled: true, rows: Array.from({ length: 6 }, (_, index) => ({ id: `r${index}`, layout: "one", columns: [{ id: `c${index}`, elements: index ? [] : words }] })) }, draft().sections[2]] } });

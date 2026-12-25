@@ -11,6 +11,7 @@ import { LayoutPicker, StarterPicker } from "./BlankTools";
 import { ContrastNote, HexField } from "./ColorPicker";
 import { newRow, starterRows } from "./blank";
 import { Choice, Fold, Help, ImageField, type ChooseImage } from "./controls";
+import { once } from "./frame";
 import { ADDABLE, LIMITS, SECTION_LABELS, drawnSection, move, newSection, pageApi, sectionName, type Draft, type DraftSection, type EditorState, type MediaFile } from "./model";
 import { choices, cornerChoices, fontChoices } from "./optionPictures";
 import { applyLook, brandUses, fixContrast, hardToRead, isStyled, lookOf, newBrandColor, put, removeBrandColor } from "./styling";
@@ -96,7 +97,7 @@ function AddSection({ signup, onAdd }: { signup: string; onAdd: (section: DraftS
   const start = (rows: DraftSection["rows"]) => { added.current = true; setOpen(false); onAdd({ ...newSection("blank"), rows }); };
   return <Popover open={open} onOpenChange={(next) => { if (next) setBlank(false); setOpen(next); }}>
     <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" className="w-full"><Plus className="mr-1 h-4 w-4" aria-hidden />Add section</Button></PopoverTrigger>
-    <PopoverContent side="right" align="end" sideOffset={12} collisionPadding={12} aria-label="Choose a section to add" className="max-h-[var(--radix-popover-content-available-height)] w-[480px] overflow-y-auto p-2" onCloseAutoFocus={(event) => { if (added.current) event.preventDefault(); added.current = false; }}>
+    <PopoverContent onClickCapture={once} side="right" align="end" sideOffset={12} collisionPadding={12} aria-label="Choose a section to add" className="max-h-[var(--radix-popover-content-available-height)] w-[480px] overflow-y-auto p-2" onCloseAutoFocus={(event) => { if (added.current) event.preventDefault(); added.current = false; }}>
       {blank ? <div className="space-y-3 p-1">
         <div className="flex items-center gap-1"><button type="button" autoFocus className={iconButton} aria-label="Back to all sections" onClick={() => setBlank(false)}><ArrowLeft className="h-4 w-4" aria-hidden /></button><h2 className="text-sm font-semibold">Blank section</h2></div>
         <section><h3 className="px-2 text-xs font-medium text-text-muted">Start with an empty layout</h3><LayoutPicker onPick={(layout) => start([newRow(layout)])} /></section>

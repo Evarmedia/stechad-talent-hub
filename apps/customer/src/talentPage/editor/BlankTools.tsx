@@ -6,7 +6,7 @@ import { useEditing, type BlankPart } from "../pageContext";
 import type { Align } from "../richDoc";
 import { pictureBox, sideCss } from "../sectionStyles";
 import { ELEMENT_NAMES, STARTERS, placeName, roomFor, spotOf, type ElementType, type Missing, type Starter } from "./blank";
-import { onScreen } from "./frame";
+import { onScreen, once } from "./frame";
 import { LIMITS } from "./model";
 import { LAYOUT_NAMES, elementIcons, layoutPicture, starterPictures } from "./optionPictures";
 import { FULL, type Blank } from "./useBlank";
@@ -84,7 +84,7 @@ export function Picker({ blank }: { blank: Blank }) {
   if (!now) return null;
   const elements = Boolean(now.column), full = elements && !roomFor(blank.rowsOf(now.section));
   return <Popover open={Boolean(adding)} onOpenChange={(open) => { if (!open) blank.close(); }}><PopoverAnchor virtualRef={anchor} />
-    <PopoverContent aria-label={elements ? "Choose an element to add" : "Choose a layout for the row"} sideOffset={8} collisionPadding={12} updatePositionStrategy="always" className={`max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-2 ${elements ? "w-64" : "w-80"}`}
+    <PopoverContent onClickCapture={once} aria-label={elements ? "Choose an element to add" : "Choose a layout for the row"} sideOffset={8} collisionPadding={12} updatePositionStrategy="always" className={`max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-2 ${elements ? "w-64" : "w-80"}`}
       onEscapeKeyDown={() => { escaped.current = true; }} onCloseAutoFocus={(event) => { event.preventDefault(); if (escaped.current) now.anchor.focus(); escaped.current = false; }}>
       {full ? <p className="p-2 text-sm">{FULL}</p> : elements ? <ul className="grid grid-cols-2 gap-1">{(Object.keys(ELEMENT_NAMES) as ElementType[]).map((type) => { const Icon = elementIcons[type];
         return <li key={type}><button type="button" onClick={() => blank.add(type)} className={`${tile} items-center gap-2.5`}><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><Icon className="h-4 w-4" aria-hidden /></span>{ELEMENT_NAMES[type]}</button></li>; })}</ul>
