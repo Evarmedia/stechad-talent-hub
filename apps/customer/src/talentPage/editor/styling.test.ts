@@ -84,6 +84,12 @@ it("pastes only the styles the other section can have, and copies a section unde
   expect(pasteStyles(make("faq", { cards: { shadow: "soft" } }), from)).toEqual(make("faq", { style: from.style, cards: { columns: 3 } }));
   expect(pasteStyles(make("roles"), from)).toEqual(make("roles", { style: from.style }));
   expect(pasteStyles(make("signup"), from)).toEqual(make("signup", { style: { spacing: "compact" } }));
+  // Phones always show the sign-up section.
+  const quiet = make("about", { style: { animation: "slide", phone: { hidden: true, size: "l" } } });
+  expect(pasteStyles(make("faq"), quiet).style).toEqual(quiet.style);
+  expect(pasteStyles(make("signup"), quiet).style).toEqual({ animation: "slide", phone: { size: "l" } });
+  expect(pasteStyles(make("signup"), make("about", { style: { phone: { hidden: true } } }))).toEqual(make("signup"));
+  expect(resetStyles(quiet)).toEqual(make("about"));
   const picture = make("text_image", { image_style: { alt: "A desk", focal: { x: 10, y: 10 } } });
   expect(pasteStyles(picture, make("hero", { image_style: { alt: "Our team", shape: "wide", focal: { x: 90, y: 90 } }, buttons: { primary: { label: "Go" } } })).image_style).toEqual({ alt: "A desk", focal: { x: 10, y: 10 }, shape: "wide" });
   // A plain section's style is the theme's, and pasting it takes styles away.

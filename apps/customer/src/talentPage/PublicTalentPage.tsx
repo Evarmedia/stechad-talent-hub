@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Backdrop, PageButton, Picture, Section, type SectionProps } from "./PageParts";
 import { PageBody, PageTitle } from "./PageText";
 import { PageContext, partMark, textKey, useEditing, type PageEditing } from "./pageContext";
-import { cardBox, cardColumns, edgeOf, focalCss, formBox, heroLayout, isBand, lookAt, sectionPlace, wordsPlace } from "./sectionStyles";
+import { cardBox, cardColumns, edgesAfter, focalCss, formBox, heroLayout, hiddenOnPhones, isBand, lookAt, sectionPlace, wordsPlace } from "./sectionStyles";
 import { CORNERS, TP_RESET, colorVars, luminance, pageLook } from "./themes";
 import { roleMeta, type PublicPage } from "./api";
 // Loaded with this page only, so the rest of STECHAD carries none of it.
@@ -28,14 +28,15 @@ function ItemText({ section, look, index, className, style }: SectionProps & { i
 
 function Logo({ page, className }: { page: PublicPage; className: string }) {
   return page.content.logo_url
-    ? <img src={page.content.logo_url} alt={page.organization.name} className={`${className} w-auto object-contain`} />
-    : <p className={`${className} flex items-center text-lg font-bold`}>{page.organization.name}</p>;
+    ? <img src={page.content.logo_url} alt={page.organization.name} className={`tp-mark ${className} w-auto object-contain`} />
+    : <p className={`tp-line ${className} flex items-center text-lg font-bold`}>{page.organization.name}</p>;
 }
 function Actions({ section, look, center }: SectionProps & { center?: boolean }) {
-  const roles = look.page.content.sections.some((row) => row.type === "roles") && !section.buttons?.secondary?.hidden;
-  return <div className={`mt-8 flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
+  // Where every list of roles is hidden, a button to it would lead nowhere.
+  const roles = section.buttons?.secondary?.hidden ? [] : look.page.content.sections.filter((row) => row.type === "roles");
+  return <div className={`tp-line mt-8 flex flex-wrap gap-3 ${center ? "justify-center" : ""}`}>
     <PageButton section={section} look={look} which="primary" href="#join">Join our talent pool</PageButton>
-    {roles && <PageButton section={section} look={look} which="secondary" href="#roles">See open roles</PageButton>}
+    {roles.length > 0 && <PageButton section={section} look={look} which="secondary" href="#roles" className={roles.every(hiddenOnPhones) ? "max-sm:hidden" : ""}>See open roles</PageButton>}
   </div>;
 }
 
@@ -81,9 +82,9 @@ function Hero({ section, look: outer }: SectionProps) {
       </div>
     </div></Section>;
   }
-  return <Section section={section} look={outer}><div className="text-center">
-    <div className="flex justify-center">{logo("mb-8 h-9")}</div>
-    <div className="mx-auto max-w-3xl">{title}</div><div className="flex justify-center"><Body section={section} look={look} className={lead} /></div><Actions section={section} look={look} center />
+  return <Section section={section} look={outer}><div className="tp-line text-center">
+    <div className="tp-line flex justify-center">{logo("mb-8 h-9")}</div>
+    <div className="mx-auto max-w-3xl">{title}</div><div className="tp-line flex justify-center"><Body section={section} look={look} className={lead} /></div><Actions section={section} look={look} center />
     {image && <Picture section={section} alt={alt} className="mx-auto mt-12 aspect-[21/9] opacity-90" radius={theme.radius} spans />}
   </div></Section>;
 }
@@ -115,8 +116,10 @@ function Why({ section, look }: SectionProps) {
 function Roles({ section, look }: SectionProps) {
   const { page, muted, link } = look, rule = { borderColor: look.place.on.line };
   const edit = useEditing();
-  return <Section section={section} look={look} id="roles"><Heading section={section} look={look} />{page.roles.length
-    ? <ul className="mt-8 divide-y border-y" style={rule}>{page.roles.map((role) => <li key={role.job_id} style={rule}>
+  // A second list of the same roles takes the link when this one is hidden on phones.
+  const linked = !hiddenOnPhones(section) || page.content.sections.every((row) => row.type !== "roles" || hiddenOnPhones(row));
+  return <Section section={section} look={look} id={linked ? "roles" : undefined}><Heading section={section} look={look} />{page.roles.length
+    ? <ul className="mt-8 divide-y border-y text-left" style={rule}>{page.roles.map((role) => <li key={role.job_id} style={rule}>
       <Link to={`/talent/${page.organization.slug}/jobs/${role.job_id}`} tabIndex={edit ? -1 : undefined} className="group flex flex-wrap items-center justify-between gap-3 py-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--tp-accent)]">
         <span><span className="block font-semibold">{role.title}</span>{roleMeta(role) && <span className="text-sm" style={muted}>{roleMeta(role)}</span>}</span>
         <span className="text-sm font-semibold transition-transform group-hover:translate-x-0.5" style={link}>View role →</span>
@@ -129,7 +132,7 @@ function How({ section, look: outer }: SectionProps) {
   return <Section section={section} look={outer}><Heading section={section} look={outer} /><ol className={`mt-10 grid gap-6 ${columns ? COLUMNS[columns] : "sm:grid-cols-3"}`} {...partMark(edit, section.id, "cards")}>{(section.items || []).map((_, index) => {
     const { place, boxed, style } = cardBox(section, index, theme, colors), look = lookAt(outer, place);
     return <li key={index} className={boxed ? "p-6" : undefined} style={style}>
-      <span className="flex h-10 w-10 items-center justify-center text-sm font-bold" style={{ background: place.on.accent, color: place.on.on_accent, borderRadius: "var(--tp-pill)" }}>{index + 1}</span>
+      <span className="tp-mark flex h-10 w-10 items-center justify-center text-sm font-bold" style={{ background: place.on.accent, color: place.on.on_accent, borderRadius: "var(--tp-pill)" }}>{index + 1}</span>
       <ItemTitle section={section} look={look} index={index} className="mt-4 font-semibold" /><ItemText section={section} look={look} index={index} className="mt-1 text-sm" style={look.muted} />
     </li>;
   })}</ol></Section>;
@@ -166,7 +169,7 @@ const FORM_WIDTH = { narrow: "max-w-md", normal: "max-w-lg", wide: "max-w-2xl", 
 function Signup({ section, look: outer, form }: SectionProps & { form: ReactNode }) {
   const edit = useEditing(), { place, style } = formBox(section, outer.theme, outer.colors), look = lookAt(outer, place);
   return <Section section={section} look={outer} id="join"><div className={`mx-auto border p-6 sm:p-8 ${FORM_WIDTH[section.style?.width ?? "normal"]}`} style={style} {...partMark(edit, section.id, "form")}>
-    <Heading section={section} look={look} /><Body section={section} look={look} className="mt-1 space-y-2 text-sm" /><div className="mt-6">{form}</div>
+    <Heading section={section} look={look} /><Body section={section} look={look} className="mt-1 space-y-2 text-sm" /><div className="mt-6 text-left">{form}</div>
   </div></Section>;
 }
 
@@ -176,15 +179,15 @@ export default function PublicTalentPage({ page, signup, edit }: { page: PublicP
   // A heading font someone chose can be wider than the theme's, so a long word breaks rather than leave a phone's screen.
   const base = { page, theme, colors, heading: { fontFamily: theme.heading, letterSpacing: theme.tracking ?? (theme.key === "editorial" ? "-0.01em" : "-0.025em"), overflowWrap: theme.tracking ? "anywhere" as const : undefined } };
   const context = useMemo(() => ({ edit }), [edit]);
-  const last = edgeOf(sections[sections.length - 1]);
+  const last = edgesAfter(sections), cut = Boolean(last.edge || last.phoneEdge);
   return <PageContext.Provider value={context}><div className="tp min-h-screen" style={style}><style>{TP_RESET}</style>
     <main>{sections.map((section, index) => {
-      const look = { ...lookAt(base, sectionPlace(section, theme, colors)), edge: edgeOf(sections[index - 1]) };
+      const look = { ...lookAt(base, sectionPlace(section, theme, colors)), ...edgesAfter(sections.slice(0, index)) };
       if (section.type === "signup") return <Signup key={section.id} section={section} look={look} form={signup} />;
       const Draw = SECTIONS[section.type];
       return Draw ? <Draw key={section.id} section={section} look={look} /> : null;
     })}</main>
-    <footer className={`px-6 py-8 text-center text-xs ${last ? "relative" : "border-t"}`} style={{ borderColor: theme.line, color: theme.muted }}>
-      {last && <Backdrop fill={theme.bg} edge={last} />}<span className={last ? "relative" : undefined}>{page.organization.name} · Talent pool powered by STECHAD</span></footer>
+    <footer className={`px-6 py-8 text-center text-xs ${cut ? "relative" : ""} ${last.phoneEdge ? "" : "max-sm:border-t"} ${last.edge ? "" : "sm:border-t"}`} style={{ borderColor: theme.line, color: theme.muted }}>
+      {cut && <Backdrop fill={theme.bg} {...last} />}<span className={cut ? "relative" : undefined}>{page.organization.name} · Talent pool powered by STECHAD</span></footer>
   </div></PageContext.Provider>;
 }

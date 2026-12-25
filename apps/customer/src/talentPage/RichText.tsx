@@ -39,7 +39,7 @@ function Block({ block, linkStyle }: { block: Paragraph; linkStyle?: CSSProperti
 }
 type Props = { className?: string; style?: CSSProperties; linkStyle?: CSSProperties };
 export function RichDoc({ doc, className, style, linkStyle }: Props & { doc: Doc }) {
-  return <div className={className} style={{ whiteSpace: "pre-wrap", ...style }}>{doc.content.map((block, index) => {
+  return <div className={`tp-text ${className ?? ""}`} style={{ whiteSpace: "pre-wrap", ...style }}>{doc.content.map((block, index) => {
     if (block.type === "paragraph") return <Block key={index} block={block} linkStyle={linkStyle} />;
     const List = block.type === "bulletList" ? "ul" : "ol";
     return <List key={index} className={LIST_CLASS[block.type]}>{block.content.map((item, n) => <li key={n}>{item.content.map((row, i) => <Block key={i} block={row} linkStyle={linkStyle} />)}</li>)}</List>;

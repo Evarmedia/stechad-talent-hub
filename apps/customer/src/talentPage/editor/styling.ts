@@ -52,8 +52,8 @@ export const isStyled = (section: DraftSection, part?: Part) => JSON.stringify(r
 // and its picture's crop, which belongs to that picture.
 export function pasteStyles(target: DraftSection, from: DraftSection): DraftSection {
   return optionsOf(target.type).filter((key) => optionsOf(from.type).includes(key)).reduce((next, key) => {
-    // The sign-up's words sit on its form, which has a text colour of its own.
-    if (key === "style") return put(next, key, target.type === "signup" ? without(from.style, "text_color") : from.style)!;
+    // The sign-up's words sit on its form, which has a text colour of its own, and phones always show it.
+    if (key === "style") return put(next, key, target.type === "signup" ? put(without(from.style, "text_color"), "phone", without(from.style?.phone, "hidden")) : from.style)!;
     if (key === "image_style") return put(next, key, both(without(from.image_style, "alt", "focal"), only(target.image_style, "alt", "focal")))!;
     if (key === "buttons") return put(next, key, (["primary", "secondary"] as const).reduce<Styles["buttons"]>((buttons, which) => put(buttons, which, both(without(from.buttons?.[which], "label", "hidden"), only(target.buttons?.[which], "label", "hidden"))), undefined))!;
     return put(next, key, from[key])!;

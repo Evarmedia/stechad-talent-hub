@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { PageSection, PublicPage } from "./api";
-import type { Color } from "./richDoc";
-import { BUTTON_CORNERS, CORNERS, FIELD_CORNERS, READS, colorHex, colorVars, contrastOn, mix, onAccent, readableOn, type Colors, type Radius, type Theme } from "./themes";
+import type { Align, Color, Size } from "./richDoc";
+import { BUTTON_CORNERS, CORNERS, FIELD_CORNERS, READS, colorHex, colorVars, contrastOn, mix, onAccent, readableOn, type Colors, type Motion, type Radius, type Theme } from "./themes";
 
 // Section and element styles (contract in Evarmedia/stechad-talent-hub#148). Anything left out is drawn as the theme
 // draws it. What a style does to colours is worked out here once, for the page and for the editor's contrast checks.
@@ -9,7 +9,10 @@ export type Focal = { x: number; y: number };
 export type Background = { kind: "color"; color: Color } | { kind: "gradient"; from: Color; to: Color; angle: 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 }
   // The draft names the image by its file; the page gets its address in the same place.
   | { kind: "image"; image_file_id?: string; image_url?: string | null; overlay: Color; overlay_opacity: number; focal?: Focal };
-export type SectionStyle = { background?: Background; text_color?: Color; spacing?: "none" | "compact" | "normal" | "roomy"; width?: "narrow" | "normal" | "wide" | "full"; divider?: "none" | "line" | "slant" | "curve" };
+export type Spacing = "none" | "compact" | "normal" | "roomy";
+// What a section does differently on phones (narrower than 640px). Words and colours are the same everywhere.
+export type PhoneStyle = { size?: Size; align?: Align; spacing?: Spacing; hidden?: boolean };
+export type SectionStyle = { background?: Background; text_color?: Color; spacing?: Spacing; width?: "narrow" | "normal" | "wide" | "full"; divider?: "none" | "line" | "slant" | "curve"; animation?: Motion; phone?: PhoneStyle };
 export type ImageStyle = { shape?: "landscape" | "square" | "portrait" | "wide"; radius?: Radius; focal?: Focal; alt?: string };
 export type ButtonStyle = { label?: string; variant?: "filled" | "outline" | "text"; color?: Color; shape?: Radius; hidden?: boolean };
 export type ButtonKey = "primary" | "secondary";
@@ -40,7 +43,7 @@ function inked(place: Place, color: Color | undefined, colors: Colors): Place {
 }
 
 // What a section and its elements need to draw themselves at a place.
-export type Look = { page: PublicPage; theme: Theme; colors: Colors; place: Place; edge?: Edge; heading: CSSProperties; muted: CSSProperties; link: CSSProperties };
+export type Look = { page: PublicPage; theme: Theme; colors: Colors; place: Place; edge?: Edge; phoneEdge?: Edge; heading: CSSProperties; muted: CSSProperties; link: CSSProperties };
 export const lookAt = (look: Omit<Look, "place" | "muted" | "link">, place: Place): Look => ({ ...look, place, muted: { color: place.on.muted }, link: { color: place.on.accent } });
 
 // An image counts as its overlay, and a gradient as its two ends and its middle.
@@ -118,6 +121,9 @@ export function buttonBox(button: ButtonStyle | undefined, which: ButtonKey, pla
 export const EDGE = 40;
 export type Edge = "slant" | "curve";
 export const edgeOf = (section?: PageSection): Edge | undefined => (section?.style?.divider === "slant" || section?.style?.divider === "curve" ? section.style.divider : undefined);
+export const hiddenOnPhones = (section: PageSection) => Boolean(section.style?.phone?.hidden);
+// The edge that cuts into what comes after these sections. On phones it is that of the last one that shows there.
+export const edgesAfter = (sections: PageSection[]) => ({ edge: edgeOf(sections[sections.length - 1]), phoneEdge: edgeOf(sections.filter((section) => !hiddenOnPhones(section)).pop()) });
 export function edgeClip(edge: Edge) {
   const steps = edge === "slant" ? 1 : 32;
   const top = Array.from({ length: steps + 1 }, (_, n) => { const x = n / steps; return `${x * 100}% ${(edge === "slant" ? 1 - x : 4 * x * (1 - x)) * EDGE}px`; });

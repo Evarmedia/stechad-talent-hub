@@ -1,5 +1,5 @@
-import { beforeEach, expect, it } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { InternalAxiosRequestConfig } from "axios";
@@ -225,4 +225,47 @@ it("carries the page's fonts, text size, corners and brand colours to the page, 
   show("/talent/kora/jobs/job-1");
   expect(await screen.findByRole("complementary", { name: "Join the talent pool to apply" })).toHaveStyle({ "--tp-button": "#fca311" });
   expect(root()).toHaveStyle(look); expect(screen.getByRole("heading", { level: 1 }).style.fontFamily).toContain("TP Serif");
+});
+
+const drawPage = (sections: PublicPage["content"]["sections"], page_style?: PublicPage["content"]["page_style"]) => {
+  const base = page("clean") as PublicPage;
+  return render(<MemoryRouter><PublicTalentPage signup={null} page={{ ...base, content: { ...base.content, page_style, sections } }} /></MemoryRouter>).container;
+};
+const SECTIONS = [{ id: "hero", type: "hero", title: "Hello" }, { id: "about", type: "about", title: "About us", body: "Words" }, { id: "roles", type: "roles", title: "Open roles" }] as PublicPage["content"]["sections"];
+
+it("draws a section's phone options for phones only, and never links to a section phones don't show", () => {
+  const [hero, about, roles] = SECTIONS, link = (box: HTMLElement) => within(box).queryByRole("link", { name: "See open roles" });
+  const plain = drawPage(SECTIONS);
+  expect(plain.querySelectorAll("[data-phone-align], [data-content], [data-wait], [style*='--tp-phone'], section[class*='max-sm']")).toHaveLength(0);
+  expect(link(plain)).not.toHaveClass("max-sm:hidden");
+  const styled = drawPage([hero, { ...about, style: { spacing: "roomy", divider: "slant", phone: { size: "xl", align: "center", spacing: "compact" } } }, { ...roles, style: { phone: { hidden: true } } }]);
+  const section = styled.querySelector<HTMLElement>('[data-section="about"]')!;
+  expect(section).toHaveAttribute("data-phone-align", "center"); expect(section.style.getPropertyValue("--tp-phone")).toBe("1.25");
+  expect(section.lastElementChild).toHaveClass("py-8", "sm:py-32");
+  expect(styled.querySelector('[data-section="roles"]')).toHaveClass("max-sm:hidden"); expect(link(styled)).toHaveClass("max-sm:hidden");
+  // Another section with the roles takes the link on phones.
+  const again = drawPage([hero, { ...roles, style: { phone: { hidden: true } } }, { ...roles, id: "more" }]);
+  expect(link(again)).not.toHaveClass("max-sm:hidden");
+  expect([...again.querySelectorAll("#roles")].map((box) => box.closest("[data-section]")!.getAttribute("data-section"))).toEqual(["more"]);
+});
+
+// jsdom has no layout: a section is as far down as these say, and an observer reports when told to.
+const below = (top: number) => vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) { return new DOMRect(0, this.closest('[data-section="hero"]') ? 0 : top, 100, 100); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+it("keeps an animated section waiting only until it is reached, and never the first screen", () => {
+  const seen = new Map<Element, () => void>(), played = vi.fn();
+  vi.stubGlobal("IntersectionObserver", class { constructor(private report: (entries: { isIntersecting: boolean }[]) => void) {} observe(box: Element) { seen.set(box, () => this.report([{ isIntersecting: true }])); } disconnect() {} });
+  Object.assign(HTMLElement.prototype, { animate: played }); below(5000);
+  const waiting = (box: HTMLElement) => [...box.querySelectorAll("[data-wait]")].map((content) => content.parentElement!.getAttribute("data-section"));
+  try {
+    const animated = drawPage([SECTIONS[0], SECTIONS[1], { ...SECTIONS[2], style: { animation: "none" } }], { animation: "slide" });
+    expect(waiting(animated)).toEqual(["about"]);
+    act(() => seen.get(animated.querySelector("[data-wait]")!)!());
+    expect(waiting(animated)).toEqual([]); expect(played).toHaveBeenCalledTimes(1);
+    expect(played.mock.calls[0][0]).toEqual([{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }]);
+    // Without an animation nothing waits, and where the browser can't tell what is on screen nothing does either.
+    expect(waiting(drawPage(SECTIONS))).toEqual([]);
+    vi.stubGlobal("IntersectionObserver", undefined);
+    expect(waiting(drawPage(SECTIONS, { animation: "fade" }))).toEqual([]);
+  } finally { delete (HTMLElement.prototype as Partial<HTMLElement>).animate; }
 });

@@ -1,5 +1,5 @@
 import { Fragment, useId, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ClipboardPaste, Copy, CopyPlus, Image, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardPaste, Copy, CopyPlus, Image, MoreHorizontal, Plus, RotateCcw, Smartphone, Trash2 } from "lucide-react";
 import { Accordion } from "@stechad/ui/accordion";
 import { Button } from "@stechad/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@stechad/ui/dropdown-menu";
@@ -9,8 +9,8 @@ import { ToggleGroup, ToggleGroupItem } from "@stechad/ui/toggle-group";
 import type { PageSection } from "../api";
 import { textKey, type Part } from "../pageContext";
 import type { Color } from "../richDoc";
-import { backgroundCss, buttonBox, cardBorder, cardBox, cardColumns, formBox, heroLayout, placeOn, sectionPlace, wordsPlace, type Background, type ButtonKey, type ButtonStyle, type Styles } from "../sectionStyles";
-import { READS, contrastOn, luminance, mix, type Colors, type Theme } from "../themes";
+import { backgroundCss, buttonBox, cardBorder, cardBox, cardColumns, formBox, heroLayout, placeOn, sectionPlace, wordsPlace, type Background, type ButtonKey, type ButtonStyle, type PhoneStyle, type Styles } from "../sectionStyles";
+import { READS, contrastOn, luminance, mix, type Colors, type Motion, type Theme } from "../themes";
 import { ContrastNote } from "./ColorPicker";
 import { Choice, ColorField, FocalField, Fold, Help, ImageField, RangeField, type ChooseImage } from "./controls";
 import { LIMITS, SECTION_LABELS, drawnSection, imageUrl, itemNoun, move, type DraftItem, type DraftSection, type MediaFile } from "./model";
@@ -20,7 +20,7 @@ import { LOOKS, applyLook, fixContrast, hardToRead, isStyled, lookOf, partsOf, p
 // Draws the live field for one text of the page; the editor supplies it.
 export type TextField = (key: string) => ReactNode;
 // The options are grouped, one group open at a time: the section's own, and one for each element it has.
-export type PanelGroup = "content" | "background" | "layout" | Part;
+export type PanelGroup = "content" | "background" | "layout" | "animation" | "phone" | Part;
 type Change = (section: DraftSection, group?: string) => void;
 type Props = { section: DraftSection; drawn: PageSection; theme: Theme; colors: Colors; media: MediaFile[]; choose: ChooseImage; onChange: Change };
 const iconButton = "inline-flex h-8 w-8 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main disabled:opacity-30";
@@ -97,6 +97,28 @@ function LayoutFields(props: Props) {
     <Choice label="Bottom edge" value={style?.divider} theme="none" options={choices.divider} onChange={(value) => set("divider", value)} /></>;
 }
 
+type Appears = Motion | "theme";
+function AnimationFields({ onPlay, ...props }: Props & { onPlay: (motion?: Motion) => void }) {
+  const set = setter(props, "style");
+  return <><Choice<Appears> label="When people scroll here" value={props.section.style?.animation} theme="theme" options={choices.sectionAnimation} onChange={(value) => { const motion = value as Motion | undefined; set("animation", motion); onPlay(motion); }} />
+    <Help>What is on screen when the page opens stays still, and so does everything for people who ask for less motion.</Help></>;
+}
+type PhoneAlign = NonNullable<PhoneStyle["align"]> | "theme";
+function PhoneFields({ onPhone, ...props }: Props & { onPhone: boolean }) {
+  const { section } = props, phone = section.style?.phone, style = setter(props, "style");
+  const set = <K extends keyof PhoneStyle>(key: K, value: PhoneStyle[K] | undefined) => style("phone", put(phone, key, value));
+  return <>
+    <Help>For phones only. Words and colours are the same everywhere.{onPhone ? "" : " Switch the preview to Phone to see it."}</Help>
+    {section.type === "signup" ? <Help>Phones always show the sign-up section.</Help>
+      : <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-primary" checked={!phone?.hidden} onChange={(event) => set("hidden", event.target.checked ? undefined : true)} />Show this section on phones</label>}
+    {!phone?.hidden && <>
+      <Choice label="Text size" value={phone?.size} theme="m" options={choices.phoneSize} onChange={(value) => set("size", value)} />
+      <Choice<PhoneAlign> label="Alignment" value={phone?.align} theme="theme" options={choices.phoneAlign} onChange={(value) => set("align", value as PhoneStyle["align"])} />
+      <Choice label="Space above and below" value={phone?.spacing} theme={section.style?.spacing ?? "normal"} options={choices.spacing} onChange={(value) => set("spacing", value)} /></>}
+    {phone && <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => style("phone", undefined)}><RotateCcw className="h-4 w-4" aria-hidden />Same as larger screens</Button>}
+  </>;
+}
+
 function ImageFields(props: Props) {
   const { section, drawn, theme, media, choose, onChange } = props, set = setter(props, "image_style"), style = section.image_style, id = useId();
   const layout = section.type === "hero" ? heroLayout({ ...drawn, image_url: "any" }, theme) : "beside", url = imageUrl(media, section.image_file_id);
@@ -121,7 +143,7 @@ function ButtonFields({ which, ...props }: Props & { which: ButtonKey }) {
   const place = wordsPlace(drawn, theme, colors), { variant, behind } = buttonBox(button, which, place, colors);
   return <>
     {which === "secondary" && <><label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-primary" checked={!button?.hidden} onChange={(event) => set("hidden", event.target.checked ? undefined : true)} />Show this button</label>
-      <Help>{heroLayout(drawn, theme) === "photo" ? `The ${theme.name} theme's hero shows only the main button beside a picture.` : "It leads to Open roles, and shows while the page has that section."}</Help></>}
+      <Help>{heroLayout(drawn, theme) === "photo" ? `The ${theme.name} theme's hero shows only the main button beside a picture.` : "It leads to Open roles, and shows wherever that section does."}</Help></>}
     {!button?.hidden && <>
       <div><Label htmlFor={id}>Wording</Label><Input id={id} data-draft-text className="mt-1" maxLength={60} value={button?.label ?? ""} placeholder={WORDING[which]} onChange={(event) => set("label", event.target.value.trim() ? event.target.value : undefined, `${which}-label`)} /></div>
       <Choice label="Style" value={button?.variant} theme={which === "primary" ? "filled" : "outline"} options={choices.variant} onChange={(value) => set("variant", value)} />
@@ -177,13 +199,17 @@ function Looks({ section, drawn, theme, colors, onChange }: Props) {
 
 const PART_LABELS: Record<Part, string> = { image: "Picture", primary: "Main button", secondary: "Second button", cards: "Cards", form: "Form" };
 const itemsLabel = (section: DraftSection) => ({ how: "Step cards", faq: "Question cards" } as Record<string, string>)[section.type] ?? PART_LABELS.cards;
-export default function SectionPanel({ text, group, onGroup, copied, onCopy, onPaste, onDuplicate, ...props }: Props & {
+export default function SectionPanel({ text, group, onGroup, copied, onCopy, onPaste, onDuplicate, onPhone, onPlay, ...props }: Props & {
+  // Whether the preview is a phone, and what plays an animation in it: the section's own, or without one the page's.
+  onPhone: boolean; onPlay: (motion?: Motion) => void;
   text: TextField; group: PanelGroup | ""; onGroup: (group: PanelGroup | "") => void; copied: boolean; onCopy: () => void; onPaste: () => void; onDuplicate?: () => void;
 }) {
   const { section, theme, colors, media, onChange } = props, find = (row: DraftSection) => hardToRead(row, drawnSection(row, media), theme, colors), problems = find(section), fixable = problems.some(({ fix }) => fix);
-  const row = (key: PanelGroup, title: string, changed: boolean, fields: ReactNode, part?: Part) => <Fold key={key} name={key} title={title} changed={changed}>{fields}
+  const row = (key: PanelGroup, title: ReactNode, changed: boolean, fields: ReactNode, part?: Part) => <Fold key={key} name={key} title={title} changed={changed}>{fields}
     {part && changed && <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => onChange(resetStyles(section, part))}><RotateCcw className="h-4 w-4" aria-hidden />Reset styles to theme</Button>}</Fold>;
-  const { background, text_color, ...layout } = section.style ?? {};
+  const { background, text_color, animation, phone, ...layout } = section.style ?? {};
+  // Within reach while the preview is a phone, and out of the way otherwise.
+  const phones = row("phone", <><Smartphone className="h-4 w-4" aria-hidden />On phones</>, Boolean(phone), <PhoneFields {...props} onPhone={onPhone} />);
   return <div>
     <div className="flex h-7 items-center justify-between pr-8"><h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">{SECTION_LABELS[section.type]}</h2>
       <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className={iconButton} aria-label={`Actions for ${SECTION_LABELS[section.type]}`} title="Actions"><MoreHorizontal className="h-4 w-4" aria-hidden /></button></DropdownMenuTrigger>
@@ -195,11 +221,14 @@ export default function SectionPanel({ text, group, onGroup, copied, onCopy, onP
         </DropdownMenuContent></DropdownMenu></div>
     <Looks {...props} />
     <Accordion type="single" collapsible value={group} onValueChange={(next) => onGroup(next as PanelGroup | "")}>
+      {onPhone && phones}
       {row("content", "Content", false, <ContentFields {...props} text={text} />)}
       {partsOf(section.type).map((part) => row(part, part === "cards" ? itemsLabel(section) : PART_LABELS[part], isStyled(section, part),
         part === "image" ? <ImageFields {...props} /> : part === "cards" ? <CardFields {...props} /> : part === "form" ? <FormFields {...props} /> : <ButtonFields key={part} which={part} {...props} />, part))}
       {row("background", section.type === "signup" ? "Background" : "Background and text", Boolean(background || text_color), <BackgroundFields {...props} />)}
       {row("layout", "Spacing and edges", Object.keys(layout).length > 0, <LayoutFields {...props} />)}
+      {row("animation", "Animation", Boolean(animation), <AnimationFields {...props} onPlay={onPlay} />)}
+      {!onPhone && phones}
     </Accordion>
     {/* Last and pinned, so it stays in sight without moving the control being used. */}
     {problems.length > 0 && <div className="sticky -bottom-4 z-10 -mx-4 bg-background p-4 pt-3"><ContrastNote onFix={fixable ? () => onChange(fixContrast(section, find)) : undefined}>
