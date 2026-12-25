@@ -1,6 +1,7 @@
-import { useContext, useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useContext, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@stechad/ui/accordion";
 import { Button } from "@stechad/ui/button";
+import { Input } from "@stechad/ui/input";
 import { Label } from "@stechad/ui/label";
 import { Slider } from "@stechad/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@stechad/ui/toggle-group";
@@ -9,7 +10,7 @@ import type { Focal } from "../sectionStyles";
 import { colorHex, type Colors } from "../themes";
 import ColorPicker from "./ColorPicker";
 import { hold } from "./history";
-import { colorName, imageUrl, isThemeColor, type MediaFile } from "./model";
+import { colorName, imageUrl, isThemeColor, type MediaFile, type Problem } from "./model";
 import type { Option } from "./optionPictures";
 import { PaletteContext } from "./palette";
 
@@ -23,15 +24,35 @@ export const Fold = ({ name, title, changed, children }: { name: string; title: 
   <AccordionContent className="space-y-4 px-1">{children}</AccordionContent></AccordionItem>;
 export type ChooseImage = (apply: (fileId: string | null) => void) => void;
 
-export function ImageField({ label, fileId, media, choose, onChange }: { label: string; fileId?: string | null; media: MediaFile[]; choose: ChooseImage; onChange: (id: string | null) => void }) {
+// What keeps the page from being saved, beside the field it is in. What is only still empty turns red once someone tried to save.
+export type Problems = { found: Problem[]; tried: boolean };
+export function ProblemNote({ id, at, problems: { found, tried } }: { id?: string; at: string; problems: Problems }) {
+  const problem = found.find((row) => row.at === at);
+  return problem ? <p id={id} className={`mt-1 text-xs ${problem.blank && !tried ? "text-text-muted" : "text-destructive"}`}>{problem.fix}</p> : null;
+}
+// One line of plain text. While someone types in it, nothing half-typed is called wrong.
+export function LineField({ at, label, value = "", problems, help, onLeave, onChange, ...input }: {
+  at: string; label: string; value?: string; problems: Problems; help?: string; maxLength?: number; placeholder?: string; inputMode?: "url"; onLeave?: () => void; onChange: (value: string, group: string) => void;
+}) {
+  const id = useId(), [typing, setTyping] = useState(false), problem = !typing && problems.found.find((row) => row.at === at);
+  return <div data-field={at}><Label htmlFor={id}>{label}</Label>
+    <Input {...input} id={id} data-draft-text className="mt-1" value={value} aria-invalid={Boolean(problem && (problems.tried || !problem.blank))} aria-describedby={problem || help ? `${id}-note` : undefined}
+      onFocus={() => setTyping(true)} onBlur={() => { setTyping(false); onLeave?.(); }} onChange={(event) => onChange(event.target.value.replace(/\p{Cc}/gu, " "), at)} />
+    {problem ? <ProblemNote id={`${id}-note`} at={at} problems={problems} /> : help && <p id={`${id}-note`} className="mt-1 text-xs text-text-muted">{help}</p>}</div>;
+}
+
+export function ImageField({ label, fileId, media, choose, onChange, whole, required }: { label: string; fileId?: string | null; media: MediaFile[]; choose: ChooseImage; onChange: (id: string | null) => void;
+  // `whole` shows it uncropped; a `required` picture, named by what it belongs to, can only be changed.
+  whole?: boolean; required?: string;
+}) {
   const url = imageUrl(media, fileId), missing = Boolean(fileId && !url);
   return <div><Label>{label}</Label>
     <div className={`mt-1 flex items-center gap-3 rounded-md border p-2 ${missing ? "border-destructive" : "border-border"}`}>
-      {url ? <img src={url} alt="" className="h-12 w-16 rounded object-cover" /> : <span className={`flex h-12 w-16 items-center justify-center rounded bg-muted text-xs ${missing ? "text-destructive" : "text-text-muted"}`}>{missing ? "Missing" : "None"}</span>}
+      {url ? <img src={url} alt="" className={`h-12 w-16 rounded ${whole ? "bg-muted object-contain" : "object-cover"}`} /> : <span className={`flex h-12 w-16 items-center justify-center rounded bg-muted text-xs ${missing ? "text-destructive" : "text-text-muted"}`}>{missing ? "Missing" : "None"}</span>}
       <Button type="button" size="sm" variant="outline" onClick={() => choose(onChange)}>{fileId ? "Change" : "Choose"}</Button>
-      {fileId && <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>Remove</Button>}
+      {fileId && !required && <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>Remove</Button>}
     </div>
-    {missing && <p role="alert" className="mt-1 text-xs text-destructive">This picture isn't in your library any more. Choose another or remove it before you save.</p>}</div>;
+    {missing && <p role="alert" className="mt-1 text-xs text-destructive">This picture isn't in your library any more. Choose another or remove {required ? `the ${required}` : "it"} before you save.</p>}</div>;
 }
 
 // A few options side by side, each with a small picture. `theme` is the option the theme uses: it shows as picked

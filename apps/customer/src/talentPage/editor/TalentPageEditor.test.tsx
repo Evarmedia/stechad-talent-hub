@@ -30,6 +30,10 @@ const replace = (field: HTMLElement, text: string) => act(() => { const editor =
 const savedPage = () => calls.filter((call) => call.url.endsWith("/draft")).pop()!.body.content as Draft;
 const saved = () => savedPage().sections;
 const save = async () => { fireEvent.click(screen.getByRole("button", { name: "Save draft" })); await screen.findByText("Draft saved. Publish to update the live page."); };
+const addSection = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Add section" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Choose a section to add" })).getByRole("button", { name: new RegExp(`^${name}`) }));
+};
 const status = () => screen.getByText(/\/talent\/kora/).textContent;
 const admin = (over: Record<string, unknown> = {}) => ({ organization: { organization_id: "a", name: "Kora Studio", slug: "kora" }, draft: draft(), revision: 3, published: false, published_at: null, has_unpublished_changes: false, settings: { approval_required: true, hide_from_search: false }, versions: [], ...over });
 beforeEach(() => {
@@ -91,9 +95,7 @@ it("tells the editor when someone else saved first and reloads their version", a
 it("adds a section before sign-up and blocks saving a section without a heading", async () => {
   render(<App />);
   await screen.findByLabelText("Heading");
-  const parts = screen.getByRole("navigation", { name: "Talent page parts" });
-  fireEvent.click(within(parts).getByRole("button", { name: "Add section" }));
-  fireEvent.click(within(parts).getByRole("button", { name: "Questions" }));
+  addSection("Questions");
   expect(screen.getByLabelText("Heading")).toHaveTextContent("Questions");
   replace(screen.getByLabelText("Heading"), " ");
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -441,4 +443,75 @@ it("keeps every letter when typing runs ahead of the page being redrawn", () => 
   act(() => add("b"));
   expect(shown).toBe("abcd");
   expect(screen.getByLabelText("Heading")).toHaveTextContent("abcd");
+});
+
+it("adds a section with nothing invented in it, and explains beside the field what is missing", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  addSection("Testimonials");
+  const list = within(screen.getByRole("navigation", { name: "Talent page parts" }));
+  expect(screen.getByText("No testimonials yet")).toBeInTheDocument();
+  expect(list.getByText("Empty, not shown")).toBeInTheDocument();
+  await save();
+  expect(saved()[2]).toMatchObject({ type: "testimonials", items: [] });
+
+  fireEvent.click(screen.getByRole("button", { name: "Add testimonial" }));
+  expect(list.queryByText("Empty, not shown")).toBeNull();
+  replace(screen.getByRole("textbox", { name: "testimonial 1 name" }), "Adaora Example");
+  expect(screen.getByText("Add a quote before you save.")).not.toHaveClass("text-destructive");
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Testimonials (section 3) needs a quote for testimonial 1");
+  expect(screen.getByText("Add a quote before you save.")).toHaveClass("text-destructive");
+  replace(screen.getByRole("textbox", { name: "testimonial 1 quote" }), "They listened.");
+  const role = screen.getByLabelText("Role (optional)");
+  fireEvent.change(role, { target: { value: "Site manager" } });
+  await save();
+  expect(saved()[2].items).toEqual([expect.objectContaining({ title: "Adaora Example", text: "They listened.", role: "Site manager" })]);
+  // An option left empty is left out, as the server wants it.
+  fireEvent.change(role, { target: { value: "" } });
+  await save();
+  expect(saved()[2].items![0]).not.toHaveProperty("role");
+});
+
+it("adds a logo from the library, keeps its image from being deleted, and completes its web address", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  addSection("Logos");
+  fireEvent.click(screen.getByRole("button", { name: "Add logo" }));
+  // Leaving without a picture adds nothing.
+  fireEvent.keyDown(await screen.findByRole("dialog", { name: "Images" }), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByLabelText("Company name")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Add logo" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use this image" }));
+  fireEvent.change(await screen.findByLabelText("Company name"), { target: { value: "Iroko" } });
+  expect(screen.getByRole("img", { name: "Iroko" })).toHaveAttribute("src", "/f1.jpg");
+  const web = screen.getByLabelText("Web address (optional)");
+  fireEvent.focus(web); fireEvent.change(web, { target: { value: "example.com/iroko" } });
+  expect(web).toHaveAttribute("aria-invalid", "false");
+  fireEvent.blur(web);
+  await save();
+  expect(saved()[2].items).toEqual([{ title: "Iroko", image_file_id: "f1", url: "https://example.com/iroko" }]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Delete this image" }));
+  expect(within(screen.getByRole("dialog")).getByRole("alert")).toHaveTextContent("This image is used in Logos (section 3). Remove it there first.");
+  expect(calls.some(({ method }) => method === "DELETE")).toBe(false);
+});
+
+it("takes only a link to one video, and says so beside it", async () => {
+  render(<App />);
+  await screen.findByLabelText("Heading");
+  addSection("Video");
+  const link = screen.getByLabelText("Video link");
+  fireEvent.focus(link); fireEvent.change(link, { target: { value: "https://example.com/film" } });
+  expect(screen.queryByText(/This isn't a link to one/)).toBeNull();
+  fireEvent.blur(link);
+  expect(link).toHaveAccessibleDescription(/This isn't a link to one YouTube or Vimeo video/);
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Video (section 3) needs a link to a YouTube or Vimeo video");
+  fireEvent.change(link, { target: { value: "youtu.be/abcdefghijk" } }); fireEvent.blur(link);
+  await save();
+  expect(saved()[2]).toMatchObject({ type: "video", video_url: "https://youtu.be/abcdefghijk" });
+  expect(document.querySelector("iframe")).toBeNull();
 });

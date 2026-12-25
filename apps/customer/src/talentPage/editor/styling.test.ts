@@ -2,15 +2,16 @@ import { expect, it } from "vitest";
 import type { Color, Doc, Mark } from "../richDoc";
 import { literalDoc } from "../richDoc";
 import type { PageSection } from "../api";
-import { backgroundCss, buttonBox, cardBox, formBox, sectionPlace, wordsPlace, type Background } from "../sectionStyles";
+import { backgroundCss, buttonBox, cardBox, cardColumns, flows, formBox, sectionPlace, wordsPlace, type Background } from "../sectionStyles";
 import { FONTS, READS, THEMES, colorHex, contrast, contrastOn, onAccent, pageLook, themeColors, type Theme } from "../themes";
 import { groupAt, historyReducer, hold } from "./history";
-import { drawnSection, writeText, type Draft, type DraftSection } from "./model";
+import { videoPlayer } from "../video";
+import { ADDABLE, draftProblem, drawnSection, imageUse, lostImage, newSection, writeText, type Draft, type DraftSection } from "./model";
 import { LOOKS, applyLook, brandUses, duplicateSection, fixContrast, hardToRead, isStyled, keepColors, lookOf, newBrandColor, pasteStyles, put, removeBrandColor, resetStyles, textPlace } from "./styling";
 
 const items = [{ title: "One", text: "First" }, { title: "Two", text: "Second" }];
-const make = (type: DraftSection["type"], over: Partial<DraftSection> = {}): DraftSection => ({ id: type, type, enabled: true, title: "Heading", ...(["why", "how", "faq"].includes(type) ? { items } : {}), ...over });
-const TYPES = ["hero", "about", "why", "roles", "how", "faq", "text_image", "signup"] as const;
+const make = (type: DraftSection["type"], over: Partial<DraftSection> = {}): DraftSection => ({ id: type, type, enabled: true, title: "Heading", ...(["why", "how", "faq", "stats", "testimonials", "logos", "gallery"].includes(type) ? { items } : {}), ...over });
+const TYPES = ["hero", "about", "why", "roles", "how", "faq", "text_image", "signup", "stats", "testimonials", "logos", "gallery", "video", "cta"] as const;
 const themes = Object.values(THEMES).map((theme) => [theme, themeColors(theme, "#b4532a")] as const);
 const marked = (text: string, ...marks: Mark[]): Doc => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text, marks }] }] });
 const clean = [THEMES.clean, themeColors(THEMES.clean, "#2563eb")] as const;
@@ -18,7 +19,7 @@ const problems = (section: DraftSection, theme: Theme = clean[0], colors = clean
 
 it("keeps the theme's own colours in a section nobody styled", () => {
   for (const [theme, colors] of themes) for (const type of TYPES) {
-    const { on } = sectionPlace(make(type), theme, colors), band = type === "hero" && ["bold", "warm"].includes(theme.key);
+    const { on } = sectionPlace(make(type), theme, colors), band = type === "cta" || (type === "hero" && ["bold", "warm"].includes(theme.key));
     expect(on).toMatchObject(band ? { ink: colors.on_accent, bg: colors.accent } : { ink: colors.ink, muted: colors.muted, accent: colors.accent, on_accent: colors.on_accent, line: colors.line });
     expect(problems(make(type), theme, colors)).toEqual([]);
   }
@@ -213,4 +214,53 @@ it("puts the page's own fonts, size and corners over the theme's, and changes no
 it("keeps a shared step whole across places, and other changes apart", () => {
   const step = hold();
   expect([groupAt(step, "hero"), groupAt("typing", "hero.title"), groupAt(undefined, "hero")]).toEqual([step, "typing:hero.title", undefined]);
+});
+
+it("keeps the last row of cards full, and gives logos a light tile where the page is dark", () => {
+  const [theme, colors] = clean, columns = (type: DraftSection["type"], count: number) => cardColumns(make(type, { items: Array.from({ length: count }, () => items[0]) }), theme);
+  expect([1, 2, 3, 4, 5, 6, 8, 12].map((count) => columns("stats", count))).toEqual([1, 2, 3, 4, 3, 3, 4, 3]);
+  expect([1, 2, 3, 4, 5, 12].map((count) => columns("testimonials", count))).toEqual([1, 2, 3, 2, 3, 3]);
+  expect([columns("why", 3), columns("how", 2), columns("faq", 9)]).toEqual([2, 3, 1]);
+  const logos = make("logos") as PageSection, dark = THEMES.dark, tones = themeColors(dark, "#2563eb"), onDark = { ...logos, style: { background: { kind: "color", color: "ink" } } } as PageSection;
+  expect([flows(logos, theme, colors), flows(logos, dark, tones), flows(onDark, theme, colors)]).toEqual([true, false, false]);
+  expect([cardBox(logos, 0, dark, tones).place.behind, cardBox(onDark, 0, theme, colors).place.behind]).toEqual([[tones.ink], [colors.bg]]);
+  expect(cardBox({ ...logos, cards: { background: "#0f172a" } }, 0, theme, colors).place.behind).toEqual(["#0f172a"]);
+});
+
+it("pastes no text colour onto pictures, which have no words", () => {
+  const from = make("stats", { cards: { text_color: "#ff0000", background: "ink" } });
+  expect(pasteStyles(make("logos"), from).cards).toEqual({ background: "ink" });
+  expect(pasteStyles(make("testimonials"), from).cards).toEqual({ background: "ink", text_color: "#ff0000" });
+});
+
+it("reads the links the server takes, and builds the player's address from the video's id alone", () => {
+  const youtube = "https://www.youtube-nocookie.com/embed/abcdefghijk?autoplay=1&rel=0", vimeo = (rest: string) => `https://player.vimeo.com/video/123456789?${rest}autoplay=1&dnt=1`;
+  for (const link of ["https://www.youtube.com/watch?v=abcdefghijk&t=30", "https://youtu.be/abcdefghijk?list=x", "http://m.youtube.com/shorts/abcdefghijk", "https://youtube.com/live/abcdefghijk/", "https://www.youtube-nocookie.com/embed/abcdefghijk?onload=x"]) expect(videoPlayer(link)).toBe(youtube);
+  for (const link of ["https://vimeo.com/123456789", "https://vimeo.com/channels/staffpicks/123456789", "https://vimeo.com/groups/film/videos/123456789", "https://player.vimeo.com/video/123456789?h="]) expect(videoPlayer(link)).toBe(vimeo(""));
+  for (const link of ["https://vimeo.com/123456789/abc123def4", "https://vimeo.com/123456789?h=abc123def4", "https://player.vimeo.com/video/123456789?h=abc123def4&badge=0"]) expect(videoPlayer(link)).toBe(vimeo("h=abc123def4&"));
+  for (const link of [undefined, "", "abcdefghijk", "youtu.be/abcdefghijk", "https://youtube.com/@kora", "https://www.youtube.com/playlist?list=x", "https://youtube.com/watch?v=short", "https://youtube.com.evil.test/watch?v=abcdefghijk", "https://evil.test/https://youtu.be/abcdefghijk", "javascript:alert(1)//youtu.be/abcdefghijk", "https://vimeo.com/kora", 'https://youtu.be/abcdefghijk"onload="x']) expect(videoPlayer(link)).toBeNull();
+});
+
+it("names the section and the field that keep a page from being saved", () => {
+  const page = (...sections: DraftSection[]): Draft => ({ theme: "clean", accent: "#2563eb", logo_file_id: null, sections }), says = (section: DraftSection) => draftProblem(page(make("hero"), section))?.message;
+  for (const type of ADDABLE) expect(draftProblem(page(newSection(type)))).toBeNull();
+  expect(says(make("stats", { items: [{ title: " ", text: "people" }] }))).toBe("Stats (section 2) needs a figure for stat 1");
+  expect(says(make("testimonials", { items: [items[0], { title: "Two", text: "" }] }))).toBe("Testimonials (section 2) needs a quote for testimonial 2");
+  expect(says(make("logos", { items: [{ title: "", image_file_id: "f1" }] }))).toBe("Logos (section 2) needs a company name for logo 1");
+  expect(says(make("logos", { items: [{ title: "Kora", image_file_id: "f1", url: "kora" }] }))).toBe("Logos (section 2) needs a web address that works for logo 1");
+  expect(says(make("gallery", { items: [{ title: "", image_file_id: "f1" }] }))).toBe("Gallery (section 2) needs a description for picture 1");
+  expect(says(make("video", { video_url: "https://example.com/film" }))).toBe("Video (section 2) needs a link to a YouTube or Vimeo video");
+  expect(draftProblem(page(make("faq", { items: [items[0], { title: "", text: "" }] })))).toEqual({ message: "Questions (section 1) needs a title for question 2", section: "faq", at: "faq.1.title" });
+});
+
+it("finds where a picture is used, and which one has left the library", () => {
+  const media = [{ file_id: "f1", url: "/f1.jpg", created_at: "" }], logos = make("logos", { items: [{ title: "A", image_file_id: "f1" }, { title: "B", image_file_id: "f2" }] });
+  const page = (over: Partial<Draft>): Draft => ({ theme: "clean", accent: "#2563eb", logo_file_id: null, sections: [make("hero"), logos], ...over });
+  expect(["f2", "f3"].map((id) => imageUse(page({}), id))).toEqual(["Logos (section 2)", undefined]);
+  expect(imageUse(page({ logo_file_id: "f1" }), "f1")).toBe("your logo");
+  expect(lostImage(page({}), media)).toMatchObject({ section: "logos", group: "content", at: "logos.1.title", message: expect.stringContaining("Logos (section 2)") });
+  expect(lostImage(page({ logo_file_id: "f9" }), media)).toMatchObject({ section: "design" });
+  expect(lostImage(page({ sections: [make("video", { image_file_id: "f9" })] }), media)).toMatchObject({ section: "video", group: "image" });
+  expect(lostImage(page({ sections: [make("cta", { style: { background: { kind: "image", image_file_id: "f9", overlay: "ink", overlay_opacity: 60 } } })] }), media)).toMatchObject({ section: "cta", group: "background" });
+  expect(lostImage(page({ sections: [make("hero")] }), media)).toBeNull();
 });

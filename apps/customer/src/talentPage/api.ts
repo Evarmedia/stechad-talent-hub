@@ -2,11 +2,18 @@ import apiService from "@stechad/platform-client/apiService";
 import type { Doc } from "./richDoc";
 import type { Styles } from "./sectionStyles";
 import type { PageDesign } from "./themes";
+import { videoPlayer } from "./video";
 
-export type SectionType = "hero" | "about" | "why" | "roles" | "how" | "faq" | "text_image" | "signup";
+export type SectionType = "hero" | "about" | "why" | "roles" | "how" | "faq" | "text_image" | "signup" | "stats" | "testimonials" | "logos" | "gallery" | "video" | "cta";
 // A *_rich field, when present, is what gets drawn; the plain field beside it is derived from it by the server.
-export type PageItem = { title: string; title_rich?: Doc; text: string; text_rich?: Doc };
-export type PageSection = Styles & { id: string; type: SectionType; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: PageItem[]; image_url?: string | null; image_side?: "left" | "right" };
+export type PageItem = {
+  title: string; title_rich?: Doc; text?: string; text_rich?: Doc;
+  // Testimonials: `title` is the person and `text` the quote. Logos and pictures: `title` is their alt text.
+  role?: string; image_url?: string | null; url?: string;
+};
+export type PageSection = Styles & { id: string; type: SectionType; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: PageItem[]; image_url?: string | null; image_side?: "left" | "right"; video_url?: string };
+// A section with nothing in it yet: the editor says what to add, and visitors never see it.
+export const isEmpty = ({ type, items, video_url }: { type: SectionType; items?: unknown[]; video_url?: string }) => items?.length === 0 || (type === "video" && !videoPlayer(video_url));
 export type PageRole = { job_id: string; title: string; location?: string | null; job_type?: string | null; remote: boolean };
 export type PublicPage = {
   organization: { name: string; slug: string };

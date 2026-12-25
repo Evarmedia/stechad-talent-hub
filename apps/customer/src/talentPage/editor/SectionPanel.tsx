@@ -9,11 +9,11 @@ import { ToggleGroup, ToggleGroupItem } from "@stechad/ui/toggle-group";
 import type { PageSection } from "../api";
 import { textKey, type Part } from "../pageContext";
 import type { Color } from "../richDoc";
-import { backgroundCss, buttonBox, cardBorder, cardBox, cardColumns, formBox, heroLayout, placeOn, sectionPlace, wordsPlace, type Background, type ButtonKey, type ButtonStyle, type PhoneStyle, type Styles } from "../sectionStyles";
+import { backgroundCss, buttonBox, cardBorder, cardBox, cardColumns, flows, formBox, heroLayout, isPictures, placeOn, sectionPlace, wordsPlace, type Background, type ButtonKey, type ButtonStyle, type PhoneStyle, type Styles } from "../sectionStyles";
 import { READS, contrastOn, luminance, mix, type Colors, type Motion, type Theme } from "../themes";
 import { ContrastNote } from "./ColorPicker";
-import { Choice, ColorField, FocalField, Fold, Help, ImageField, RangeField, type ChooseImage } from "./controls";
-import { LIMITS, SECTION_LABELS, drawnSection, imageUrl, itemNoun, move, type DraftItem, type DraftSection, type MediaFile } from "./model";
+import { Choice, ColorField, FocalField, Fold, Help, ImageField, LineField, RangeField, type ChooseImage, type Problems } from "./controls";
+import { LIMITS, SECTION_LABELS, drawnSection, imageUrl, isWebLink, itemWords, linkFrom, move, type DraftItem, type DraftSection, type MediaFile } from "./model";
 import { choices, cornersOf } from "./optionPictures";
 import { LOOKS, applyLook, fixContrast, hardToRead, isStyled, lookOf, partsOf, put, resetStyles, type LookName } from "./styling";
 
@@ -22,33 +22,58 @@ export type TextField = (key: string) => ReactNode;
 // The options are grouped, one group open at a time: the section's own, and one for each element it has.
 export type PanelGroup = "content" | "background" | "layout" | "animation" | "phone" | Part;
 type Change = (section: DraftSection, group?: string) => void;
-type Props = { section: DraftSection; drawn: PageSection; theme: Theme; colors: Colors; media: MediaFile[]; choose: ChooseImage; onChange: Change };
+type Props = { section: DraftSection; drawn: PageSection; theme: Theme; colors: Colors; media: MediaFile[]; choose: ChooseImage; problems: Problems; onChange: Change };
 const iconButton = "inline-flex h-8 w-8 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main disabled:opacity-30";
 const setter = <G extends keyof Styles>({ section, onChange }: Props, group: G) => <K extends keyof NonNullable<Styles[G]>>(key: K, value: NonNullable<Styles[G]>[K] | undefined, undoGroup?: string) =>
   onChange(put(section, group, put(section[group] as NonNullable<Styles[G]>, key, value) as DraftSection[G])!, undoGroup);
 
-function ItemsField({ section, onChange, text }: { section: DraftSection; onChange: (items: DraftItem[]) => void; text: TextField }) {
-  const items = section.items || [];
-  const noun = itemNoun(section.type);
+// "acme.example" becomes a whole address once the person has moved on.
+const completed = (typed: string) => { const link = linkFrom(typed); return link && isWebLink(link) ? link : typed.trim(); };
+const Named = ({ name, children }: { name: string; children: ReactNode }) => <div><p aria-hidden className="mb-1 text-sm">{name}</p>{children}</div>;
+// The fields of one item of the newer types. A person's or company's name comes after what it is about.
+function ItemFields({ section, index, text, media, choose, problems, onChange }: Omit<Props, "onChange"> & { index: number; text: TextField; onChange: (item: DraftItem, group?: string) => void }) {
+  const item = section.items![index], at = (field: string) => `${section.id}.${index}.${field}`, words = [text(textKey(section.id, "title", index)), text(textKey(section.id, "text", index))];
+  // Options left empty are left out, as the server wants them.
+  const set = (key: "role" | "url", value: string, group?: string) => { const { [key]: _old, ...rest } = item; onChange(value ? { ...rest, [key]: value } : rest, group); };
+  // These names are only read out, so they have no styles.
+  const named = (label: string, help: string) => <LineField at={at("title")} label={label} value={item.title} maxLength={LIMITS.itemTitle} help={help} problems={problems} onChange={(title, group) => { const { title_rich: _old, ...rest } = item; onChange({ ...rest, title }, group); }} />;
+  const picture = (label: string, required?: string) => <ImageField label={label} fileId={item.image_file_id} media={media} choose={choose} whole={section.type === "logos"} required={required} onChange={(image_file_id) => onChange({ ...item, image_file_id })} />;
+  switch (section.type) {
+    case "stats": return <><Named name="Figure">{words[0]}</Named><Named name="Label">{words[1]}</Named></>;
+    case "testimonials": return <><Named name="Quote">{words[1]}</Named><Named name="Name">{words[0]}</Named>
+      <LineField at={at("role")} label="Role (optional)" value={item.role} maxLength={LIMITS.role} placeholder="Job title, company" problems={problems} onChange={(role, group) => set("role", role, group)} />{picture("Photo (optional)")}</>;
+    case "logos": return <>{picture("Logo", "logo")}{named("Company name", "Read out to people who can't see the logo.")}
+      <LineField at={at("url")} label="Web address (optional)" value={item.url} inputMode="url" placeholder="https://" problems={problems} onChange={(url, group) => set("url", url, group)} onLeave={() => { if (item.url && completed(item.url) !== item.url) set("url", completed(item.url), at("url")); }} /></>;
+    case "gallery": return <>{picture("Picture", "picture")}{named("Description", "Says what the picture shows, for people who can't see it.")}</>;
+    default: return <>{words[0]}{words[1]}</>;
+  }
+}
+function ItemsField({ onChange, ...props }: Omit<Props, "onChange"> & { onChange: (items: DraftItem[], group?: string) => void; text: TextField }) {
+  const { section, choose } = props, items = section.items || [], { noun, none } = itemWords(section.type);
+  // A picture is needed before the rest of its item, so adding one starts in the library.
+  const add = () => { if (isPictures(section)) choose((image_file_id) => { if (image_file_id) onChange([...items, { title: "", image_file_id }]); }); else onChange([...items, { title: "", text: "" }]); };
   return <div className="space-y-3">
     {items.map((_, index) => <fieldset key={index} className="space-y-2 rounded-md border border-border p-3">
       <div className="flex items-center justify-between"><legend className="text-sm font-medium capitalize">{noun} {index + 1}</legend>
         <span className="flex">
           <button type="button" className={iconButton} aria-label={`Move ${noun} ${index + 1} up`} disabled={index === 0} onClick={() => onChange(move(items, index, index - 1))}><ArrowUp className="h-4 w-4" aria-hidden /></button>
           <button type="button" className={iconButton} aria-label={`Move ${noun} ${index + 1} down`} disabled={index === items.length - 1} onClick={() => onChange(move(items, index, index + 1))}><ArrowDown className="h-4 w-4" aria-hidden /></button>
-          <button type="button" className={iconButton} aria-label={`Remove ${noun} ${index + 1}`} disabled={items.length === 1} onClick={() => onChange(items.filter((_, n) => n !== index))}><Trash2 className="h-4 w-4" aria-hidden /></button>
+          <button type="button" className={iconButton} aria-label={`Remove ${noun} ${index + 1}`} disabled={items.length === 1 && !none} onClick={() => onChange(items.filter((_, n) => n !== index))}><Trash2 className="h-4 w-4" aria-hidden /></button>
         </span></div>
-      {text(textKey(section.id, "title", index))}{text(textKey(section.id, "text", index))}
+      <ItemFields {...props} index={index} onChange={(item, group) => onChange(items.map((row, n) => (n === index ? item : row)), group)} />
     </fieldset>)}
-    {items.length < LIMITS.items && <Button type="button" size="sm" variant="outline" onClick={() => onChange([...items, { title: "", text: "" }])}><Plus className="mr-1 h-4 w-4" aria-hidden />Add {noun}</Button>}
+    {items.length < LIMITS.items && <Button type="button" size="sm" variant="outline" onClick={add}><Plus className="mr-1 h-4 w-4" aria-hidden />Add {noun}</Button>}
   </div>;
 }
-function ContentFields({ section, onChange, text }: Props & { text: TextField }) {
+function ContentFields(props: Props & { text: TextField }) {
+  const { section, onChange, text } = props, video = (video_url: string, group?: string) => onChange({ ...section, video_url }, group), videoKey = `${section.id}.video_url`;
   return <>
     <div><p aria-hidden className="mb-1 text-sm font-medium">Heading</p>{text(textKey(section.id, "title"))}</div>
     {section.body !== undefined && <div><p aria-hidden className="mb-1 text-sm font-medium">Text</p>{text(textKey(section.id, "body"))}</div>}
     <Help>Type here or on the page. Press Alt+F10 in a text for its styles.</Help>
-    {section.items && <ItemsField section={section} text={text} onChange={(items) => onChange({ ...section, items })} />}
+    {section.type === "video" && <LineField at={videoKey} label="Video link" value={section.video_url} inputMode="url" placeholder="https://" problems={props.problems} help="A video on YouTube or Vimeo. Nothing loads from there until a visitor presses play."
+      onChange={video} onLeave={() => { const link = section.video_url ?? ""; if (completed(link) !== link) video(completed(link), videoKey); }} />}
+    {section.items && <ItemsField {...props} onChange={(items, group) => onChange({ ...section, items }, group)} />}
     {section.type === "roles" && <Help>Lists your open jobs marked "Show on your public talent page and job board", newest first.</Help>}
     {section.type === "signup" && <Help>The sign-up form itself is fixed: name, email, main skill, location, an optional CV and consent to share with your organization.</Help>}
   </>;
@@ -119,19 +144,22 @@ function PhoneFields({ onPhone, ...props }: Props & { onPhone: boolean }) {
   </>;
 }
 
+type Shape = NonNullable<NonNullable<Styles["image_style"]>["shape"]>;
 function ImageFields(props: Props) {
   const { section, drawn, theme, media, choose, onChange } = props, set = setter(props, "image_style"), style = section.image_style, id = useId();
-  const layout = section.type === "hero" ? heroLayout({ ...drawn, image_url: "any" }, theme) : "beside", url = imageUrl(media, section.image_file_id);
+  const layout = section.type === "hero" ? heroLayout({ ...drawn, image_url: "any" }, theme) : "beside", video = section.type === "video", url = imageUrl(media, section.image_file_id);
   return <>
-    <ImageField label="Picture" fileId={section.image_file_id} media={media} choose={choose} onChange={(image_file_id) => onChange({ ...put(section, "image_style", put(style, "focal", undefined))!, image_file_id })} />
+    <ImageField label={video ? "Cover picture" : "Picture"} fileId={section.image_file_id} media={media} choose={choose} onChange={(image_file_id) => onChange({ ...put(section, "image_style", put(style, "focal", undefined))!, image_file_id })} />
     {layout === "band" && <Help>The {theme.name} theme's hero has no picture. Other themes show this one.</Help>}
     {section.type === "text_image" && <Choice label="Side" value={section.image_side || "right"} options={choices.side} onChange={(side) => { if (side) onChange({ ...section, image_side: side }); }} />}
-    {section.image_file_id && <>
-      <Choice label="Shape" value={style?.shape} theme={layout === "photo" ? undefined : layout === "stacked" || layout === "centered" ? "wide" : "landscape"} options={choices.shape} onChange={(value) => set("shape", value)} />
+    {video && <Help>Shown until someone presses play. Without one, visitors see a plain cover.</Help>}
+    {(section.image_file_id || video) && <>
+      {video ? <Choice<Shape | "theme"> label="Shape" value={style?.shape} theme="theme" options={[...choices.videoShape, ...choices.shape]} onChange={(value) => set("shape", value as Shape | undefined)} />
+        : <Choice label="Shape" value={style?.shape} theme={layout === "photo" ? undefined : layout === "stacked" || layout === "centered" ? "wide" : "landscape"} options={choices.shape} onChange={(value) => set("shape", value)} />}
       <Choice label="Corners" value={style?.radius} theme={layout === "stacked" && !theme.corners ? "square" : cornersOf(theme.radius)} options={choices.corners} onChange={(value) => set("radius", value)} />
-      {url && <FocalField url={url} value={style?.focal} onChange={(focal, group) => set("focal", focal, group)} />}
-      <div><Label htmlFor={id}>Alt text</Label><Input id={id} data-draft-text className="mt-1" maxLength={200} value={style?.alt ?? ""} onChange={(event) => set("alt", event.target.value || undefined, "alt")} />
-        <Help>Says what the picture shows, for people who can't see it.{section.type === "hero" ? " Left empty, it says your organization at work." : ""}</Help></div></>}
+      {url && <FocalField url={url} value={style?.focal} onChange={(focal, group) => set("focal", focal, group)} />}</>}
+    {section.image_file_id && <div><Label htmlFor={id}>Alt text</Label><Input id={id} data-draft-text className="mt-1" maxLength={200} value={style?.alt ?? ""} onChange={(event) => set("alt", event.target.value || undefined, "alt")} />
+        <Help>Says what the picture shows, for people who can't see it.{section.type === "hero" ? " Left empty, it says your organization at work." : ""}</Help></div>}
   </>;
 }
 
@@ -157,12 +185,13 @@ function CardFields(props: Props) {
   const plain = { ...drawn, cards: undefined }, now = cardBox(drawn, 1, theme, colors), auto = cardBox(plain, 1, theme, colors), all = (section.items ?? []).flatMap((_, index) => cardBox(drawn, index, theme, colors).place.behind);
   return <>
     <ColorField label="Background" value={cards?.background} auto={auto.boxed ? auto.place.behind[0] : undefined} colors={colors} onChange={(color, group) => set("background", color, group)} />
-    <ColorField label="Text colour" pinned value={cards?.text_color} auto={cardBox({ ...drawn, cards: put(cards, "text_color", undefined) }, 1, theme, colors).place.on.ink} against={all} colors={colors} onChange={(color, group) => set("text_color", color, group)} />
-    <Choice label="Columns" value={cards?.columns} theme={cardColumns(section, theme)} options={choices.columns} onChange={(value) => set("columns", value)} />
+    {!isPictures(section) && <ColorField label="Text colour" pinned value={cards?.text_color} auto={cardBox({ ...drawn, cards: put(cards, "text_color", undefined) }, 1, theme, colors).place.on.ink} against={all} colors={colors} onChange={(color, group) => set("text_color", color, group)} />}
+    <Choice label="Columns" value={cards?.columns} theme={flows(drawn, theme, colors) ? undefined : cardColumns(section, theme)} options={choices.columns} onChange={(value) => set("columns", value)} />
+    {flows(drawn, theme, colors) && <Help>{cards?.columns ? "Choose the same number again to let the logos flow side by side." : "The logos flow side by side. Choose a number to line them up."}</Help>}
     <Choice label="Border" value={cards?.border} theme={cardBorder(section, theme)} options={choices.border} onChange={(value) => set("border", value)} />
     {(now.rule || now.style.border) && <ColorField label={now.rule ? "Line colour" : "Border colour"} value={cards?.border_color} auto={cardBox({ ...drawn, cards: put(cards, "border_color", undefined) }, 1, theme, colors).line} colors={colors} onChange={(color, group) => set("border_color", color, group)} />}
     <Choice label="Shadow" value={cards?.shadow} theme="none" options={choices.shadow} onChange={(value) => set("shadow", value)} />
-    {now.boxed && <Choice label="Corners" value={cards?.radius} theme={cornersOf(theme.radius)} options={choices.corners} onChange={(value) => set("radius", value)} />}
+    {(now.boxed || section.type === "gallery") && <Choice label="Corners" value={cards?.radius} theme={cornersOf(theme.radius)} options={choices.corners} onChange={(value) => set("radius", value)} />}
   </>;
 }
 
@@ -198,7 +227,7 @@ function Looks({ section, drawn, theme, colors, onChange }: Props) {
 }
 
 const PART_LABELS: Record<Part, string> = { image: "Picture", primary: "Main button", secondary: "Second button", cards: "Cards", form: "Form" };
-const itemsLabel = (section: DraftSection) => ({ how: "Step cards", faq: "Question cards" } as Record<string, string>)[section.type] ?? PART_LABELS.cards;
+const NAMED_PARTS: Record<string, string> = { how: "Step cards", faq: "Question cards", stats: "Stat cards", testimonials: "Testimonial cards", logos: "Logo tiles", gallery: "Picture tiles", video: "Cover picture" };
 export default function SectionPanel({ text, group, onGroup, copied, onCopy, onPaste, onDuplicate, onPhone, onPlay, ...props }: Props & {
   // Whether the preview is a phone, and what plays an animation in it: the section's own, or without one the page's.
   onPhone: boolean; onPlay: (motion?: Motion) => void;
@@ -223,7 +252,7 @@ export default function SectionPanel({ text, group, onGroup, copied, onCopy, onP
     <Accordion type="single" collapsible value={group} onValueChange={(next) => onGroup(next as PanelGroup | "")}>
       {onPhone && phones}
       {row("content", "Content", false, <ContentFields {...props} text={text} />)}
-      {partsOf(section.type).map((part) => row(part, part === "cards" ? itemsLabel(section) : PART_LABELS[part], isStyled(section, part),
+      {partsOf(section.type).map((part) => row(part, (part === "cards" || part === "image") && NAMED_PARTS[section.type] || PART_LABELS[part], isStyled(section, part),
         part === "image" ? <ImageFields {...props} /> : part === "cards" ? <CardFields {...props} /> : part === "form" ? <FormFields {...props} /> : <ButtonFields key={part} which={part} {...props} />, part))}
       {row("background", section.type === "signup" ? "Background" : "Background and text", Boolean(background || text_color), <BackgroundFields {...props} />)}
       {row("layout", "Spacing and edges", Object.keys(layout).length > 0, <LayoutFields {...props} />)}

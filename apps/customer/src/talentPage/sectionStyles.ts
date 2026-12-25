@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { PageSection, PublicPage } from "./api";
 import type { Align, Color, Size } from "./richDoc";
-import { BUTTON_CORNERS, CORNERS, FIELD_CORNERS, READS, colorHex, colorVars, contrastOn, mix, onAccent, readableOn, type Colors, type Motion, type Radius, type Theme } from "./themes";
+import { BUTTON_CORNERS, CORNERS, FIELD_CORNERS, READS, colorHex, colorVars, contrastOn, luminance, mix, onAccent, readableOn, type Colors, type Motion, type Radius, type Theme } from "./themes";
 
 // Section and element styles (contract in Evarmedia/stechad-talent-hub#148). Anything left out is drawn as the theme
 // draws it. What a style does to colours is worked out here once, for the page and for the editor's contrast checks.
@@ -54,13 +54,13 @@ function behindOf(background: Background, colors: Colors) {
 }
 export const backgroundCss = (background: Background, colors: Colors) => (background.kind === "gradient" ? `linear-gradient(${background.angle}deg, ${colorHex(background.from, colors)}, ${colorHex(background.to, colors)})` : behindOf(background, colors)[0]);
 
-const ON_SURFACE = ["about", "roles", "faq"];
+const ON_SURFACE = ["about", "roles", "faq", "testimonials"];
 // Without its photo, the photo hero is a band of the accent like the Bold theme's.
 export const heroLayout = (section: PageSection, theme: Theme) => (theme.hero === "photo" && !section.image_url ? "band" : theme.hero);
 export const isBand = (section: PageSection, theme: Theme) => section.type === "hero" && !section.style?.background && heroLayout(section, theme) === "band";
 export function sectionPlace(section: PageSection, theme: Theme, colors: Colors): Place {
   const { background, text_color } = section.style ?? {};
-  const place = background ? placeOn(behindOf(background, colors), colors) : isBand(section, theme) ? placeOnAccent(colors) : placeOn([ON_SURFACE.includes(section.type) ? colors.surface : colors.bg], colors, false);
+  const place = background ? placeOn(behindOf(background, colors), colors) : isBand(section, theme) || section.type === "cta" ? placeOnAccent(colors) : placeOn([ON_SURFACE.includes(section.type) ? colors.surface : colors.bg], colors, false);
   return inked(place, text_color, colors);
 }
 // Where the section's heading and text sit: usually on the section, otherwise on the card or form that holds them.
@@ -72,14 +72,30 @@ export function wordsPlace(section: PageSection, theme: Theme, colors: Colors): 
 
 // How a section's items look before anyone styles them. Items without a box of their own have lines between them.
 type OfType = Pick<PageSection, "type">;
-const cardKind = (section: OfType, theme: Theme) => (section.type === "why" ? theme.cards : "plain");
-export const cardBorder = (section: OfType, theme: Theme) => ({ cards: "line", blocks: "none", lines: undefined, plain: section.type === "faq" ? undefined : "none" } as const)[cardKind(section, theme)];
-export const cardColumns = (section: OfType, theme: Theme) => (section.type === "how" ? 3 : section.type === "faq" || theme.cards === "lines" ? 1 : 2);
+const cardKind = (section: OfType, theme: Theme) => (section.type === "why" || section.type === "testimonials" ? theme.cards : "plain");
+export const cardBorder = (section: OfType, theme: Theme) => ({ cards: "line", blocks: "none", lines: undefined, plain: section.type === "faq" || section.type === "stats" ? undefined : "none" } as const)[cardKind(section, theme)];
+export function cardColumns(section: OfType & { items?: unknown[] }, theme: Theme): 1 | 2 | 3 | 4 {
+  const count = section.items?.length || 1;
+  switch (section.type) {
+    // As many as leave the last row least empty.
+    case "stats": return count < 5 ? count as 1 | 2 | 3 | 4 : count === 5 || count % 3 === 0 ? 3 : 4;
+    case "testimonials": case "gallery": return count === 4 ? 2 : Math.min(count, 3) as 1 | 2 | 3;
+    case "logos": return 4;
+    case "how": return 3;
+    case "faq": return 1;
+    default: return theme.cards === "lines" ? 1 : 2;
+  }
+}
+// Items that are a picture alone, with no words on them.
+export const isPictures = ({ type }: OfType) => type === "logos" || type === "gallery";
+// Logos are mostly made for a light page, so on anything darker each gets a light tile.
+export const isLight = (color: string) => luminance(color) > 0.5;
+const lightTile = (section: OfType, ground: string, colors: Colors): Color | undefined => (section.type === "logos" && !isLight(ground) ? (isLight(colors.bg) ? "bg" : "ink") : undefined);
 // The Bold theme fills its first card with the accent, until the cards get a background.
 export const isAccentCard = (section: PageSection, index: number, theme: Theme) => cardKind(section, theme) === "blocks" && index === 0 && !section.cards?.background;
 export function cardBox(section: PageSection, index: number, theme: Theme, colors: Colors) {
-  const { background, text_color, border, border_color, shadow = "none", radius } = section.cards ?? {};
-  const outer = sectionPlace(section, theme, colors), kind = cardKind(section, theme), edge = border ?? cardBorder(section, theme) ?? "none";
+  const { text_color, border, border_color, shadow = "none", radius } = section.cards ?? {};
+  const outer = sectionPlace(section, theme, colors), background = section.cards?.background ?? lightTile(section, outer.on.bg, colors), kind = cardKind(section, theme), edge = border ?? cardBorder(section, theme) ?? "none";
   const boxed = Boolean(background) || kind === "cards" || kind === "blocks" || edge !== "none" || shadow !== "none";
   const onAccentCard = isAccentCard(section, index, theme);
   const own = !boxed ? outer : onAccentCard ? placeOnAccent(outer.on) : placeOn([background ? colorHex(background, colors) : outer.on.surface], colors, Boolean(background || section.style?.background));
@@ -88,6 +104,9 @@ export function cardBox(section: PageSection, index: number, theme: Theme, color
   const style: CSSProperties = { color: place.on.ink, ...(boxed ? { background: place.behind[0], borderRadius: radius ? CORNERS[radius] : theme.radius, border: edge === "none" ? undefined : `${edge === "strong" ? 2 : 1}px solid ${line}`, boxShadow: SHADOWS[shadow] } : {}) };
   return { place, boxed, style, line, rule: boxed || border === "none" || cardBorder(section, theme) ? undefined : `1px solid ${line}` };
 }
+
+// Logos without tiles need no grid: they flow side by side until someone chooses columns.
+export const flows = (section: PageSection, theme: Theme, colors: Colors) => section.type === "logos" && !cardBox(section, 0, theme, colors).boxed;
 
 // The panel around the sign-up form. The form itself reads these variables, whichever step it shows.
 export function formBox(section: Styles & { type: string }, theme: Theme, colors: Colors) {
@@ -103,6 +122,14 @@ export function formBox(section: Styles & { type: string }, theme: Theme, colors
     ...(button ? { "--tp-button": button, "--tp-on-button": onAccent(button) } : {}), ...(button_shape ? { "--tp-pill": BUTTON_CORNERS[button_shape] } : {}),
   } as CSSProperties;
   return { place, style };
+}
+
+const SHAPES = { landscape: "4 / 3", square: "1", portrait: "3 / 4", wide: "21 / 9" };
+// Where a picture spans the section, a tall shape gets narrower rather than taller than the screen.
+const SPAN_WIDTH = { landscape: undefined, square: 640, portrait: 480, wide: undefined };
+export function pictureBox({ image_style }: PageSection, radius?: string, spans?: boolean): CSSProperties {
+  const { shape, radius: corners } = image_style ?? {};
+  return { borderRadius: corners ? CORNERS[corners] : radius, aspectRatio: shape && SHAPES[shape], maxWidth: shape && spans ? SPAN_WIDTH[shape] : undefined };
 }
 
 export function buttonBox(button: ButtonStyle | undefined, which: ButtonKey, place: Place, colors: Colors) {

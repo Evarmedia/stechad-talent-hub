@@ -1,7 +1,7 @@
 import type { PageSection, SectionType } from "../api";
 import type { Part } from "../pageContext";
 import { isHex, type Color, type Doc, type Inline, type Mark, type ThemeColor } from "../richDoc";
-import { buttonBox, cardBox, formBox, isAccentCard, isBand, sectionPlace, wordsPlace, type Background, type ButtonKey, type Place, type Styles } from "../sectionStyles";
+import { buttonBox, cardBox, formBox, isAccentCard, isBand, isPictures, sectionPlace, wordsPlace, type Background, type ButtonKey, type Place, type Styles } from "../sectionStyles";
 import { READS, colorHex, contrastOn, readableOn, type BrandEntry, type Colors, type Theme } from "../themes";
 import { SECTION_LABELS, brandRef, itemNoun, mapParagraphs, sectionId, type Draft, type DraftSection } from "./model";
 
@@ -19,7 +19,7 @@ const without = <T extends object>(from: T | undefined, ...keys: (keyof T)[]): T
 const both = <T extends object>(a: T | undefined, b: T | undefined) => (a || b ? { ...a, ...b } as T : undefined);
 
 // Which options each section type has besides its own background and layout, and the elements they belong to.
-const STYLED: Partial<Record<SectionType, (keyof Styles)[]>> = { hero: ["image_style", "buttons"], text_image: ["image_style"], why: ["cards"], how: ["cards"], faq: ["cards"], signup: ["form"] };
+const STYLED: Partial<Record<SectionType, (keyof Styles)[]>> = { hero: ["image_style", "buttons"], text_image: ["image_style"], why: ["cards"], how: ["cards"], faq: ["cards"], signup: ["form"], stats: ["cards"], testimonials: ["cards"], logos: ["cards"], gallery: ["cards"], video: ["image_style"], cta: ["buttons"] };
 const PARTS: Partial<Record<keyof Styles, Part[]>> = { image_style: ["image"], buttons: ["primary", "secondary"], cards: ["cards"], form: ["form"] };
 const optionsOf = (type: SectionType): (keyof Styles)[] => ["style", ...(STYLED[type] ?? [])];
 export const partsOf = (type: SectionType) => optionsOf(type).flatMap((key) => PARTS[key] ?? []);
@@ -56,7 +56,7 @@ export function pasteStyles(target: DraftSection, from: DraftSection): DraftSect
     if (key === "style") return put(next, key, target.type === "signup" ? put(without(from.style, "text_color"), "phone", without(from.style?.phone, "hidden")) : from.style)!;
     if (key === "image_style") return put(next, key, both(without(from.image_style, "alt", "focal"), only(target.image_style, "alt", "focal")))!;
     if (key === "buttons") return put(next, key, (["primary", "secondary"] as const).reduce<Styles["buttons"]>((buttons, which) => put(buttons, which, both(without(from.buttons?.[which], "label", "hidden"), only(target.buttons?.[which], "label", "hidden"))), undefined))!;
-    return put(next, key, from[key])!;
+    return put(next, key, key === "cards" && isPictures(target) ? without(from.cards, "text_color") : from[key])!;
   }, target);
 }
 
@@ -77,7 +77,7 @@ export function applyLook(section: DraftSection, look: LookName, theme: Theme, c
   const background: Background = now?.kind === "image" ? { ...now, overlay: color } : now?.kind === "color" ? { ...now, color } : { kind: "color", color };
   let next = put(section, "style", { ...without(section.style, "text_color"), background })!;
   // On a strong background the form is a panel in the page's own colour, and so are cards on the accent: a tint of it is too close to it.
-  const cards = without(section.cards, "text_color", "border_color"), plainCards = without(cards, "background"), panels = look === "accent" && section.items && cardBox(asDrawn({ ...next, cards: plainCards }), 0, theme, colors).boxed;
+  const cards = without(section.cards, "text_color", "border_color"), plainCards = without(cards, "background"), panels = look === "accent" && section.items && section.type !== "logos" && cardBox(asDrawn({ ...next, cards: plainCards }), 0, theme, colors).boxed;
   next = put(next, "cards", panels ? put(cards, "background", "bg") : plainCards)!;
   for (const which of ["primary", "secondary"] as const) next = put(next, "buttons", put(next.buttons, which, without(next.buttons?.[which], "color")))!;
   next = put(next, "form", put(without(section.form, "text_color", "border_color", "button_color"), "background", section.type === "signup" && (look === "accent" || look === "dark") ? "bg" : undefined))!;
@@ -136,7 +136,7 @@ export const keepColors = (section: DraftSection, colors: Colors, copied: Colors
 // Where one text sits: what is behind it, and the colour it has when nobody chose one.
 export function textPlace(section: PageSection, field: string, item: number | undefined, theme: Theme, colors: Colors) {
   const place: Place = item === undefined ? wordsPlace(section, theme, colors) : cardBox(section, item, theme, colors).place;
-  return { behind: place.behind, text: field === "title" ? place.on.ink : place.on.muted };
+  return { behind: place.behind, text: field === "title" || (section.type === "testimonials" && field === "text") ? place.on.ink : place.on.muted };
 }
 
 export type HardToRead = { name: string; fix?: (section: DraftSection) => DraftSection };
@@ -151,7 +151,7 @@ export function hardToRead(section: DraftSection, drawn: PageSection, theme: The
     const better = readableOn(hex, behind);
     found.push({ name, ...(reads(better, behind) ? { fix: (current) => write(current, better as Color) } : {}) });
   };
-  const words = wordsPlace(drawn, theme, colors), boxes = (section.items ?? []).map((_, index) => cardBox(drawn, index, theme, colors).place.behind);
+  const words = wordsPlace(drawn, theme, colors), boxes = (isPictures(section) ? [] : section.items ?? []).map((_, index) => cardBox(drawn, index, theme, colors).place.behind);
   // Cards without colours of their own take the section's text colour.
   const inherited = cards?.background || cards?.text_color ? [] : boxes.filter((_, index) => !isAccentCard(drawn, index, theme)).flat();
   if (section.type !== "signup") check("Text colour", style?.text_color, [...words.behind, ...inherited], (current, color) => ({ ...current, style: { ...current.style, text_color: color } }));

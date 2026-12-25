@@ -9,6 +9,8 @@ export type PageEditing = {
   typing: boolean;
   onSectionClick: (sectionId: string, event: MouseEvent<HTMLElement>) => void;
   live: (textKey: string, className?: string) => ReactNode | null;
+  // What an empty text asks for.
+  hint: (textKey: string) => string;
 };
 export const PageContext = createContext<{ edit?: PageEditing } | null>(null);
 export const useEditing = () => useContext(PageContext)?.edit;
