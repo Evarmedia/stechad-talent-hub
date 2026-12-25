@@ -27,7 +27,7 @@ export function Section({ section, look, id, titled = section.type !== "blank", 
   const edit = useEditing();
   const { colors, place, edge, phoneEdge } = look, { background, spacing = "normal", width = "normal", divider, animation = look.page.content.page_style?.animation, phone } = section.style ?? {};
   const picked = edit?.picked === section.id, image = background?.kind === "image" ? background : null, layered = Boolean(image || edge || phoneEdge);
-  const fill = background ? backgroundCss(background, colors) : place.behind[0], content = useReveal(edit ? "none" : animation);
+  const fill = background ? backgroundCss(background, colors) : place.behind[0], content = useReveal(section.id, edit ? "none" : animation);
   const onClick = edit && ((event: MouseEvent<HTMLElement>) => edit.onSectionClick(section.id, event));
   const name = section.type === "blank" && edit ? { "aria-label": section.name || SECTION_NAMES.blank } : { "aria-labelledby": titled ? `tp-${section.id}` : undefined };
   return <><section id={edit ? undefined : id} {...name} data-section={section.id} data-phone-align={phone?.align} className={`${edit ? "group relative cursor-pointer" : layered || divider === "line" ? "relative" : ""} ${phone?.hidden ? "max-sm:hidden" : ""}`}
