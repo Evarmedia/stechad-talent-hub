@@ -13,6 +13,7 @@ export default function MediaLibrary({ organizationId, files, onFiles, open, onC
   whereUsed: (fileId: string) => string | undefined;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const from = useRef<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { if (!open) setError(""); }, [open]);
@@ -34,7 +35,8 @@ export default function MediaLibrary({ organizationId, files, onFiles, open, onC
     catch (cause) { setError(getErrorMessage(cause, "Could not delete the image.")); }
   };
   return <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-    <DialogContent className="max-w-3xl">
+    {/* The dialog has no trigger of its own, so it would leave the focus nowhere. */}
+    <DialogContent className="max-w-3xl" onOpenAutoFocus={() => { from.current = document.activeElement as HTMLElement; }} onCloseAutoFocus={(event) => { event.preventDefault(); from.current?.focus(); }}>
       <DialogHeader><DialogTitle>Images</DialogTitle><DialogDescription>Choose an image, or upload a PNG, JPG or WebP up to 5 MB.</DialogDescription></DialogHeader>
       <div className="flex items-center gap-3">
         <input ref={input} type="file" accept={TYPES.join(",")} className="sr-only" id="talent-media-upload" onChange={(event) => void upload(event.target.files?.[0])} />

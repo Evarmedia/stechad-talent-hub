@@ -336,3 +336,46 @@ it("gives the call to action the hero's buttons, and only the ones that lead som
   expect(links(drawn([hero, cta, signup]))).toEqual([["Send your CV", "#join", false]]);
   expect(links(drawn([hero, cta, { ...roles, style: { phone: { hidden: true } } }, signup]))[1]).toEqual(["See open roles", "#roles", true]);
 });
+
+// A blank section with everything in it, most of it unfinished, as the server sends it.
+const week = { id: "week", type: "blank", rows: [
+  { id: "r1", layout: "two", phone: "right_first", columns: [
+    { id: "c1", elements: [{ id: "h1", type: "heading", title: "A week with us" }, { id: "t1", type: "text", text: "You start on site." }, { id: "b1", type: "button", label: "Ask us", target: { kind: "section", section_id: "faq" } }, { id: "b2", type: "button", label: "Our site", target: { kind: "url", href: "https://example.com" } }, { id: "b3", type: "button", label: "Write to us", target: { kind: "email", address: "jobs@kora.test" } }, { id: "b4", type: "button", label: "Lost", target: { kind: "section", section_id: "gone" } }] },
+    { id: "c2", box: { background: "#0f172a", border: "line" }, elements: [{ id: "h2", type: "heading", title: "Pay", level: "small" }, { id: "t2", type: "text", text: "Every month.", phone_hidden: true }, { id: "i1", type: "icon", icon: "no-such-icon" }] }] },
+  { id: "r2", layout: "three", columns: [{ id: "c3", box: { background: "accent" }, elements: [{ id: "t3", type: "text", text: "" }] }, { id: "c4", elements: [{ id: "p1", type: "picture", image_url: null }] }, { id: "c5", elements: [{ id: "v1", type: "video", video_url: "", image_url: "/cover.jpg" }] }] },
+] } as PublicPage["content"]["sections"][number];
+const faq: PublicPage["content"]["sections"][number] = { id: "faq", type: "faq", title: "Questions", items: [{ title: "When?", text: "Soon." }] };
+
+it("draws a blank section's finished elements, named by its own heading, with buttons that lead somewhere", () => {
+  const container = drawn([hero, week, faq, signup]), section = container.querySelector<HTMLElement>('[data-section="week"]')!, inside = within(section);
+  expect(inside.getAllByRole("heading").map((heading) => [heading.tagName, heading.textContent])).toEqual([["H2", "A week with us"], ["H3", "Pay"]]);
+  expect(within(container).getByRole("region", { name: "A week with us" })).toBe(section);
+  expect(inside.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("rel")])).toEqual([["Ask us", "#section-faq", null], ["Our site", "https://example.com", "noopener noreferrer nofollow"], ["Write to us", "mailto:jobs@kora.test", null]]);
+  expect(container.querySelector("#section-faq")).not.toBeNull();
+  // One row is left: the other has nothing finished in it.
+  expect(section.querySelectorAll(".grid")).toHaveLength(1); expect(section.innerHTML).not.toMatch(/cover\.jpg|Lost|Choose|Add an?/);
+  expect(inside.getByText("Every month.").closest(".max-sm\\:hidden")).not.toBeNull();
+  // A box's own background gives its words a colour that reads on it.
+  expect(inside.getByText("Pay").closest<HTMLElement>("[style*='background']")!.style.getPropertyValue("--tp-ink")).not.toBe("");
+});
+
+it("draws nothing for a blank section without anything to show, and leaves the pages of others alone", () => {
+  const html = (container: HTMLElement) => container.querySelector("main")!.innerHTML.replace(/:r\w+:/g, "");
+  const before = html(drawn([hero, faq, signup]));
+  expect(html(drawn([hero, { id: "week", type: "blank", rows: [] }, faq, signup]))).toBe(before);
+  expect(html(drawn([hero, { ...week, rows: [week.rows![1]] }, faq, signup]))).toBe(before);
+  // Without a heading it is no landmark without a name.
+  expect(drawn([hero, { id: "week", type: "blank", rows: [{ id: "r", layout: "one", columns: [{ id: "c", elements: [{ id: "t", type: "text", text: "Only words" }] }] }] }, signup]).querySelector('[data-section="week"]')).not.toHaveAttribute("aria-labelledby");
+});
+
+it("takes a button off phones only, when phones don't show where it leads", () => {
+  const link = (container: HTMLElement) => within(container).getByRole("link", { name: "Ask us" }).closest(".max-sm\\:hidden");
+  expect(link(drawn([hero, week, faq, signup]))).toBeNull();
+  expect(link(drawn([hero, week, { ...faq, style: { phone: { hidden: true } } }, signup]))).not.toBeNull();
+});
+
+it("loads and draws an icon a page uses", async () => {
+  const container = drawn([hero, { id: "week", type: "blank", rows: [{ id: "r", layout: "one", columns: [{ id: "c", elements: [{ id: "i", type: "icon", icon: "clock", background: "ink" }, { id: "t", type: "text", text: "Fixed hours" }] }] }] }, signup]);
+  await waitFor(() => expect(container.querySelector('[data-section="week"] svg.lucide-clock')).not.toBeNull());
+  expect(container.querySelector('[data-section="week"] svg')!.closest("[aria-hidden]")).not.toBeNull();
+});

@@ -1,18 +1,20 @@
 import apiService from "@stechad/platform-client/apiService";
+import type { BlankRow } from "./blank";
 import type { Doc } from "./richDoc";
 import type { Styles } from "./sectionStyles";
 import type { PageDesign } from "./themes";
 import { videoPlayer } from "./video";
 
-export type SectionType = "hero" | "about" | "why" | "roles" | "how" | "faq" | "text_image" | "signup" | "stats" | "testimonials" | "logos" | "gallery" | "video" | "cta";
+export type SectionType = "hero" | "about" | "why" | "roles" | "how" | "faq" | "text_image" | "signup" | "stats" | "testimonials" | "logos" | "gallery" | "video" | "cta" | "blank";
 // A *_rich field, when present, is what gets drawn; the plain field beside it is derived from it by the server.
 export type PageItem = {
   title: string; title_rich?: Doc; text?: string; text_rich?: Doc;
   // Testimonials: `title` is the person and `text` the quote. Logos and pictures: `title` is their alt text.
   role?: string; image_url?: string | null; url?: string;
 };
-export type PageSection = Styles & { id: string; type: SectionType; title: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: PageItem[]; image_url?: string | null; image_side?: "left" | "right"; video_url?: string };
-// A section with nothing in it yet: the editor says what to add, and visitors never see it.
+// Every section has a title except a blank one, which has rows instead and a name that only its editors see.
+export type PageSection = Styles & { id: string; type: SectionType; title?: string; title_rich?: Doc; body?: string; body_rich?: Doc; items?: PageItem[]; image_url?: string | null; image_side?: "left" | "right"; video_url?: string; name?: string; rows?: BlankRow[] };
+// A section with nothing in it yet: the editor says what to add, and visitors never see it. For a blank one see shownSections.
 export const isEmpty = ({ type, items, video_url }: { type: SectionType; items?: unknown[]; video_url?: string }) => items?.length === 0 || (type === "video" && !videoPlayer(video_url));
 export type PageRole = { job_id: string; title: string; location?: string | null; job_type?: string | null; remote: boolean };
 export type PublicPage = {
@@ -27,6 +29,8 @@ export type PublicJob = {
 };
 export type PoolStatus = "pending" | "approved" | "declined";
 export type JoinResult = { organization: { organization_id: string; name: string; slug: string }; pool_status: PoolStatus; interested_job_id: string | null };
+// Everything someone put in a blank section, in reading order.
+export const elementsOf = (rows: BlankRow[] = []) => rows.flatMap(({ columns }) => columns.flatMap(({ elements }) => elements));
 
 const path = (slug: string) => `public/talent-pages/${encodeURIComponent(slug)}`;
 export const loadPage = async (slug: string): Promise<PublicPage> => (await apiService.get(path(slug))).data;

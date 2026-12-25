@@ -1,9 +1,11 @@
 import type { PageSection, SectionType } from "../api";
-import type { Part } from "../pageContext";
-import { isHex, type Color, type Doc, type Inline, type Mark, type ThemeColor } from "../richDoc";
+import { columnBox, type BlankElement } from "../blank";
+import { textKey, type Part } from "../pageContext";
+import { isHex, literalDoc, markdownDoc, paragraphsOf, type Color, type Doc, type Inline, type Mark, type ThemeColor } from "../richDoc";
 import { buttonBox, cardBox, formBox, isAccentCard, isBand, isPictures, sectionPlace, wordsPlace, type Background, type ButtonKey, type Place, type Styles } from "../sectionStyles";
 import { READS, colorHex, contrastOn, readableOn, type BrandEntry, type Colors, type Theme } from "../themes";
-import { SECTION_LABELS, brandRef, itemNoun, mapParagraphs, sectionId, type Draft, type DraftSection } from "./model";
+import { ELEMENT_NAMES, copyRows, placeName, setColumn, setElement, spotOf } from "./blank";
+import { brandRef, itemNoun, mapElements, mapParagraphs, sectionId, sectionName, type Draft, type DraftSection } from "./model";
 
 // What the editor does to styles, as plain functions on a section of the draft.
 
@@ -34,6 +36,20 @@ const unstyled = (doc?: Doc) => doc && mapParagraphs(doc, ({ content }) => ({ ty
   return [...out, { type: "text", text: node.text, ...(marks.length ? { marks } : {}) }];
 }, []) } : {}) }));
 
+// An element of a blank section, back to how the theme draws it. What it shows, how large a heading is and how tall a
+// space is stay: they are what someone put there.
+const stylesOf = ({ type }: BlankElement) => ["variant", "color", "shape", "background", "align", "weight", "width", ...(type === "icon" || type === "spacer" ? ["size"] : [])] as unknown as (keyof BlankElement)[];
+export function resetElement(element: BlankElement): BlankElement {
+  switch (element.type) {
+    case "heading": return element.title_rich ? { ...element, title_rich: unstyled(element.title_rich) } : element;
+    case "text": return element.text_rich ? { ...element, text_rich: unstyled(element.text_rich) } : element;
+    case "picture": case "video": return put(without(element, ...stylesOf(element))!, "image_style", only(element.image_style, "alt"))!;
+    case "spacer": return element;
+    default: return without(element, ...stylesOf(element))!;
+  }
+}
+export const isElementStyled = (element: BlankElement) => !same(resetElement(element), element);
+
 // Back to how the theme draws it: one element, or the whole section with its texts. Words, links, bold, italic,
 // pictures, alt text, button wording and whether the second button shows are content, and stay.
 export function resetStyles(section: DraftSection, part?: Part): DraftSection {
@@ -43,7 +59,8 @@ export function resetStyles(section: DraftSection, part?: Part): DraftSection {
   if (part === "primary" || part === "secondary") return button(section, part);
   if (part) return put(section, part, undefined)!;
   const texts = { ...(section.title_rich ? { title_rich: unstyled(section.title_rich) } : {}), ...(section.body_rich ? { body_rich: unstyled(section.body_rich) } : {}),
-    ...(section.items ? { items: section.items.map((item) => ({ ...item, ...(item.title_rich ? { title_rich: unstyled(item.title_rich) } : {}), ...(item.text_rich ? { text_rich: unstyled(item.text_rich) } : {}) })) } : {}) };
+    ...(section.items ? { items: section.items.map((item) => ({ ...item, ...(item.title_rich ? { title_rich: unstyled(item.title_rich) } : {}), ...(item.text_rich ? { text_rich: unstyled(item.text_rich) } : {}) })) } : {}),
+    ...(section.rows ? { rows: mapElements(section.rows, resetElement).map((row) => without({ ...row, columns: row.columns.map((column) => without(column, "box")!) }, "gap", "align", "phone")!) } : {}) };
   return without({ ...button(button(image, "primary"), "secondary"), ...texts }, "style", "cards", "form")!;
 }
 export const isStyled = (section: DraftSection, part?: Part) => JSON.stringify(resetStyles(section, part)) !== JSON.stringify(section);
@@ -60,8 +77,22 @@ export function pasteStyles(target: DraftSection, from: DraftSection): DraftSect
   }, target);
 }
 
+// The same between two elements of one kind. Of a text's colours, only one that all of its words have can move to other words.
+function pasteText(target: Doc, from: Doc): Doc {
+  const words = paragraphsOf(from).flatMap(({ content = [] }) => content).filter((node) => node.type === "text"), attrs = paragraphsOf(from)[0]?.attrs, isColor = (mark: Mark): mark is ColorMark => mark.type === "color" || mark.type === "highlight";
+  const shared = (words[0]?.marks ?? []).filter(isColor).filter((mark) => words.every(({ marks }) => marks?.some((other) => same(other, mark))));
+  return mapParagraphs(unstyled(target)!, (block) => ({ ...block, ...(attrs ? { attrs } : {}), ...(block.content && shared.length ? { content: block.content.map((node): Inline => (node.type === "text" ? { ...node, marks: [...(node.marks ?? []), ...shared] } : node)) } : {}) }));
+}
+export function pasteElement(target: BlankElement, from: BlankElement): BlankElement {
+  if (target.type === "heading" && from.type === "heading") return { ...put(target, "level", from.level)!, title_rich: pasteText(target.title_rich ?? literalDoc(target.title), from.title_rich ?? literalDoc(from.title)) };
+  if (target.type === "text" && from.type === "text") return { ...target, text_rich: pasteText(target.text_rich ?? markdownDoc(target.text), from.text_rich ?? markdownDoc(from.text)) };
+  const next = { ...without(target, ...stylesOf(target)), ...only(from, ...stylesOf(from)) } as BlankElement;
+  if ((next.type !== "picture" && next.type !== "video") || from.type !== next.type) return next;
+  return put(next, "image_style", both(without(from.image_style, "alt", "focal"), only(next.image_style, "alt", "focal")))!;
+}
+
 export function duplicateSection(sections: DraftSection[], id: string): { sections: DraftSection[]; id: string } {
-  const at = sections.findIndex((section) => section.id === id), copy = { ...sections[at], id: sectionId(sections[at].type) };
+  const at = sections.findIndex((section) => section.id === id), copy = { ...sections[at], id: sectionId(sections[at].type), ...(sections[at].rows ? { rows: copyRows(sections[at].rows) } : {}) };
   return { sections: [...sections.slice(0, at + 1), copy, ...sections.slice(at + 1)], id: copy.id };
 }
 
@@ -89,7 +120,7 @@ export function applyLook(section: DraftSection, look: LookName, theme: Theme, c
 const asDrawn = (section: DraftSection) => ({ ...section, image_url: section.image_file_id }) as PageSection;
 const drawnAs = (section: DraftSection, look: LookName, theme: Theme, colors: Colors) => sectionPlace(asDrawn(section), theme, colors).behind[0] === colors[lookColor(look, theme)];
 function ownReads(section: DraftSection, theme: Theme, colors: Colors) {
-  const drawn = asDrawn(section), places = [sectionPlace(drawn, theme, colors), wordsPlace(drawn, theme, colors), ...(section.items ?? []).map((_, index) => cardBox(drawn, index, theme, colors).place)];
+  const drawn = asDrawn(section), places = [sectionPlace(drawn, theme, colors), wordsPlace(drawn, theme, colors), ...(section.items ?? []).map((_, index) => cardBox(drawn, index, theme, colors).place), ...(section.rows ?? []).flatMap(({ columns }) => columns.map((column) => columnBox(drawn, column, theme, colors).place))];
   // The accent bands and cards also draw some of their text half transparent.
   return !isBand(drawn, theme) && !isAccentCard(drawn, 0, theme) && places.every(({ behind, on }) => [on.ink, on.muted, on.accent].every((color) => contrastOn(color, behind) >= READS));
 }
@@ -119,11 +150,12 @@ export function newBrandColor(palette: BrandEntry[], color: string): BrandEntry 
 // Where a brand colour is used: the sections, and the parts of each.
 export function brandUses({ sections }: Draft, entry: BrandEntry) {
   const uses = (value: unknown) => mapColors(value, (color) => (color === brandRef(entry) ? "#000000" : color)) !== value;
-  return sections.map((section) => ({ section: section.title || SECTION_LABELS[section.type], parts: ([
+  return sections.map((section) => ({ section: sectionName(section), parts: [...new Set(([
     ["background", section.style?.background], ["text colour", { color: section.style?.text_color }], ["heading", section.title_rich], ["text", section.body_rich],
     ["main button", section.buttons?.primary], ["second button", section.buttons?.secondary], ["cards", section.cards], ["form", section.form],
     ...(section.items ?? []).map((item, index) => [`${itemNoun(section.type)} ${index + 1}`, item]),
-  ] as [string, unknown][]).filter(([, value]) => uses(value)).map(([name]) => name) })).filter(({ parts }) => parts.length);
+    ...(section.rows ?? []).flatMap((row) => row.columns.flatMap(({ id, box, elements }) => [[`box in ${placeName(spotOf(section.rows, id)!)}`, box], ...elements.map((element) => [`${ELEMENT_NAMES[element.type].toLowerCase()} in ${placeName(spotOf(section.rows, element.id)!)}`, element])])),
+  ] as [string, unknown][]).filter(([, value]) => uses(value)).map(([name]) => name))] })).filter(({ parts }) => parts.length);
 }
 // Takes a colour out of the palette. The places that used it keep the colour itself.
 export const removeBrandColor = (draft: Draft, entry: BrandEntry): Draft => {
@@ -131,11 +163,12 @@ export const removeBrandColor = (draft: Draft, entry: BrandEntry): Draft => {
   return put({ ...draft, sections: mapColors(draft.sections, (used) => (used === brandRef(entry) ? color : used)) }, "palette", palette?.length ? palette : undefined)!;
 };
 // A copied style can name a brand colour that is gone since; it arrives as the colour it was.
-export const keepColors = (section: DraftSection, colors: Colors, copied: Colors) => mapColors(section, (color) => (isHex(color) || color in colors ? color : colorHex(color, copied) as Color));
+export const keepColors = <T,>(styled: T, colors: Colors, copied: Colors) => mapColors(styled, (color) => (isHex(color) || color in colors ? color : colorHex(color, copied) as Color));
 
 // Where one text sits: what is behind it, and the colour it has when nobody chose one.
-export function textPlace(section: PageSection, field: string, item: number | undefined, theme: Theme, colors: Colors) {
-  const place: Place = item === undefined ? wordsPlace(section, theme, colors) : cardBox(section, item, theme, colors).place;
+export function textPlace(section: PageSection, key: string, theme: Theme, colors: Colors) {
+  const [, item, field = item] = key.split("."), column = spotOf(section.rows, item)?.column;
+  const place: Place = column ? columnBox(section, column, theme, colors).place : field === item ? wordsPlace(section, theme, colors) : cardBox(section, Number(item), theme, colors).place;
   return { behind: place.behind, text: field === "title" || (section.type === "testimonials" && field === "text") ? place.on.ink : place.on.muted };
 }
 
@@ -151,9 +184,10 @@ export function hardToRead(section: DraftSection, drawn: PageSection, theme: The
     const better = readableOn(hex, behind);
     found.push({ name, ...(reads(better, behind) ? { fix: (current) => write(current, better as Color) } : {}) });
   };
+  const columns = (drawn.rows ?? []).flatMap((row) => row.columns.map((column) => ({ column, box: columnBox(drawn, column, theme, colors) })));
   const words = wordsPlace(drawn, theme, colors), boxes = (isPictures(section) ? [] : section.items ?? []).map((_, index) => cardBox(drawn, index, theme, colors).place.behind);
   // Cards without colours of their own take the section's text colour.
-  const inherited = cards?.background || cards?.text_color ? [] : boxes.filter((_, index) => !isAccentCard(drawn, index, theme)).flat();
+  const inherited = [...(cards?.background || cards?.text_color ? [] : boxes.filter((_, index) => !isAccentCard(drawn, index, theme)).flat()), ...columns.filter(({ column: { box } }) => !box?.background && !box?.text_color).flatMap(({ box }) => box.place.behind)];
   if (section.type !== "signup") check("Text colour", style?.text_color, [...words.behind, ...inherited], (current, color) => ({ ...current, style: { ...current.style, text_color: color } }));
   for (const which of ["primary", "secondary"] as const) {
     if (!partsOf(section.type).includes(which) || buttons?.[which]?.hidden) continue;
@@ -164,9 +198,9 @@ export function hardToRead(section: DraftSection, drawn: PageSection, theme: The
     check("Form text", form?.text_color, words.behind, (current, color) => ({ ...current, form: { ...current.form, text_color: color } }));
     check("Form button", form?.button_color, buttonBox({ color: form?.button_color }, "primary", formBox(drawn, theme, colors).place, colors).behind, (current, color) => ({ ...current, form: { ...current.form, button_color: color } }));
   }
-  const text = (name: string, doc: Doc | undefined, field: string, item: number | undefined, write: (section: DraftSection, doc: Doc) => DraftSection) => {
+  const text = (name: string, doc: Doc | undefined, key: string, write: (section: DraftSection, doc: Doc) => DraftSection) => {
     if (!doc) return;
-    const { behind, text: plain } = textPlace(drawn, field, item, theme, colors);
+    const { behind, text: plain } = textPlace(drawn, key, theme, colors);
     let wrong = false, fixable = true;
     const better = mapParagraphs(doc, (block) => ({ ...block, ...(block.content ? { content: block.content.map((node): Inline => {
       const marks = node.type === "text" ? node.marks ?? [] : [], of = (type: ColorMark["type"]) => marks.find((mark) => mark.type === type) as ColorMark | undefined;
@@ -181,13 +215,24 @@ export function hardToRead(section: DraftSection, drawn: PageSection, theme: The
     }) } : {}) }));
     if (wrong) found.push({ name, ...(fixable ? { fix: (current) => write(current, better) } : {}) });
   };
-  text("Words in the heading", section.title_rich, "title", undefined, (current, title_rich) => ({ ...current, title_rich }));
-  text("Words in the text", section.body_rich, "body", undefined, (current, body_rich) => ({ ...current, body_rich }));
+  text("Words in the heading", section.title_rich, textKey(section.id, "title"), (current, title_rich) => ({ ...current, title_rich }));
+  text("Words in the text", section.body_rich, textKey(section.id, "body"), (current, body_rich) => ({ ...current, body_rich }));
   section.items?.forEach((item, index) => {
     const name = `Words in ${itemNoun(section.type)} ${index + 1}`, write = (key: "title_rich" | "text_rich") => (current: DraftSection, doc: Doc) => ({ ...current, items: current.items!.map((row, n) => (n === index ? { ...row, [key]: doc } : row)) });
-    text(`${name}'s title`, item.title_rich, "title", index, write("title_rich"));
-    text(name, item.text_rich, "text", index, write("text_rich"));
+    text(`${name}'s title`, item.title_rich, textKey(section.id, "title", index), write("title_rich"));
+    text(name, item.text_rich, textKey(section.id, "text", index), write("text_rich"));
   });
+  for (const { column, box: { place } } of columns) {
+    const where = placeName(spotOf(drawn.rows, column.id)!);
+    check(`Text colour of the box in ${where}`, column.box?.text_color, place.behind, (current, color) => ({ ...current, rows: setColumn(current.rows!, { ...spotOf(current.rows, column.id)!.column!, box: { ...column.box, text_color: color } }) }));
+    for (const element of column.elements) {
+      const name = `${ELEMENT_NAMES[element.type]} in ${where}`, set = (values: object) => (current: DraftSection) => ({ ...current, rows: setElement(current.rows!, { ...spotOf(current.rows, element.id)!.element!, ...values }) });
+      if (element.type === "heading") text(name, element.title_rich, textKey(section.id, "title", element.id), (current, title_rich) => set({ title_rich })(current));
+      if (element.type === "text") text(name, element.text_rich, textKey(section.id, "text", element.id), (current, text_rich) => set({ text_rich })(current));
+      if (element.type === "button") check(name, element.color, buttonBox(element, "primary", place, colors).behind, (current, color) => set({ color })(current));
+      if (element.type === "icon") check(name, element.color, element.background ? [colorHex(element.background, colors)] : place.behind, (current, color) => set({ color })(current));
+    }
+  }
   // A gradient from very light to very dark leaves plain text unreadable at one end.
   if (!found.length && style?.background && !reads(words.on.ink, words.behind)) found.push({ name: "Text on this background" });
   return found;

@@ -1,0 +1,19 @@
+import type { IconName } from "../blank";
+
+// What people may call each icon when they look for one. The first word is its name, and none of it reaches visitors.
+export const ICON_WORDS: Record<IconName, string> = {
+  briefcase: "Briefcase, job, work, career, business", "building-2": "Building, office, company, city", house: "House, home, remote, housing", store: "Shop, store, retail", factory: "Factory, manufacturing, plant, industry", warehouse: "Warehouse, storage, logistics",
+  "hard-hat": "Hard hat, helmet, construction, building, safety, site", hammer: "Hammer, construction, carpentry, trade, build", wrench: "Wrench, repair, tools, maintenance, mechanic, plumbing", "paint-roller": "Paint roller, painting, decorating",
+  truck: "Truck, lorry, delivery, driver, transport", forklift: "Forklift, warehouse, logistics, lifting", car: "Car, driver, vehicle, transport", plane: "Plane, travel, flight, abroad, relocation", tractor: "Tractor, farm, farming, agriculture",
+  sprout: "Plant, growth, farming, nature, green, environment", sun: "Sun, holiday, leave, solar, weather, day", zap: "Lightning, electricity, energy, power, fast", stethoscope: "Stethoscope, doctor, nurse, health, medical, care", "heart-pulse": "Heartbeat, health, wellbeing, medical, insurance",
+  "graduation-cap": "Graduation cap, training, education, school, learning, degree", "book-open": "Book, learning, reading, training, study", laptop: "Laptop, computer, technology, remote, office", code: "Code, software, developer, programming", headphones: "Headphones, support, call centre, customer service", phone: "Phone, call, contact, telephone",
+  "chef-hat": "Chef hat, cook, kitchen, restaurant, food", utensils: "Fork and knife, food, restaurant, meals, lunch", coffee: "Coffee, cafe, break, drink", scissors: "Scissors, hair, beauty, salon, tailor", "shopping-cart": "Shopping cart, retail, sales, shop, supermarket", camera: "Camera, photo, media, creative",
+  calculator: "Calculator, accounting, finance, numbers", banknote: "Banknote, pay, salary, money, cash, wages", wallet: "Wallet, pay, salary, money, benefits", "trending-up": "Rising line, growth, progress, sales, career", target: "Target, goal, aim, focus", rocket: "Rocket, launch, startup, fast, growth",
+  lightbulb: "Light bulb, idea, innovation, creative", puzzle: "Puzzle piece, fit, teamwork, solution", "shield-check": "Shield, safety, security, insurance, protection", lock: "Lock, security, privacy, safe", "badge-check": "Badge, verified, certified, quality, licence", award: "Award, prize, medal, recognition, quality",
+  star: "Star, favourite, rating, quality, review", heart: "Heart, care, love, wellbeing, values", handshake: "Handshake, partner, agreement, deal, welcome", users: "People, team, group, colleagues, community", "user-check": "Person with a tick, hired, approved, interview", "message-circle": "Speech bubble, chat, message, talk, feedback",
+  mail: "Envelope, email, mail, letter, contact", "map-pin": "Map pin, location, place, address, city", globe: "Globe, world, international, global, web", calendar: "Calendar, date, schedule, days off, holiday", clock: "Clock, time, hours, shift, flexible", "file-text": "Document, file, CV, contract, paper",
+  "clipboard-check": "Clipboard, checklist, tasks, inspection, plan", "circle-check": "Tick, check, done, yes, benefit", baby: "Baby, parental leave, family, childcare", accessibility: "Accessibility, inclusion, disability, person", gift: "Gift, bonus, reward, benefits, perks", megaphone: "Megaphone, news, announcement, marketing",
+};
+export const iconLabel = (name: IconName) => ICON_WORDS[name].split(",")[0];
+// Every word typed must begin a word of the icon.
+export const matchesIcon = (name: IconName, typed: string) => { const words = ICON_WORDS[name].toLowerCase().split(/[^a-z]+/); return typed.toLowerCase().split(/[^a-z]+/).filter(Boolean).every((part) => words.some((word) => word.startsWith(part))); };

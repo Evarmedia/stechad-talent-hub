@@ -1,19 +1,20 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from "react";
 import { Link } from "react-router-dom";
-import { Backdrop, PageButton, Picture, Section, type SectionProps } from "./PageParts";
+import BlankSection from "./BlankSection";
+import { Backdrop, PageButton, Picture, Section, VideoFrame, type SectionProps } from "./PageParts";
 import { PageBody, PageTitle } from "./PageText";
 import { PageContext, partMark, textKey, useEditing, type PageEditing } from "./pageContext";
-import { cardBox, cardColumns, edgesAfter, flows, focalCss, formBox, heroLayout, hiddenOnPhones, isBand, isLight, lookAt, pictureBox, placeOn, sectionPlace, wordsPlace } from "./sectionStyles";
+import { cardBox, cardColumns, edgesAfter, flows, focalCss, formBox, heroLayout, hiddenOnPhones, isBand, isLight, lookAt, sectionPlace, wordsPlace } from "./sectionStyles";
 import { CORNERS, TP_RESET, colorVars, luminance, pageLook } from "./themes";
 import { isEmpty, roleMeta, type PageItem, type PublicPage } from "./api";
-import { videoPlayer } from "./video";
+import { shownSections } from "./blank";
 // Loaded with this page only, so the rest of STECHAD carries none of it.
 import "./fonts.css";
 
 // The organization's public talent page, drawn from its theme and its enabled sections, in order.
 // The editor draws this same page and passes `edit` to make its sections and texts clickable.
 function Heading({ section, look, as = "h2", className = "text-3xl font-semibold sm:text-4xl" }: SectionProps & { as?: "h1" | "h2"; className?: string }) {
-  return <PageTitle at={textKey(section.id, "title")} as={as} id={`tp-${section.id}`} className={className} style={look.heading} text={section.title} rich={section.title_rich} />;
+  return <PageTitle at={textKey(section.id, "title")} as={as} id={`tp-${section.id}`} className={className} style={look.heading} text={section.title ?? ""} rich={section.title_rich} />;
 }
 function Body({ section, look, className, style = look.muted, linkStyle = look.link }: SectionProps & { className: string; style?: CSSProperties; linkStyle?: CSSProperties }) {
   return <PageBody at={textKey(section.id, "body")} className={className} style={style} linkStyle={linkStyle} text={section.body} rich={section.body_rich} />;
@@ -231,23 +232,9 @@ function Gallery({ section, look }: SectionProps) {
   </Section>;
 }
 
-// Nothing is asked of YouTube or Vimeo until a visitor presses play. Focus then moves into the player that took the button's place.
-const focusPlayer = (frame: HTMLIFrameElement | null) => frame?.focus({ preventScroll: true });
-// The page that arrives in the frame starts without that focus, so it is handed over again, unless the visitor has moved on.
-const refocusPlayer = ({ currentTarget: frame }: SyntheticEvent<HTMLIFrameElement>) => { if (document.activeElement === frame) { frame.blur(); focusPlayer(frame); } };
 function Video({ section, look }: SectionProps) {
-  const edit = useEditing(), [playing, setPlaying] = useState(false), corners = look.theme.radius;
-  // The plain cover is a surface of its own, like a card, with colours that read on it.
-  const { on } = section.image_url ? look.place : placeOn([look.place.on.surface], look.colors, Boolean(section.style?.background));
-  const face = <span className="flex flex-col items-center gap-3 text-sm font-semibold"><span className="flex h-16 w-16 items-center justify-center shadow-lg transition-transform group-hover/play:scale-105 group-focus-visible/play:shadow-[0_0_0_3px_#fff,0_0_0_6px_#0b0f14]" style={{ background: on.accent, color: on.on_accent, borderRadius: "var(--tp-pill)" }}>
-    <svg aria-hidden viewBox="0 0 24 24" className="ml-1 h-7 w-7" fill="currentColor"><path d="M7 4.5v15l12-7.5z" /></svg></span>{!section.image_url && <span aria-hidden style={{ color: on.ink }}>Play video</span>}</span>;
   return <Section section={section} look={look}><Heading section={section} look={look} /><Body section={section} look={look} className="mt-4 max-w-2xl space-y-3 text-lg leading-relaxed" />
-    <div className="relative mt-8 aspect-video w-full overflow-hidden" style={pictureBox(section, corners, true)} {...(section.image_url ? {} : partMark(edit, section.id, "image"))}>
-      {playing ? <iframe ref={focusPlayer} onLoad={refocusPlayer} src={videoPlayer(section.video_url)!} title={section.title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full border-0 bg-black" />
-        : <>{section.image_url ? <Picture section={section} alt="" className="aspect-video" radius={corners} spans /> : <span className="absolute inset-0 border" style={{ background: on.bg, borderColor: on.line, borderRadius: "inherit" }} />}
-          {edit ? <span className="pointer-events-none absolute inset-0 flex items-center justify-center">{face}</span>
-            : <button type="button" aria-label={`Play video: ${section.title}`} onClick={() => setPlaying(true)} className="group/play absolute inset-0 flex w-full items-center justify-center outline-none">{face}</button>}</>}
-    </div></Section>;
+    <VideoFrame video={section} look={look} chosen={Boolean(section.style?.background)} className="mt-8" /></Section>;
 }
 
 function CallToAction({ section, look }: SectionProps) {
@@ -275,9 +262,9 @@ function Signup({ section, look: outer, form }: SectionProps & { form: ReactNode
   </div></Section>;
 }
 
-const SECTIONS: Record<string, (props: SectionProps) => ReactNode> = { hero: Hero, about: About, why: Why, roles: Roles, how: How, faq: Faq, text_image: TextImage, stats: Stats, testimonials: Testimonials, logos: Logos, gallery: Gallery, video: Video, cta: CallToAction };
+const SECTIONS: Record<string, (props: SectionProps) => ReactNode> = { hero: Hero, about: About, why: Why, roles: Roles, how: How, faq: Faq, text_image: TextImage, stats: Stats, testimonials: Testimonials, logos: Logos, gallery: Gallery, video: Video, cta: CallToAction, blank: BlankSection };
 export default function PublicTalentPage({ page, signup, edit }: { page: PublicPage; signup: ReactNode; edit?: PageEditing }) {
-  const { theme, colors, style } = pageLook(page.content), sections = edit ? page.content.sections : page.content.sections.filter((section) => !isEmpty(section));
+  const { theme, colors, style } = pageLook(page.content), sections = edit ? page.content.sections : shownSections(page.content.sections);
   // A heading font someone chose can be wider than the theme's, so a long word breaks rather than leave a phone's screen.
   const base = { page, theme, colors, heading: { fontFamily: theme.heading, letterSpacing: theme.tracking ?? (theme.key === "editorial" ? "-0.01em" : "-0.025em"), overflowWrap: theme.tracking ? "anywhere" as const : undefined } };
   const context = useMemo(() => ({ edit }), [edit]);
