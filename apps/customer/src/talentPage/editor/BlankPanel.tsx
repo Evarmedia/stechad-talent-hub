@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { Fragment, useId, useState, type MouseEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, ClipboardPaste, Copy, CopyPlus, EyeOff, MoreHorizontal, Plus, RotateCcw, Smartphone, Trash2, type LucideIcon } from "lucide-react";
 import { Accordion } from "@stechad/ui/accordion";
 import { Button } from "@stechad/ui/button";
@@ -15,6 +15,7 @@ import { colorHex } from "../themes";
 import { ButtonStyleFields, CardFields, HardToRead, ImageFields, type PanelGroup, type Props as SectionProps, type TextField } from "./SectionPanel";
 import { ELEMENT_NAMES, placeName, roomFor, setColumn, setRow, spotOf, wordsOf, type Missing, type Spot, type Way } from "./blank";
 import { Choice, ColorField, Fold, Help, LineField } from "./controls";
+import { once } from "./frame";
 import { iconLabel, matchesIcon } from "./iconWords";
 import { LIMITS, completed, isWebLink, sectionName, type DraftSection } from "./model";
 import { LAYOUT_NAMES, choices, cornersOf, elementIcons } from "./optionPictures";
@@ -27,7 +28,7 @@ type Props = Omit<SectionProps, "problems"> & {
 };
 const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
 const iconButton = `inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-text-muted hover:bg-muted hover:text-text-main aria-disabled:cursor-not-allowed aria-disabled:opacity-30 ${focusRing}`;
-const Tool = ({ icon: Icon, label, off, onClick }: { icon: LucideIcon; label: string; off?: boolean; onClick: () => void }) => <button type="button" className={iconButton} aria-label={label} title={label} aria-disabled={off || undefined} onClick={onClick}><Icon className="h-4 w-4" aria-hidden /></button>;
+const Tool = ({ icon: Icon, label, off, onClick }: { icon: LucideIcon; label: string; off?: boolean; onClick: (event: MouseEvent) => void }) => <button type="button" className={iconButton} aria-label={label} title={label} aria-disabled={off || undefined} onClick={onClick}><Icon className="h-4 w-4" aria-hidden /></button>;
 const noProblems = { found: [], tried: false };
 
 // Everything in the section, in reading order: the way in without a mouse, and an overview of what visitors won't see.
@@ -120,7 +121,7 @@ export default function BlankPanel({ spot, group, onGroup, onPhone, ...props }: 
     <h2 data-panel-title tabIndex={-1} className="mb-1 w-fit rounded-sm text-base font-semibold focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{name}</h2>
     {(element || !column) && <div role="group" aria-label={`Actions for this ${thing}`} className="-ml-2 flex">
       {WAYS.filter(([way]) => way === "up" || way === "down" || (element && several)).map(([way, icon]) => <Tool key={way} icon={icon} label={`Move ${thing} ${way}`} off={!blank.canStep(section.id, id, way)} onClick={() => blank.step(section.id, id, way)} />)}
-      <Tool icon={CopyPlus} label={`Duplicate ${thing}`} off={Boolean(noCopy)} onClick={() => (noCopy ? blank.say(noCopy) : blank.duplicate(section.id, id))} /><Tool icon={Trash2} label={`Delete ${thing}`} onClick={() => blank.remove(section.id, id)} />
+      <Tool icon={CopyPlus} label={`Duplicate ${thing}`} off={Boolean(noCopy)} onClick={() => (noCopy ? blank.say(noCopy) : blank.duplicate(section.id, id))} /><Tool icon={Trash2} label={`Delete ${thing}`} onClick={(event) => { once(event); blank.remove(section.id, id); }} />
       {element && <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className={iconButton} aria-label={`Style of this ${thing}`} title="Copy, paste or reset its style"><MoreHorizontal className="h-4 w-4" aria-hidden /></button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuItem onSelect={() => blank.copy(element, colors)}><Copy className="mr-2 h-4 w-4" aria-hidden />Copy style</DropdownMenuItem>
