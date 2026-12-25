@@ -276,7 +276,7 @@ function Editor({ organizationId }: { organizationId: string }) {
       <div className="mr-auto min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
         <p className="text-xs text-text-muted"><span className={state.published ? "text-emerald-700" : ""}>{status}</span> · /talent/{state.organization.slug}{dirty ? " · Unsaved changes" : ""}</p></div>
       <ToggleGroup type="single" aria-label="Preview" className="hidden rounded-md border border-border p-0.5 md:flex" value={device} onValueChange={(next) => { if (next) { setDevice(next as typeof device); setReveal({ id: picked, jump: true }); } }}>
-        {([["desktop", "Desktop", Monitor], ["phone", "Phone", Smartphone]] as const).map(([value, label, Icon]) => <ToggleGroupItem key={value} value={value} className="h-8 gap-1.5 border-0 bg-transparent px-2.5 text-text-muted hover:bg-muted hover:text-text-main data-[state=on]:bg-primary/10 data-[state=on]:text-primary"><Icon className="h-4 w-4" aria-hidden />{label}</ToggleGroupItem>)}
+        {([["desktop", "Desktop", Monitor], ["phone", "Phone", Smartphone]] as const).map(([value, label, Icon]) => <ToggleGroupItem key={value} value={value} aria-label={label} title={label} className="h-8 border-0 bg-transparent px-2.5 text-text-muted hover:bg-muted hover:text-text-main data-[state=on]:bg-primary/10 data-[state=on]:text-primary"><Icon className="h-4 w-4" aria-hidden /></ToggleGroupItem>)}
       </ToggleGroup>
       {/* Undo works on the text being edited too, so pressing it keeps the caret there. */}
       <div role="group" aria-label="History" data-text-tools className="flex" onMouseDown={(event) => event.preventDefault()}>

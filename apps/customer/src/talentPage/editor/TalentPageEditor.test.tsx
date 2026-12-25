@@ -346,7 +346,9 @@ it("puts a picture behind a section, and says when one is no longer in the libra
 it("shows the page as a phone does, and edits it there", async () => {
   render(<App />);
   await screen.findByLabelText("Heading");
-  fireEvent.click(screen.getByRole("radio", { name: "Phone" }));
+  const toPhone = screen.getByRole("radio", { name: "Phone" });
+  expect(toPhone.textContent).toBe("");
+  fireEvent.click(toPhone);
   const frame = screen.getByTitle<HTMLIFrameElement>("Your page on a phone"), phone = await waitFor(() => { const body = frame.contentDocument!.body; expect(body.querySelector("h1")).not.toBeNull(); return within(body); });
   const inner = frame.contentWindow as Window & typeof globalThis;
   Object.assign(inner.Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() }); inner.document.elementFromPoint = () => null;
