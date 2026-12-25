@@ -1,4 +1,5 @@
 import { getErrorMessage } from "@stechad/platform-client/errors";
+import BankDetailsCard from "../../../components/BankDetailsCard";
 import BirthdayInput from "../../../components/BirthdayInput";
 import { birthdayMonthDay } from "../../../lib/birthday";
 
@@ -531,6 +532,7 @@ const PMProfile = () => {
             </Card>
           </div>
         </form>
+        <div className="mt-8"><BankDetailsCard /></div>
       </div>
 
       {/* Modals */}

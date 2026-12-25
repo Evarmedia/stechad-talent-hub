@@ -2,6 +2,7 @@ import { roleName } from "../../../lib/permissions";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import ServerDataState from "../../../../components/ServerDataState";
 import { useServerState } from "../../../../hooks/useServerState";
+import BankDetailsCard from "../../../components/BankDetailsCard";
 import BirthdayInput from "../../../components/BirthdayInput";
 import { birthdayMonthDay } from "../../../lib/birthday";
 import { Avatar, AvatarFallback, AvatarImage } from "@stechad/ui/avatar";
@@ -116,7 +117,7 @@ const StaffProfile = () => {
   if (dataLoading || dataError) return <ServerDataState title="Staff profile" error={dataError} onRetry={() => void loadProfile()} />;
 
   return (
-    <form onSubmit={save} className="p-4 md:p-8 mx-auto space-y-6">
+    <div className="p-4 md:p-8 mx-auto space-y-6"><form onSubmit={save} className="space-y-6">
       <div><p className="text-sm uppercase tracking-[0.2em] text-primary/80">Profile</p><h1 className="text-2xl font-bold text-primary">Staff profile</h1></div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2"><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="w-5 h-5" />Personal details</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -156,7 +157,7 @@ const StaffProfile = () => {
       </div>
       <Card><CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="w-5 h-5" />Assignment & work context</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4"><Input placeholder="Current assignment" value={form.current_assignment} onChange={(e) => setForm((p) => ({ ...p, current_assignment: e.target.value }))} /><Input placeholder="Work region" value={form.work_region} onChange={(e) => setForm((p) => ({ ...p, work_region: e.target.value }))} /></CardContent></Card>
       <div className="flex justify-end"><Button disabled={saving}>{saving ? "Saving..." : "Save profile changes"}</Button></div>
-    </form>
+    </form><BankDetailsCard /></div>
   );
 };
 
