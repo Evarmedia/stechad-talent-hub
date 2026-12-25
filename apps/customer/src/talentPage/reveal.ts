@@ -10,17 +10,19 @@ export function play(box: Element, motion: Motion) {
 // Makes a section's content appear when someone scrolls to it. What is on screen when the page opens is left alone, and
 // so is everything where the browser can't tell what is on screen. The content waits invisible (data-wait, in themes.ts)
 // until its first line would show, however it got there: scrolling, a link, the keyboard or find in page. What was
-// jumped over counts as reached.
-export function useReveal(motion: Motion = "none") {
+// jumped over counts as reached. Each section plays once a visit: signing in draws the whole page again.
+const reached = new Set<string>();
+export function useReveal(id: string, motion: Motion = "none") {
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = content.current;
-    if (!box || motion === "none" || typeof IntersectionObserver === "undefined" || box.getBoundingClientRect().top < window.innerHeight) return;
+    if (!box || motion === "none" || typeof IntersectionObserver === "undefined" || reached.has(id)) return;
+    if (box.getBoundingClientRect().top < window.innerHeight) { reached.add(id); return; }
     const show = () => { observer.disconnect(); delete box.dataset.wait; };
-    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { show(); play(box, motion); } }, { rootMargin: `1000000px 0px -${getComputedStyle(box).paddingTop}` });
+    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { reached.add(id); show(); play(box, motion); } }, { rootMargin: `1000000px 0px -${getComputedStyle(box).paddingTop}` });
     box.dataset.wait = "";
     observer.observe(box);
     return show;
-  }, [motion]);
+  }, [id, motion]);
   return content;
 }

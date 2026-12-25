@@ -509,7 +509,7 @@ Owners, admins and HR roles with "Manage the public talent page and its sign-ups
 - **Design:** the five themes as swatches, the accent colour (picker or hex; a note when it was adjusted for contrast), the logo, four collapsed groups, and the page-wide reset.
   - **Fonts:** heading and text pairs, each written in its own typefaces, then a separate choice for headings and for text. **Theme** is first everywhere and stores nothing.
   - **Text size and corners** for the whole page.
-  - **Animation** for every section without its own.
+  - **Animation** for every section without its own. Each section plays once a visit, so the sign-up steps don't fade in again.
   - **Brand colours:** add, rename, recolour and remove. One drag of a colour is one undo step. A colour in use asks before it goes, saying which sections and parts use it; those places keep it as a hex, in the same undo step.
 - **Images** come from the organization's media library: PNG, JPEG or WebP up to 5 MB. The library shows each one whole. An image the draft uses can't be deleted, and the message says where it is used: "This image is used in Logos (section 3). Remove it there first." The server refuses one that is only on the live page. A draft picture that is no longer in the library shows **Missing** with what to do, and "Picture missing" in its place among logos and pictures; the page leaves it out.
 - **Settings** save at once: approval before joining, hiding from search engines, and the page address (with a warning that old links stop working).

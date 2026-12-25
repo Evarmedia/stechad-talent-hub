@@ -263,6 +263,8 @@ it("keeps an animated section waiting only until it is reached, and never the fi
     act(() => seen.get(animated.querySelector("[data-wait]")!)!());
     expect(waiting(animated)).toEqual([]); expect(played).toHaveBeenCalledTimes(1);
     expect(played.mock.calls[0][0]).toEqual([{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }]);
+    // Drawn again, as signing in does, it stays: only what nobody has reached yet still waits.
+    expect(waiting(drawPage([SECTIONS[0], SECTIONS[1], { ...SECTIONS[1], id: "later" }], { animation: "slide" }))).toEqual(["later"]);
     // Without an animation nothing waits, and where the browser can't tell what is on screen nothing does either.
     expect(waiting(drawPage(SECTIONS))).toEqual([]);
     vi.stubGlobal("IntersectionObserver", undefined);
