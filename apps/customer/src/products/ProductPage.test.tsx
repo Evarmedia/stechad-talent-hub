@@ -314,6 +314,28 @@ it("preserves a failed role draft and focuses its first invalid field before sav
   fireEvent.click(screen.getByRole("button", { name: "Save role" }));
   expect(await screen.findByText("Role saved.")).toBeInTheDocument();
 });
+it("explains the payroll permissions and shows them as always held by HR super admin roles", async () => {
+  api.api.defaults.adapter = async (config) => {
+    const data =
+      config.url === "/auth/me"
+        ? { user: { user_id: "owner", role: null }, organizations: [{ organization_id: "a", name: "Alpha" }], active_organization_id: "a" }
+        : config.url === "/organizations/a/products"
+          ? { can_manage: true, products: [{ ...product, activation: { status: "active" } }] }
+          : config.url?.endsWith("/access")
+            ? { can_manage: true, roles: [], assignments: [], members: [], permissions: [{ permission_key: "hr.super_admin", name: "Manage HR roles" }, { permission_key: "hr.payroll.prepare", name: "Prepare payroll" }] }
+            : { requests: [] };
+    return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
+  };
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Access" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create role" }));
+  const prepare = screen.getByRole("checkbox", { name: "Prepare payroll" });
+  expect(prepare).toHaveAccessibleDescription(/edits everyone's pay/);
+  expect(prepare).not.toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Manage HR roles" }));
+  expect(prepare).toBeChecked();
+  expect(prepare).toBeDisabled();
+});
 it("discards a delayed product response after changing the selected organization", async () => {
   let release: () => void = () => {};
   let started = false;

@@ -1,6 +1,19 @@
 export type PermissionUser = { effective_permissions?: string[]; role?: string; role_details?: { name?: string; is_system?: boolean; role_key?: string; permissions_managed?: boolean } } | null | undefined;
 export const normalizePermission = (key: string) => key === "create_project" ? "create_projects" : key;
-export const can = (user: PermissionUser, permission: string) => Boolean(user && ((!user.role_details?.permissions_managed && user.effective_permissions?.includes("*")) || user.effective_permissions?.map(normalizePermission).includes(normalizePermission(permission))));
+// Pay is private: only HR super admins and people given these two see it. Super admins hold both even when their saved
+// role predates them, and the old "*" wildcard, which plain admins have too, never opens it. The server checks the same.
+export const payrollPermissions = ["hr.payroll.prepare", "hr.payroll.approve"];
+export const impliedPermission = (key: string, held: string[]) => payrollPermissions.includes(key) && held.includes("hr.super_admin");
+export const permissionHints: Record<string, string> = {
+  "hr.payroll.prepare": "Sees and edits everyone's pay, decides bank changes and submits payroll.",
+  "hr.payroll.approve": "Sees everyone's pay, decides bank changes and approves payroll that someone else prepared.",
+};
+export const can = (user: PermissionUser, permission: string) => {
+  if (!user) return false;
+  const held = user.effective_permissions?.map(normalizePermission) || [];
+  if (payrollPermissions.includes(permission)) return canUseHRSurface(user, ["super_admin"]) || held.includes(permission);
+  return (!managedPermissions(user) && held.includes("*")) || held.includes(normalizePermission(permission));
+};
 export const canAny = (user: PermissionUser, permissions: string[]) => permissions.some((key) => can(user, key));
 export const managementPermissions = ["manage_staff", "manage_departments", "manage_kpis"];
 export const approvalPermissions = ["approve_leave", "approve_expenses", "verify_receipts", "approve_invoices"];
@@ -35,6 +48,8 @@ export const canUseHRSurface = (user: PermissionUser, roles: string[]) => manage
   ? roles.some(role => can(user, `hr.${role}`))
   : roles.includes(user?.role || "");
 export const pathCapabilities = (path: string): string[] => {
+  // Payroll is open to people without the admin workspace; its route and pages check the payroll permissions.
+  if (/^\/admin\/payroll(\/|$)/.test(path)) return [];
   if (/^\/admin\/(talents|project-managers|jobs|applications|talent-vetting)(\/|$)/.test(path)) return ["hr.recruitment", "hr.recruitment.manage_all"];
   if (path === "/admin/projects") return ["hr.projects.manage_all"];
   if (path === "/admin/roles") return ["hr.super_admin"];

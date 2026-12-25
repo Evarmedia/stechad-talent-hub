@@ -35,3 +35,13 @@ it.each(["admin", "super_admin"])("shows custom role permissions with correct ed
   if (role === "admin") expect(toggle).toBeDisabled();
   else { fireEvent.click(toggle); await waitFor(() => expect(state.put).toHaveBeenCalledWith("admin/roles", "finance-role", { permission_keys: ["approve_leave", "create_projects"] })); }
 });
+it("explains the payroll permissions and shows them as always held by HR super admin roles", async () => {
+  state.get.mockResolvedValue({ data: roles, permission_catalog: [{ permission_key: "hr.super_admin", name: "Manage HR roles and protected settings" }, { permission_key: "hr.payroll.prepare", name: "Prepare payroll" }, { permission_key: "hr.payroll.approve", name: "Approve payroll" }] });
+  render(<Roles />);
+  const prepare = await screen.findByRole("checkbox", { name: "Prepare payroll" });
+  expect(prepare).toHaveAccessibleDescription(/edits everyone's pay/); expect(prepare).toBeEnabled();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Manage HR roles and protected settings" }));
+  for (const name of ["Prepare payroll", "Approve payroll"]) { expect(screen.getByRole("checkbox", { name })).toBeChecked(); expect(screen.getByRole("checkbox", { name })).toBeDisabled(); }
+  fireEvent.change(screen.getByLabelText("Role name"), { target: { value: "People lead" } }); fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+  await waitFor(() => expect(state.post).toHaveBeenCalledWith("admin/roles", expect.objectContaining({ permission_keys: ["hr.super_admin"] })));
+});

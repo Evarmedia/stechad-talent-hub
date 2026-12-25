@@ -2,6 +2,7 @@ import { it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
+import { payrollPermissions } from "../lib/permissions";
 const state = vi.hoisted(() => ({ user: { role: "staff", effective_permissions: [] as string[], talent: undefined as undefined | { is_onboarded: boolean } } }));
 vi.mock("../../hooks/useAuthContext", () => ({ useAuthContext: () => ({ user: state.user, loading: false }) }));
 it("denies direct feature routes without grants", () => {
@@ -52,4 +53,13 @@ it("sends a managed role on another persona's page to its own home instead of de
   render(<MemoryRouter initialEntries={["/dashboard/talent/jobs"]}><Routes><Route path="/dashboard/talent/jobs" element={<ProtectedRoute requiredRole="talent"><h1>Talent jobs</h1></ProtectedRoute>} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter>);
   expect(screen.getByText("/admin")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("opens payroll to staff with a payroll permission and to nobody else, admins included", () => {
+  const show = () => render(<MemoryRouter initialEntries={["/admin/payroll/people"]}><Routes><Route path="/admin/payroll/people" element={<ProtectedRoute anyPermissions={payrollPermissions}><h1>Pay</h1></ProtectedRoute>} /></Routes></MemoryRouter>);
+  const managed = { name: "Role", permissions_managed: true };
+  state.user = { role: "staff", role_details: managed, effective_permissions: ["hr.staff", "hr.payroll.prepare"], talent: undefined } as typeof state.user;
+  const view = show(); expect(screen.getByRole("heading", { name: "Pay" })).toBeInTheDocument(); view.unmount();
+  state.user = { role: "admin", role_details: managed, effective_permissions: ["hr.admin"], talent: undefined } as typeof state.user;
+  show(); expect(screen.getByRole("alert")).toHaveTextContent("Access denied"); expect(screen.queryByRole("heading", { name: "Pay" })).not.toBeInTheDocument();
 });

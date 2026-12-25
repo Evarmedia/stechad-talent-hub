@@ -16,6 +16,7 @@ import { Input } from "@stechad/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@stechad/ui/table";
 import { Textarea } from "@stechad/ui/textarea";
 import { useToast } from "@stechad/ui/hooks/use-toast";
+import { impliedPermission, permissionHints } from "../../../lib/permissions";
 import apiService from "@stechad/platform-client/apiService"; import { getErrorMessage } from "@stechad/platform-client/errors";
 import { Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -178,7 +179,7 @@ const AdminRoles = () => {
                   disabled={saving}
                 />
               </div>
-              <fieldset className="space-y-3" disabled={saving}><legend className="mb-2 text-sm font-medium">Role permissions</legend><p className="text-xs text-muted-foreground">Applies to everyone assigned this role. Individual grants remain additional.</p>{catalog.map((permission) => <label key={permission.permission_key} className="flex items-center gap-3 rounded-md border p-3"><Checkbox checked={form.permission_keys.includes(permission.permission_key)} onCheckedChange={(checked) => setForm((current) => ({ ...current, permission_keys: checked ? [...current.permission_keys, permission.permission_key] : current.permission_keys.filter((key) => key !== permission.permission_key) }))} /><span className="text-sm">{permission.name}</span></label>)}</fieldset>
+              <fieldset className="space-y-3" disabled={saving}><legend className="mb-2 text-sm font-medium">Role permissions</legend><p className="text-xs text-muted-foreground">Applies to everyone assigned this role. Individual grants remain additional.</p>{catalog.map((permission) => { const implied = impliedPermission(permission.permission_key, form.permission_keys), hint = implied ? "HR super admins always have this." : permissionHints[permission.permission_key]; return <label key={permission.permission_key} className="flex items-center gap-3 rounded-md border p-3"><Checkbox aria-describedby={hint ? `role-${permission.permission_key}` : undefined} disabled={implied} checked={implied || form.permission_keys.includes(permission.permission_key)} onCheckedChange={(checked) => setForm((current) => ({ ...current, permission_keys: checked ? [...current.permission_keys, permission.permission_key] : current.permission_keys.filter((key) => key !== permission.permission_key) }))} /><span className="text-sm">{permission.name}{hint && <span id={`role-${permission.permission_key}`} aria-hidden="true" className="block text-xs text-muted-foreground">{hint}</span>}</span></label>; })}</fieldset>
               <div className="flex gap-2">
                 <Button type="submit" className="flex-1" disabled={saving}>
                   {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
