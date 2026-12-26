@@ -29,7 +29,7 @@ type Call = { url: string; method: string; body: Record<string, unknown>; params
 let calls: Call[], application: WalletApplication, wallet: Wallet, fail: (call: Call) => { status: number; code: string; message: string } | undefined, before: (call: Call) => Promise<void> | void;
 const reloadStatus = vi.fn(), access: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: null };
 beforeEach(() => {
-  api.setToken("payroll"); api.setOrganization("a"); reloadStatus.mockClear(); localStorage.removeItem("payroll");
+  api.setToken("payroll"); api.setOrganization("a"); reloadStatus.mockClear();
   calls = []; application = structuredClone(empty); wallet = opened; fail = () => undefined; before = () => {};
   api.api.defaults.adapter = async config => {
     const form = config.data instanceof FormData ? config.data : undefined;
@@ -82,13 +82,15 @@ it("retries when the application can't be loaded", async () => {
 });
 
 // ---- Filling it in ----
-it("saves the company in kobo and moves on, and carries on where it was left", async () => {
-  const first = show(); await heading("Company");
+it("saves the company in kobo and moves on", async () => {
+  show(); await heading("Company");
   type("Legal name", " Lantern Foods Limited "); type("RC number", "RC1234567"); type("Tax ID (TIN)", "12345678-0001"); type("Company address", "4 Marina Road"); type(/^Expected pay a month/, "4,500,000");
   expect(step(/^Company/)).toHaveAccessibleName(/Not saved/); press("Save and continue");
   await waitFor(() => expect(screen.getByRole("heading", { name: "Director" })).toHaveFocus());
   expect(sent("put")[0].body).toMatchObject({ revision: 0, company: { legal_name: "Lantern Foods Limited", rc_number: "RC1234567", tin: "12345678-0001", address: "4 Marina Road", expected_payroll_minor: 450000000 }, director: { bvn: null, nin: null } });
-  first.unmount(); application.missing = application.missing.slice(5); show();
+});
+it("carries on where it was left", async () => {
+  application.missing = application.missing.slice(5); show();
   expect(await heading("Director")).toBeVisible(); expect(step(/^Company/)).toHaveAccessibleName(/Done/); expect(step(/^Director/)).toHaveAttribute("aria-current", "step");
 });
 it("checks what is typed before saving and goes to the first problem", async () => {
