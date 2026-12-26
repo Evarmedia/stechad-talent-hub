@@ -25,9 +25,29 @@ const fill = async (bank: string, number: string) => {
   fireEvent.change(screen.getByLabelText("Account number"), { target: { value: number } });
 };
 
-it.each([{ enabled: false }, { included: false }, { is_payee: false }])("is hidden, with no request, when the status is %o", (change) => {
-  const { container } = show(change);
+it("is hidden, with no request, for someone payroll doesn't pay", () => {
+  const { container } = show({ is_payee: false });
   expect(container).toBeEmptyDOMElement(); expect(calls).toEqual([]);
+});
+it.each([{ enabled: false }, { included: false }])("asks nobody for bank details when the status is %o", async (change) => {
+  const { container } = show(change);
+  expect(container).toBeEmptyDOMElement();
+  await waitFor(() => expect(calls).toEqual([expect.objectContaining({ url: "payroll/me/bank-account", method: "get" })]));
+  await new Promise(resolve => setTimeout(resolve)); expect(container).toBeEmptyDOMElement();
+});
+it("still shows a saved account and a waiting change while payroll is off, but changes neither", async () => {
+  details = { active, pending };
+  show({ enabled: false });
+  expect(await screen.findByText("0123456789")).toBeInTheDocument(); expect(screen.getByText("9876543210")).toBeInTheDocument();
+  expect(screen.getByText("Payroll is off, so you can't change this now.")).toBeInTheDocument();
+  expect(screen.queryByText(/A new request replaces/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+it("still lets someone change a saved account when payroll has left the plan", async () => {
+  details = { active, pending: null };
+  show({ included: false });
+  fireEvent.click(await screen.findByRole("button", { name: "Change bank details" }));
+  expect(await screen.findByRole("option", { name: "GTBank" })).toBeInTheDocument();
 });
 it("finds the account name after ten digits, then saves the first account", async () => {
   show();

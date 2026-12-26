@@ -24,6 +24,7 @@ it('shows viewers the switch, the Fairsure key and who changed it last, read-onl
   expect(screen.getByText('Key not set')).toBeInTheDocument(); expect(screen.getByText('Sandbox')).toBeInTheDocument();
   expect(screen.getByText('By Samira Bello')).toBeInTheDocument();
   expect(screen.getByText(/without a Fairsure key/)).toBeInTheDocument();
+  expect(screen.getByRole('list')).toHaveTextContent('Staff can still see their payslips and saved bank details, but not change them.');
 });
 it('turns on with real money only after the launch list and a reason', async () => {
   show('platform.payroll.manage');

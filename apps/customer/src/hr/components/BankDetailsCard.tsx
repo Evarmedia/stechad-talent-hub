@@ -53,21 +53,22 @@ function BankForm({ first, onSaved, onCancel }: { first: boolean; onSaved: (deta
   </form>;
 }
 
-// The person's own bank account for payroll, on their profile page. Hidden unless payroll is on, in the plan and pays them.
+// The person's own bank account for payroll, on their profile page. A saved account stays visible when payroll is off or
+// leaves the plan. Nobody is asked for one then, and it can't be changed while payroll is off.
 export default function BankDetailsCard() {
   const { data: status } = usePayroll();
-  const shown = Boolean(status?.enabled && status.included && status.is_payee);
+  const shown = Boolean(status?.is_payee), off = !status?.enabled;
   const remote = useRemoteData<BankDetails>(shown ? "payroll/me/bank-account" : null);
   const [saved, setSaved] = useState<BankDetails | null>(null), [editing, setEditing] = useState(false), [closed, setClosed] = useState(false);
-  if (!shown) return null;
   const details = saved || remote.data;
+  if (!shown || ((off || !status?.included) && !details?.active)) return null;
   // The button comes back with focus, so keyboard users stay where they were.
   const close = () => { setEditing(false); setClosed(true); };
   return <Card><CardHeader><CardTitle className="flex items-center gap-2"><Landmark aria-hidden="true" className="h-5 w-5" />Bank details</CardTitle><p className="text-sm text-muted-foreground">Where your pay goes. Only you and the people who run payroll can see this.</p></CardHeader><CardContent className="space-y-4">
     {!details ? remote.error ? <div role="alert" className="space-y-3 text-sm"><p>Could not load your bank details. {remote.error}</p><Button type="button" size="sm" variant="outline" onClick={remote.reload}>Try again</Button></div> : <p role="status" className="text-sm text-muted-foreground">Loading your bank details…</p> : <>
       {details.active && <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">{details.pending ? "Paid now" : "Your pay goes to"}</p><Details account={details.active} /></div>}
-      {details.pending && <div role="status" className="rounded-lg border border-amber-600/40 bg-amber-50 p-3"><p className="text-xs font-medium text-amber-800">Waiting for HR to approve</p><Details account={details.pending} /><p className="mt-2 text-sm">Asked {date(details.pending.requested_at)}. We email you when HR decides. A new request replaces this one.</p></div>}
-      {!details.active || editing ? <BankForm first={!details.active} onCancel={details.active ? close : undefined} onSaved={next => { setSaved(next); close(); }} />
+      {details.pending && <div role="status" className="rounded-lg border border-amber-600/40 bg-amber-50 p-3"><p className="text-xs font-medium text-amber-800">Waiting for HR to approve</p><Details account={details.pending} /><p className="mt-2 text-sm">Asked {date(details.pending.requested_at)}. We email you when HR decides.{!off && " A new request replaces this one."}</p></div>}
+      {off ? <p className="text-sm text-muted-foreground">Payroll is off, so you can't change this now.</p> : !details.active || editing ? <BankForm first={!details.active} onCancel={details.active ? close : undefined} onSaved={next => { setSaved(next); close(); }} />
         : <Button type="button" variant="outline" autoFocus={closed} onClick={() => setEditing(true)}>{details.pending ? "Ask for a different account" : "Change bank details"}</Button>}
     </>}
   </CardContent></Card>;
