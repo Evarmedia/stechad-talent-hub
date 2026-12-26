@@ -46,7 +46,7 @@ const NOT_THEIRS = ["PAYROLL_WALLET_NOT_FOUND", "ORGANIZATION_OWNER_REQUIRED"];
 
 // The wallet once it is open. It keeps working with payroll off or out of the plan, because the money is still the organization's.
 // With `organizationId` it is the owners' own door, which needs no HR access and also works while the organization is deactivated.
-// There it shows nothing at all unless there is an open wallet.
+// There it shows nothing at all unless there is an open wallet, or someone is waiting for one.
 export default function WalletDetails({ organizationId }: { organizationId?: string }) {
   const door = organizationId && `organizations/${encodeURIComponent(organizationId)}/payroll-wallet`, titleId = door ? "payroll-wallet" : "wallet-title", title = door ? "Payroll wallet" : "Wallet";
   const { data: status } = usePayroll();
@@ -58,17 +58,26 @@ export default function WalletDetails({ organizationId }: { organizationId?: str
     setTotal(data.total); const last = Math.max(1, Math.ceil(data.total / PAGE_SIZE)); setPage(current => Math.min(current, last));
   }, [data]);
   // An email or a refusal to close can lead straight here, before the wallet has been read.
-  const { hash } = useLocation(), found = Boolean(data);
-  useEffect(() => { if (found && door && hash === `#${titleId}`) document.getElementById(titleId)?.focus(); }, [found, door, hash, titleId]);
-  if (door && (data ? data.status === "closed" : !error || NOT_THEIRS.includes(code))) return null;
-  if (!data) return door ? <section aria-labelledby={titleId} className="space-y-3 text-sm"><h2 id={titleId} tabIndex={-1} className="font-semibold">{title}</h2><p role="alert" className="text-destructive">The payroll wallet could not be loaded. {error}</p><Button size="sm" variant="outline" onClick={reload}>Try again</Button></section>
+  const { hash } = useLocation(), linked = Boolean(door) && hash === `#${titleId}`;
+  // Reading it can take 20 seconds, so someone who expects a wallet, from a link or after an error, is told that it is on its way.
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { if (error) setFailed(true); }, [error]);
+  const hidden = Boolean(door) && (data ? data.status === "closed" : error ? NOT_THEIRS.includes(code) : !linked && !failed);
+  useEffect(() => { if (linked && !hidden) document.getElementById(titleId)?.focus(); }, [linked, hidden, titleId]);
+  if (hidden) return null;
+  const heading = <h2 id={titleId} tabIndex={-1} className="!mb-0 rounded-sm text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</h2>;
+  // Laid out like the open wallet below, so the heading stays the same element and keeps the focus when the wallet arrives.
+  if (!data) return door ? <section aria-labelledby={titleId} className="space-y-6">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap items-center gap-3">{heading}</div></div>
+    {error ? <div role="alert" className="space-y-3 text-sm"><p className="text-destructive">The payroll wallet could not be loaded. {error}</p><Button size="sm" variant="outline" onClick={() => { document.getElementById(titleId)?.focus(); reload(); }}>Try again</Button></div>
+      : <p role="status" className="text-sm text-muted-foreground">Loading the wallet…</p>}</section>
     : <ServerDataState embedded title={title} error={error} onRetry={reload} />;
   const { account, spending, transactions, deposit_charge: { rate_bp, cap_minor } } = data, frozen = data.status === "frozen", closed = data.status === "closed";
   const arrives = (sent: number) => naira(sent - Math.min(Math.round((sent * rate_bp) / 10000), cap_minor));
   const [small, large] = [2000000, 25000000];
   return <section aria-labelledby={titleId} aria-busy={loading} className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-3"><h2 id={titleId} tabIndex={-1} className="!mb-0 rounded-sm text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</h2><Badge variant="outline" className={frozen ? amber : closed ? "text-muted-foreground" : "border-emerald-600/40 text-emerald-700"}>{frozen ? "Frozen" : closed ? "Closed" : "Open"}</Badge></div>
+      <div className="flex flex-wrap items-center gap-3">{heading}<Badge variant="outline" className={frozen ? amber : closed ? "text-muted-foreground" : "border-emerald-600/40 text-emerald-700"}>{frozen ? "Frozen" : closed ? "Closed" : "Open"}</Badge></div>
       <Button size="sm" variant="outline" aria-disabled={loading} onClick={() => { if (!loading) reload(); }}><RefreshCw aria-hidden="true" className={loading ? "motion-safe:animate-spin" : ""} />{loading ? "Checking…" : "Check for new money"}</Button>
     </div>
     <span role="status" className="sr-only">{loading ? "Loading the wallet…" : ""}</span>
@@ -93,7 +102,7 @@ export default function WalletDetails({ organizationId }: { organizationId?: str
         <p className="max-w-prose text-sm text-muted-foreground">FairsurePay keeps about {rate_bp / 100}% of what you send, at most {naira(cap_minor)} each time. If you send {naira(small)}, about {arrives(small)} arrives. If you send {naira(large)}, about {arrives(large)} arrives.</p>
       </section>}
     </div>
-    {!closed && <Withdrawals path={door ? `${door}/withdrawals` : "payroll/withdrawals"} account={data.withdrawal_account} owners={Boolean(door)} canAsk={!frozen && Boolean(door || status?.can_prepare)} onSettled={() => void remote.refresh()} />}
+    {!closed && <Withdrawals path={door ? `${door}/withdrawals` : "payroll/withdrawals"} account={data.withdrawal_account} canAsk={!frozen && Boolean(door || status?.can_prepare)} onSettled={() => void remote.refresh()} />}
     <section aria-labelledby="wallet-history" className="space-y-3">
       <h3 id="wallet-history" className="font-semibold">Money in and out</h3>
       <div className={loading ? "opacity-60" : ""}>{!transactions ? <div className="flex flex-wrap items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground"><p>We couldn't read this list from FairsurePay just now.</p><Button size="sm" variant="outline" aria-disabled={loading} onClick={() => { if (!loading) reload(); }}>Try again</Button></div>

@@ -15,10 +15,10 @@ const opened: PayrollWallet = { status: "active", opened_at: null, frozen_at: nu
 const asked: Withdrawal = { id: "w1", status: "waiting", amount_minor: 5000000, fee_minor: null, account, asked_by: me, asked_at: "2026-12-26T09:00:00Z", approved_by: null, approved_at: null, settled_at: null, failure_reason: null, revision: 1 };
 const sending: Withdrawal = { ...asked, status: "sending", approved_by: tunde, approved_at: "2026-12-26T09:10:00Z", revision: 2 }, sent: Withdrawal = { ...sending, status: "succeeded", fee_minor: 5000, settled_at: "2026-12-26T09:12:00Z", revision: 3 };
 const both: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: { status: "active" } };
-let calls: Call[], wallet: PayrollWallet, rows: Withdrawal[], total: number | null, approval: Partial<WithdrawalApproval>, reply: (call: Call) => unknown, fail: (call: Call) => Refusal;
+let calls: Call[], wallet: PayrollWallet, rows: Withdrawal[], total: number | null, approval: Partial<WithdrawalApproval>, reply: (call: Call) => unknown, fail: (call: Call) => Refusal, wait: (call: Call) => Promise<void> | undefined; // wait: answers with things as they were when it was asked
 beforeEach(() => {
   api.setToken("payroll"); api.setOrganization("a"); vi.spyOn(notify, "success"); vi.spyOn(notify, "error");
-  calls = []; wallet = opened; rows = []; total = null; approval = {}; fail = () => undefined;
+  calls = []; wallet = opened; rows = []; total = null; approval = {}; fail = () => undefined; wait = () => undefined;
   reply = call => { if (call.url.endsWith("/approval-code")) return { email: "samira@example.test", expires_at: new Date(Date.now() + 600000).toISOString() }; rows = [call.url.endsWith("/approve") ? sending : call.url.endsWith("/cancel") ? { ...asked, status: "cancelled", revision: 2 } : asked, ...rows.filter(row => row.id !== "w1")]; return rows[0]; };
   api.api.defaults.adapter = async config => {
     const call = { url: (config.url || "").replace(/^\/+/, ""), method: config.method || "get", body: config.data ? JSON.parse(config.data) : {}, params: config.params || {} };
@@ -28,6 +28,7 @@ beforeEach(() => {
     const waiting = rows[0], page = Number(call.params.page), size = Number(call.params.size);
     const data = call.method !== "get" ? reply(call) : call.url.endsWith("/withdrawals") ? { withdrawals: rows.slice((page - 1) * size, page * size), total: total ?? rows.length }
       : call.url.endsWith("/approval") ? { withdrawal: waiting, fees_minor: 5000, total_minor: 5005000, balance_minor: 12050000, shortfall_minor: 0, blockers: [], may_approve: true, why_not: null, ...approval } : wallet;
+    await wait(call);
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };
 });
@@ -44,7 +45,7 @@ const amount = (dialog: HTMLElement, value: string) => fireEvent.change(within(d
 describe("asking", () => {
   it("says where the money goes, sends whole kobo and leaves it waiting for someone else", async () => {
     show(); expect(await screen.findByText(/^Money can only go back to your company bank account/)).toHaveTextContent("GTBank 0123456789, LANTERN FOODS LTD. To change it, contact STECHAD support.");
-    const dialog = await askFor(); expect(dialog).toHaveTextContent("GTBank 0123456789, LANTERN FOODS LTD. Someone else approves it"); amount(dialog, "50,000"); press("Ask for approval", dialog);
+    const dialog = await askFor(); expect(dialog).toHaveTextContent("GTBank 0123456789, LANTERN FOODS LTD. Someone else approves it with an emailed code before it is sent. An owner may do that alone only when nobody else can."); amount(dialog, "50,000"); press("Ask for approval", dialog);
     expect(await screen.findByRole("heading", { name: "Approve this withdrawal" })).toBeInTheDocument(); expect(posts()).toEqual([{ url: "payroll/withdrawals", body: { amount_minor: 5000000 } }]);
     expect(await list()).toHaveTextContent(/Waiting for approval.*GTBank •••• 6789.*Asked for by Samira Bello.*₦50,000\.00/); expect(screen.queryByRole("button", { name: "Withdraw money" })).not.toBeInTheDocument(); await waitFor(async () => expect(await heading()).toHaveFocus());
   });
@@ -79,6 +80,13 @@ describe("approving", () => {
     const balance = () => calls.filter(call => call.url === "payroll/wallet").length, before = balance(); rows = [sent]; wallet = { ...opened, balance_minor: 7045000 }; await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(await screen.findByText("₦70,450.00")).toBeInTheDocument(); expect(balance()).toBe(before + 1); expect(await list()).toHaveTextContent(/Sent.*sent .*2026.*₦50\.00 fee/); expect(notify.success).toHaveBeenLastCalledWith("₦50,000.00 was sent to your bank account.");
     const reads = calls.length; await act(() => vi.advanceTimersByTimeAsync(20000)); expect(calls).toHaveLength(reads); // it ended, so nothing asks any more
+  });
+  it("never offers to enter a code that was sent for an earlier withdrawal", async () => {
+    rows = [asked]; show(); press("Cancel", await code()); press("Cancel withdrawal"); press("Cancel withdrawal", await screen.findByRole("alertdialog", { name: "Cancel this withdrawal?" }));
+    await screen.findByRole("button", { name: "Withdraw money" }); reply = () => { rows = [{ ...asked, id: "w2", amount_minor: 100000 }, ...rows]; return rows[0]; }; const dialog = await askFor(); amount(dialog, "1000"); press("Ask for approval", dialog); // the new one starts at the same revision
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()); fail = call => call.url.endsWith("/approval-code") ? { status: 429, code: "CONFIRMATION_CODE_RECENT", message: "A code was just sent.", retry_at: new Date(Date.now() + 30000).toISOString() } : undefined;
+    const button = await screen.findByRole("button", { name: "Email me a code to approve" }); await waitFor(() => expect(button).toBeEnabled()); fireEvent.click(button);
+    expect(await screen.findByText(/^Your last code was for another withdrawal, so it doesn't work for this one\. You can ask for a new one in (30|29) seconds\.$/)).toBeInTheDocument(); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
   it("gives the shortfall and what is in the way, without a link to the page it is on", async () => {
     rows = [asked]; approval = { balance_minor: 4000000, shortfall_minor: 1005000, blockers: [{ code: "wallet_short", message: "The wallet is ₦10,050.00 short.", people: [] }] }; show();
@@ -133,6 +141,31 @@ describe("when an answer is lost", () => {
     rows = [{ ...asked, status: "cancelled", revision: 2 }]; fail = call => call.url.endsWith("/cancel") ? { status: 409, code: "PAYROLL_WRONG_STATUS", message: "x" } : undefined; press("Cancel withdrawal", dialog);
     expect(await screen.findByText("This withdrawal changed while you had it open.")).toBeInTheDocument(); expect(await list()).toHaveTextContent("Cancelled");
   });
+  it("isn't fooled by an older answer that comes last", async () => {
+    show(); fail = gone("/withdrawals"); const dialog = await ask(); let answer: () => void = () => {}; const held = new Promise<void>(resolve => { answer = resolve; });
+    wait = call => call.url.endsWith("/withdrawals") && call.method === "get" ? held : undefined; await after(5000); wait = () => undefined; fail = () => undefined; press("Ask for approval", dialog); // a check is still on its way
+    expect(await screen.findByRole("heading", { name: "Approve this withdrawal" })).toBeInTheDocument(); await after(100); await act(async () => answer());
+    expect(screen.getByRole("heading", { name: "Approve this withdrawal" })).toBeInTheDocument(); expect(screen.queryByText("Nothing has been withdrawn.")).not.toBeInTheDocument();
+  });
+  describe("to cancelling", () => {
+    const lose = async () => { rows = [asked]; show(); await screen.findByRole("heading", { name: "Approve this withdrawal" }); press("Cancel withdrawal"); const dialog = await screen.findByRole("alertdialog"); fail = gone("/cancel"); press("Cancel withdrawal", dialog); expect(await within(dialog).findByRole("alert")).toHaveTextContent("No answer came back, so this may have been cancelled."); return dialog; };
+    it("says it may have been cancelled, and closes once it was", async () => {
+      await lose(); await after(5000); expect(screen.getByRole("alertdialog")).toBeInTheDocument(); rows = [{ ...asked, status: "cancelled", revision: 2 }]; await after(5000);
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(); expect(await list()).toHaveTextContent("Cancelled"); expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument(); expect(notify.success).toHaveBeenCalledTimes(1); expect(notify.success).toHaveBeenCalledWith("Withdrawal cancelled."); await after(10); expect(await heading()).toHaveFocus();
+    });
+    it("keeps saying so after the dialog is closed, and doesn't call an approved one cancelled", async () => {
+      press("Keep it", await lose()); expect(screen.getByText("No answer came back, so this withdrawal may have been cancelled")).toBeInTheDocument(); rows = [sending]; await after(5000);
+      expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument(); expect(screen.getByText("This withdrawal changed while you had it open.")).toBeInTheDocument(); expect(await list()).toHaveTextContent("Being sent"); expect(notify.success).not.toHaveBeenCalled();
+    });
+  });
+  it("only says that the latest is shown once it is", async () => {
+    rows = [asked]; show(); await screen.findByRole("heading", { name: "Approve this withdrawal" }); press("Cancel withdrawal"); let answer: () => void = () => {}; const held = new Promise<void>(resolve => { answer = resolve; });
+    wait = call => call.url.endsWith("/withdrawals") ? held : undefined; fail = call => call.url.endsWith("/cancel") ? { status: 409, code: "PAYROLL_CHANGED", message: "x" } : undefined; press("Cancel withdrawal", await screen.findByRole("alertdialog"));
+    const box = (await screen.findByText("This withdrawal changed while you had it open.")).parentElement; expect(box).toHaveTextContent("Loading the latest…"); expect(box).not.toHaveTextContent("The latest is shown now");
+    await act(async () => answer()); expect(box).toHaveTextContent("The latest is shown now.");
+    press("Cancel withdrawal"); fail = call => call.url.endsWith("/cancel") ? { status: 409, code: "PAYROLL_CHANGED", message: "x" } : call.url.endsWith("/withdrawals") ? { status: 500, code: "SERVER_ERROR", message: "Server unavailable" } : undefined; press("Cancel withdrawal", await screen.findByRole("alertdialog"));
+    expect((await screen.findByText("The latest could not be loaded.")).parentElement).not.toHaveTextContent("The latest is shown now");
+  });
 });
 
 describe("the list", () => {
@@ -157,13 +190,28 @@ describe("the list", () => {
 
 describe("the owners' own door", () => {
   it("does everything through the organization, without HR access", async () => {
-    showToOwner("#payroll-wallet"); expect(await screen.findByRole("heading", { name: "Payroll wallet" })).toHaveFocus(); const dialog = await askFor(); expect(dialog).toHaveTextContent("Another owner approves it with an emailed code. If you are the only owner, you do that yourself."); amount(dialog, "50000"); press("Ask for approval", dialog);
+    showToOwner("#payroll-wallet"); expect(await screen.findByRole("heading", { name: "Payroll wallet" })).toHaveFocus(); const dialog = await askFor(); expect(dialog).toHaveTextContent("Someone else approves it with an emailed code before it is sent. An owner may do that alone only when nobody else can."); amount(dialog, "50000"); press("Ask for approval", dialog);
     await screen.findByRole("heading", { name: "Approve this withdrawal" }); await screen.findByLabelText("What leaves the wallet"); expect(calls.every(call => call.url.startsWith("organizations/o1/payroll-wallet"))).toBe(true); expect(posts()).toEqual([{ url: "organizations/o1/payroll-wallet/withdrawals", body: { amount_minor: 5000000 } }]);
+  });
+  it("shows the server's reason when someone else can approve, also to the only owner", async () => {
+    rows = [asked]; approval = { may_approve: false, why_not: { code: "PAYROLL_OWN_WITHDRAWAL", message: "You asked for this withdrawal, so someone else must approve it" } }; showToOwner();
+    expect(await screen.findByText("You asked for this withdrawal, so someone else must approve it")).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /to approve$/ })).not.toBeInTheDocument(); expect(screen.getByRole("button", { name: "Cancel withdrawal" })).toBeInTheDocument();
   });
   it.each([["no wallet", { status: 404, code: "PAYROLL_WALLET_NOT_FOUND", message: "x" }], ["someone who isn't an owner", { status: 403, code: "ORGANIZATION_OWNER_REQUIRED", message: "x" }]])("shows nothing for %s", async (_, refusal) => {
     fail = () => refusal; const { container } = showToOwner("#payroll-wallet"); await waitFor(() => expect(calls).toHaveLength(1)); await act(async () => {}); expect(container).toBeEmptyDOMElement();
   });
   it("shows nothing for a closed wallet", async () => { wallet = { ...opened, status: "closed" }; const { container } = showToOwner(); await waitFor(() => expect(calls).toHaveLength(1)); await act(async () => {}); expect(container).toBeEmptyDOMElement(); });
+  it("says that the wallet is on its way to someone who followed a link to it, and keeps their place when it arrives", async () => {
+    let answer: () => void = () => {}; const held = new Promise<void>(resolve => { answer = resolve; }); wait = call => call.url.endsWith("/payroll-wallet") ? held : undefined;
+    const quiet = showToOwner(); await act(async () => {}); expect(quiet.container).toBeEmptyDOMElement(); quiet.unmount(); // nobody asked for it, and there may be none
+    showToOwner("#payroll-wallet"); expect(screen.getByRole("heading", { name: "Payroll wallet" })).toHaveFocus(); expect(screen.getByText("Loading the wallet…")).toBeInTheDocument();
+    await act(async () => answer()); expect(await screen.findByText("₦120,500.00")).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "Payroll wallet" })).toHaveFocus();
+  });
+  it("stays in sight, with the focus, while it is tried again", async () => {
+    fail = () => ({ status: 500, code: "SERVER_ERROR", message: "Server unavailable" }); showToOwner(); await screen.findByRole("alert"); let answer: () => void = () => {}; const held = new Promise<void>(resolve => { answer = resolve; });
+    fail = () => undefined; wait = () => held; press("Try again"); expect(await screen.findByText("Loading the wallet…")).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "Payroll wallet" })).toHaveFocus();
+    await act(async () => answer()); expect(await screen.findByText("₦120,500.00")).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "Payroll wallet" })).toHaveFocus();
+  });
   it("never hides money behind a failed request", async () => {
     fail = () => ({ status: 500, code: "SERVER_ERROR", message: "Server unavailable" }); showToOwner(); expect(await screen.findByRole("alert")).toHaveTextContent("The payroll wallet could not be loaded. Server unavailable");
     fail = () => undefined; press("Try again"); expect(await screen.findByText("₦120,500.00")).toBeInTheDocument();

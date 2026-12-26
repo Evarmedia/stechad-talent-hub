@@ -10,7 +10,7 @@ import OrganizationBoundary from '../components/OrganizationBoundary';
 import OrganizationSettings from '../workspace/OrganizationSettings';
 
 const KORA = { organization_id: 'a', name: 'Kora Studio', slug: 'kora-studio', membership_role: 'owner' };
-let status = 'active', codeRecent = false, wallet: object | null = null, refusal: { code: string; message: string } | null = null;
+let status = 'active', codeRecent = false, wallet: object | null = null, refusal: { code: string; message: string; at?: string } | null = null;
 const LUMA = { organization_id: 'b', name: 'Luma', slug: 'luma', status: 'active', membership_role: 'owner' };
 let others: object[] = [];
 const funded = { status: 'active', opened_at: null, frozen_at: null, account: { bank_name: 'Fairmoney MFB', account_number: '5012344471' }, tier: null, live: true, balance_minor: 12050000, spending: { restricted: false, limit_minor: null, explanation: null }, deposit_charge: { rate_bp: 100, cap_minor: 30000 }, transactions: [], total: 0, withdrawal_account: { bank_name: 'GTBank', account_number: '0123456789', account_name: 'KORA STUDIO LTD' } };
@@ -23,7 +23,7 @@ beforeEach(() => {
     const url = String(config.url).replace(/^\/+/, '');
     if (config.method === 'post') {
       posts.push({ url, data: JSON.parse(String(config.data || '{}')) });
-      if (refusal && /(deactivate|delete)$/.test(url)) return refuse(config, 409, refusal);
+      if (refusal && (refusal.at ? url.endsWith(refusal.at) : /(deactivate|delete)$/.test(url))) return refuse(config, 409, refusal);
       if (url.endsWith('/deactivate')) status = 'deactivated';
       if (url.endsWith('/deletion-code') && codeRecent) return Promise.reject(Object.assign(new Error('Too soon'), { config, response: { config, status: 429, statusText: 'Too Many Requests', headers: {}, data: { success: false, message: 'A code was just sent. Wait a minute before asking for another.', code: 'CONFIRMATION_CODE_RECENT', retry_at: new Date(Date.now() + 40_000).toISOString() } } }));
       if (url.endsWith('/deletion-code')) return reply(config, { expires_at: '2026-12-19T10:10:00Z', email: 'ada@example.test' });
@@ -131,6 +131,7 @@ it('opens the wallet a link names, also of a deactivated organization that is no
   // An organization that isn't theirs changes nothing, and their own wallet isn't presented as the one the link meant.
   cleanup(); api.setOrganization('b'); show('/organization/settings?organization=x#payroll-wallet');
   expect(await screen.findByText('Organization code: luma')).toBeInTheDocument(); expect(await walletHeading()).not.toHaveFocus(); expect(api.getOrganization()).toBe('b');
+  expect(await screen.findByText("That link is for an organization you can't open with this account.")).toBeInTheDocument();
 });
 it.each([
   ['PAYROLL_PAYMENTS_UNFINISHED', 'A payroll payment of this organization is still being made. Wait until it is done, then try again.'],
@@ -153,4 +154,17 @@ it('keeps the emailed code when deleting is refused because of the wallet', asyn
   const field = await screen.findByLabelText('Confirmation code'); fireEvent.change(field, { target: { value: '123456' } }); fireEvent.click(screen.getByRole('button', { name: 'Delete organization' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Withdraw it to your company account first.'); expect(field).toHaveValue('123456');
   fireEvent.click(screen.getByRole('button', { name: 'Go to the payroll wallet' })); await waitFor(async () => expect(await walletHeading()).toHaveFocus());
+});
+it('says that the wallet is not empty before a code is emailed, and leads there', async () => {
+  wallet = funded; status = 'deactivated'; refusal = { code: 'PAYROLL_WALLET_NOT_EMPTY', message: 'The payroll wallet still holds money. Withdraw it to your company account first.', at: '/deletion-code' }; show(); await walletHeading();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete organization' })); const phrase = screen.getByRole('alertdialog');
+  fireEvent.change(within(phrase).getByLabelText(/To confirm, type/), { target: { value: 'delete kora-studio' } }); fireEvent.click(within(phrase).getByRole('button', { name: 'Email me a code' }));
+  expect(await within(phrase).findByRole('alert')).toHaveTextContent('Withdraw it to your company account first.'); expect(screen.queryByLabelText('Confirmation code')).not.toBeInTheDocument(); expect(within(phrase).getByLabelText(/To confirm, type/)).toHaveValue('delete kora-studio');
+  fireEvent.click(within(phrase).getByRole('button', { name: 'Go to the payroll wallet' })); await waitFor(async () => expect(await walletHeading()).toHaveFocus());
+});
+it('drops the way to the wallet once a new try gets the code', async () => {
+  wallet = funded; status = 'deactivated'; refusal = { code: 'PAYROLL_PROVIDER_UNAVAILABLE', message: 'Try again in a minute.', at: '/deletion-code' }; show(); await walletHeading();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete organization' })); fireEvent.change(screen.getByLabelText(/To confirm, type/), { target: { value: 'delete kora-studio' } }); fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(await screen.findByRole('button', { name: 'Go to the payroll wallet' })).toBeInTheDocument(); refusal = null; fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(await screen.findByLabelText('Confirmation code')).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Go to the payroll wallet' })).not.toBeInTheDocument();
 });

@@ -32,8 +32,7 @@ export default function DeactivatedOrganization({ organization, others, onSelect
   const wallet = useWalletRefusal(() => setDeleting(null));
   const base = `organizations/${encodeURIComponent(organization.organization_id)}`;
   const requestCode = async (confirmation: string) => {
-    const result = await api.post(`${base}/deletion-code`, { confirmation });
-    const data = result.data as CodeSent;
+    const { data } = await wallet.watch(api.post(`${base}/deletion-code`, { confirmation })) as { data: CodeSent };
     setSent({ confirmation, email: data.email, expiresAt: data.expires_at });
   };
   // From the phrase step: a code sent less than a minute ago still works, so go on to enter it.
@@ -102,9 +101,9 @@ export default function DeactivatedOrganization({ organization, others, onSelect
         'Until then, only STECHAD support can restore it. Its address and join code are never reused.',
       ]}
       phrase={`delete ${organization.slug}`}
-      action="Email me a code" busyAction="Sending code…"
+      action="Email me a code" busyAction="Sending code…" returnFocus={wallet.returnFocus}
       onConfirm={startCode}
-      onClose={() => setDeleting((step) => (step === 'phrase' ? null : step))} />}
+      onClose={() => setDeleting((step) => (step === 'phrase' ? null : step))}>{wallet.way}</TypedConfirmDialog>}
     {deleting === 'code' && sent && <CodeConfirmDialog
       title={`Delete ${organization.name}`}
       description={`We emailed a six-digit code to ${sent.email || 'your email address'}. Enter it to delete ${organization.name}.`}

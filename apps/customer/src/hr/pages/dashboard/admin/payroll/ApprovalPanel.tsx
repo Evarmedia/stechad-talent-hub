@@ -11,8 +11,8 @@ import LostAnswer from "./LostAnswer";
 import type { ApprovalAnswer, Blocker } from "./types";
 import { noAnswer, useLeaveTo, useLookAgain } from "./useLookAgain";
 
-// The last code this person asked for. It works only for the version of the thing it was asked for, and only if the email went out.
-export type LastCode = { revision: number; emailed: boolean; email?: string; expiresAt?: string };
+// The last code this person asked for. It works only for the thing (its `path`) and version it was asked for, and only if the email went out.
+export type LastCode = { path: string; revision: number; emailed: boolean; email?: string; expiresAt?: string };
 type Failure = { status?: number; code?: string; retry_at?: string; blockers?: Blocker[] } | null;
 type Props<Answer, Approved> = {
   path: string; revision: number; thing: "payroll" | "withdrawal";
@@ -51,9 +51,9 @@ export default function ApprovalPanel<Answer extends ApprovalAnswer, Approved>({
   const request = async () => {
     try {
       const { data: sent } = await api.post(`${path}/approval-code`, { revision });
-      lastCode.current = { revision, emailed: true, email: sent.email, expiresAt: sent.expires_at };
+      lastCode.current = { path, revision, emailed: true, email: sent.email, expiresAt: sent.expires_at };
       setDialog({ email: sent.email, expiresAt: sent.expires_at }); clear(); // still waiting, and any earlier code is dead
-    } catch (cause) { if ((cause as Failure)?.code === "EMAIL_UNAVAILABLE") lastCode.current = { revision, emailed: false }; throw cause; }
+    } catch (cause) { if ((cause as Failure)?.code === "EMAIL_UNAVAILABLE") lastCode.current = { path, revision, emailed: false }; throw cause; }
   };
   const movedOn = (cause: unknown) => {
     const code = (cause as Failure)?.code;
@@ -69,10 +69,10 @@ export default function ApprovalPanel<Answer extends ApprovalAnswer, Approved>({
     catch (cause) {
       const { code, retry_at } = (cause || {}) as NonNullable<Failure>, last = lastCode.current;
       if (code === "CONFIRMATION_CODE_RECENT" && retry_at) {
-        const works = !last || (last.emailed && last.revision === revision);
+        const works = !last || (last.emailed && last.path === path && last.revision === revision);
         // A code sent less than a minute ago still works, so go on to enter it.
         if (works) setDialog({ email: last?.email, expiresAt: last?.expiresAt, resendAt: Date.parse(retry_at) });
-        else setFailed(`${last.emailed ? `This ${thing} changed after your last code was sent, so that code no longer works.` : "Your last code could not be emailed."} You can ask for a new one in ${Math.max(1, Math.ceil((Date.parse(retry_at) - Date.now()) / 1000))} seconds.`);
+        else setFailed(`${last.emailed ? last.path !== path ? `Your last code was for another ${thing}, so it doesn't work for this one.` : `This ${thing} changed after your last code was sent, so that code no longer works.` : "Your last code could not be emailed."} You can ask for a new one in ${Math.max(1, Math.ceil((Date.parse(retry_at) - Date.now()) / 1000))} seconds.`);
       } else if (!movedOn(cause)) setFailed(getErrorMessage(cause));
     } finally { setAsking(false); }
   };

@@ -22,6 +22,7 @@ import { noAnswer, useLookAgain } from "./useLookAgain";
 type Page = { withdrawals: Withdrawal[]; total: number };
 const PAGE_SIZE = 10, FOLLOW_MS = 5000;
 const MIN_MINOR = 100, MAX_MINOR = 100_000_000; // one transfer carries at most ₦1,000,000
+const CHANGED = "This withdrawal changed while you had it open."; // not that nothing was done: an earlier try may have worked without its answer reaching us
 const amber = "border-amber-600/40 text-amber-700";
 const labels: Record<Withdrawal["status"], [string, string]> = {
   waiting: ["Waiting for approval", amber], sending: ["Being sent", amber], succeeded: ["Sent", "border-emerald-600/40 text-emerald-700"],
@@ -29,7 +30,7 @@ const labels: Record<Withdrawal["status"], [string, string]> = {
 };
 const ends: Partial<Record<Withdrawal["status"], string>> = { succeeded: "sent", failed: "failed", cancelled: "cancelled" };
 
-function AskDialog({ path, account, owners, onAsked, onRefused, onClose }: { path: string; account: Account; owners: boolean; onAsked: (withdrawal: Withdrawal) => void; onRefused: (unsure: boolean) => void; onClose: () => void }) {
+function AskDialog({ path, account, onAsked, onRefused, onClose }: { path: string; account: Account; onAsked: (withdrawal: Withdrawal) => void; onRefused: (unsure: boolean) => void; onClose: () => void }) {
   const [how, setHow] = useState("amount"), [amount, setAmount] = useState(""), [wrong, setWrong] = useState("");
   const minor = toMinor(amount, MAX_MINOR), all = how === "everything";
   const validate = () => {
@@ -46,7 +47,7 @@ function AskDialog({ path, account, owners, onAsked, onRefused, onClose }: { pat
     }
   };
   return <ReasonDialog title="Withdraw money" requireReason={false} variant="default" action="Ask for approval" validate={validate} onConfirm={ask} onClose={onClose}
-    description={`It goes to your company bank account: ${account.bank_name} ${account.account_number}, ${account.account_name}. ${owners ? "Another owner approves it with an emailed code. If you are the only owner, you do that yourself." : "Someone else approves it with an emailed code before it is sent."}`}>
+    description={`It goes to your company bank account: ${account.bank_name} ${account.account_number}, ${account.account_name}. Someone else approves it with an emailed code before it is sent. An owner may do that alone only when nobody else can.`}>
     <RadioGroup aria-label="How much to withdraw" value={how} onValueChange={value => { setHow(value); setWrong(""); }}>
       <div className="flex items-center gap-2"><RadioGroupItem id="withdraw-some" value="amount" /><Label htmlFor="withdraw-some">An amount</Label></div>
       <div className="flex items-start gap-2"><RadioGroupItem id="withdraw-all" className="mt-1" value="everything" aria-describedby="withdraw-all-note" /><div className="space-y-1"><Label htmlFor="withdraw-all">Everything in the wallet</Label><p id="withdraw-all-note" className="text-xs text-muted-foreground">The balance less FairsurePay's fee, at most ₦1,000,000 at a time.</p></div></div>
@@ -65,9 +66,9 @@ const Row = ({ row }: { row: Withdrawal }) => {
   </li>;
 };
 
-type Props = { path: string; account: Account; owners: boolean; canAsk: boolean; onSettled: () => void }; // onSettled: the balance has moved
+type Props = { path: string; account: Account; canAsk: boolean; onSettled: () => void }; // onSettled: the balance has moved
 // Money from the wallet back to the company bank account: one person asks, a second approves.
-export default function Withdrawals({ path, account, owners, canAsk, onSettled }: Props) {
+export default function Withdrawals({ path, account, canAsk, onSettled }: Props) {
   const [page, setPage] = useState(1), [saved, setSaved] = useState<{ row: Withdrawal; before: Page | null } | null>(null), [movedOn, setMovedOn] = useState("");
   const [layer, setLayer] = useState<"ask" | Withdrawal | null>(null); // a withdrawal here is the one to cancel
   // The first page is always read: only one can be unfinished, so it is the newest.
@@ -88,9 +89,17 @@ export default function Withdrawals({ path, account, owners, canAsk, onSettled }
     if (id && unfinished.current === id && (status === "succeeded" || status === "failed")) settle.current();
     unfinished.current = id && (status === "waiting" || status === "sending") ? id : null;
   }, [id, status]);
-  // Asked for without an answer: it was, once there is a newer one than before.
-  const { checks, look, clear } = useLookAgain(first.refresh), before = useRef<string>(), found = checks !== null && id !== before.current;
-  useEffect(() => { if (found) { clear(); setLayer(now => now === "ask" ? null : now); if (waiting) notify.success(`${money(waiting.amount_minor)} is waiting for approval.`); } }, [found, clear, waiting]);
+  // Asked for or cancelled without an answer. `id` is the newest one then: it was asked for once there is a newer one, and cancelled or
+  // approved once that one no longer waits.
+  const { checks, look, clear } = useLookAgain(first.refresh), [lost, setLost] = useState<{ done: "asked for" | "cancelled"; id?: string }>({ done: "asked for" });
+  const found = checks !== null && (lost.done === "asked for" ? id : waiting?.id) !== lost.id;
+  const report = useRef(() => {});
+  useEffect(() => { report.current = () => {
+    if (lost.done === "asked for") { if (waiting) notify.success(`${money(waiting.amount_minor)} is waiting for approval.`); }
+    else if (newest.find(row => row.id === lost.id)?.status === "cancelled") notify.success("Withdrawal cancelled."); else setMovedOn(CHANGED);
+  }; });
+  useEffect(() => { if (found) { clear(); setLayer(null); report.current(); } }, [found, clear]);
+  const unsure = (done: typeof lost.done, id?: string) => { setLost({ done, id }); look(); };
   // Asking and cancelling take away the button that opened the dialog, so focus goes to the heading.
   useEffect(() => {
     if (layer || !opener.current) return;
@@ -104,22 +113,23 @@ export default function Withdrawals({ path, account, owners, canAsk, onSettled }
   const cancel = async ({ id, revision }: Withdrawal) => {
     try { save((await api.post(`${path}/${id}/cancel`, { revision })).data, "Withdrawal cancelled."); }
     catch (cause) {
-      void first.refresh();
-      if (!["PAYROLL_CHANGED", "PAYROLL_WRONG_STATUS"].includes((cause as { code?: string } | null)?.code || "")) throw cause;
-      setMovedOn("This withdrawal changed while you had it open."); // not that nothing was cancelled: an earlier try may have worked without its answer reaching us
+      if (noAnswer(cause)) { unsure("cancelled", id); throw new Error("No answer came back, so this may have been cancelled. If it was, this closes by itself in a minute or two. If it doesn't, close it and check again."); }
+      clear();
+      if (!["PAYROLL_CHANGED", "PAYROLL_WRONG_STATUS"].includes((cause as { code?: string } | null)?.code || "")) { void first.refresh(); throw cause; }
+      setMovedOn(CHANGED); first.reload();
     }
   };
   const list = page > 1 ? other : first, rows = page > 1 ? other.data?.withdrawals : first.data && newest, total = first.data?.total || 0;
   return <>
-    {movedOn && <div role="alert" className={amberBox}><p className="font-medium">{movedOn}</p><p>The latest is shown now. Check it before you do anything else.</p></div>}
-    {checks !== null && <LostAnswer what="your withdrawal" done="asked for" checks={checks} heading={heading} onCheck={look} />}
+    {movedOn && <div role="alert" className={amberBox}><p className="font-medium">{movedOn}</p><p>{first.loading ? "Loading the latest…" : first.error ? "The latest could not be loaded." : "The latest is shown now. Check it before you do anything else."}</p></div>}
+    {checks !== null && <LostAnswer what={lost.done === "asked for" ? "your withdrawal" : "this withdrawal"} done={lost.done} checks={checks} heading={heading} onCheck={look} />}
     {waiting && <ApprovalPanel<WithdrawalApproval, Withdrawal> key={`${waiting.id}:${waiting.revision}`} path={`${path}/${waiting.id}`} revision={waiting.revision} thing="withdrawal" title="Approve this withdrawal"
       asked={`${whoName(waiting.asked_by)} asked to withdraw ${money(waiting.amount_minor)}, ${date(waiting.asked_at)}.`} meaning="No money leaves the wallet until this is approved."
       describe={({ withdrawal: { revision, amount_minor, account: to } }) => ({
         revision, sends: true, line: { label: `To ${to.bank_name} ${to.account_number}, ${to.account_name}`, amount: amount_minor }, left: "Left in the wallet",
         confirm: { title: "Approve this withdrawal", description: `It goes to ${to.bank_name} ${to.account_number}, ${to.account_name}, as soon as you confirm, and STECHAD can't call it back.`, action: `Send ${money(amount_minor)}` },
       })}
-      ready={!first.loading && !first.error} lastCode={lastCode} heading={heading} onApproved={now => save(now, "Withdrawal approved.")} onMoved={(why = "") => { setMovedOn(why); void first.refresh(); }} onRefresh={first.refresh} />}
+      ready={!first.loading && !first.error} lastCode={lastCode} heading={heading} onApproved={now => save(now, "Withdrawal approved.")} onMoved={(why = "") => { setMovedOn(why); first.reload(); }} onRefresh={first.refresh} />}
     <section aria-labelledby="wallet-withdrawals" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1"><h3 ref={heading} id="wallet-withdrawals" tabIndex={-1} className="rounded-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Withdrawals</h3>
@@ -133,7 +143,7 @@ export default function Withdrawals({ path, account, owners, canAsk, onSettled }
           : <ul aria-label="Withdrawals" className="divide-y rounded-lg border">{rows.map(row => <Row key={row.id} row={row} />)}</ul>}
       {total > PAGE_SIZE && <RecordPagination page={page} onChange={setPage} pagination={{ currentPage: page, totalPages: Math.ceil(total / PAGE_SIZE), totalItems: total }} />}
     </section>
-    {layer === "ask" && <AskDialog path={path} account={account} owners={owners} onAsked={withdrawal => save(withdrawal, `${money(withdrawal.amount_minor)} is waiting for approval.`)} onRefused={unsure => { if (unsure) { before.current = id; look(); } else { clear(); void first.refresh(); } }} onClose={() => setLayer(null)} />}
+    {layer === "ask" && <AskDialog path={path} account={account} onAsked={withdrawal => save(withdrawal, `${money(withdrawal.amount_minor)} is waiting for approval.`)} onRefused={lost => { if (lost) unsure("asked for", id); else { clear(); void first.refresh(); } }} onClose={() => setLayer(null)} />}
     {layer && layer !== "ask" && <ReasonDialog title="Cancel this withdrawal?" requireReason={false} action="Cancel withdrawal" dismiss="Keep it" onConfirm={() => cancel(layer)} onClose={() => setLayer(null)} description={`${money(layer.amount_minor)} stays in the wallet. You can ask for a new withdrawal later.`} />}
   </>;
 }

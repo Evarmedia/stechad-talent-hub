@@ -6,6 +6,7 @@ import { useAuthContext } from "../hooks/useAuthContext";
 import { ADD_ORGANIZATION_PATH } from "../lib/organizationPaths";
 import { Button } from "@stechad/ui/button";
 import LoadingScreen from "@stechad/ui/LoadingScreen";
+import { notify } from "@stechad/ui/sonner";
 import { LeavePoolButton, type PoolOrganization } from "../talentPage/LeavePool";
 import DeactivatedOrganization from "../dangerZone/DeactivatedOrganization";
 
@@ -60,6 +61,7 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
   useEffect(() => {
     if (!wanted) return;
     const theirs = organizations?.some((org) => org.organization_id === wanted);
+    if (!theirs) notify.info("That link is for an organization you can't open with this account.");
     navigate({ pathname, hash: theirs ? hash : "" }, { replace: true });
     if (theirs && wanted !== activeOrganizationId) void selectOrganization(wanted);
   }, [wanted, organizations, activeOrganizationId, pathname, hash, navigate, selectOrganization]);

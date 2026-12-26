@@ -9,19 +9,20 @@ export type FoundAccount = { bank_code: string; account_number: string; account_
 
 // A Nigerian bank account: a bank, ten digits, and the bank's own name for it. `path` is the API that knows the banks, and `about`
 // goes along with each look-up. `onFound` gets the account once the bank has named it, and null again as soon as something changes.
-export default function BankAccountFields({ path, about, choose = 'Choose the bank', autoFocus, disabled, onFound, onTyped }: {
+export default function BankAccountFields({ path, about, choose = 'Choose the bank', autoFocus, disabled, onFound, onTyped, onRefused }: {
   path: string; about?: { organization_id: string }; choose?: string; autoFocus?: boolean; disabled?: boolean;
   onFound: (account: FoundAccount | null) => void; onTyped?: (typed: boolean) => void; // onTyped: whether something is filled in
+  onRefused?: (cause: unknown) => void; // the list or a look-up failed, for a page that has to do more than show it
 }) {
   const [banks, setBanks] = useState<{ code: string; name: string }[] | null>(null), [unlisted, setUnlisted] = useState(''), [asked, setAsked] = useState(0);
   const [bank, setBank] = useState(''), [number, setNumber] = useState('');
   const [name, setName] = useState(''), [lookup, setLookup] = useState(''), [again, setAgain] = useState(0);
   const complete = Boolean(bank) && number.length === 10, typed = Boolean(bank || number);
-  const latest = useRef({ about, onFound });
-  useEffect(() => { latest.current = { about, onFound }; });
+  const latest = useRef({ about, onFound, onRefused });
+  useEffect(() => { latest.current = { about, onFound, onRefused }; });
   useEffect(() => {
     let current = true; setUnlisted('');
-    void api.get(`${path}/banks`).then(response => { if (current) setBanks(response.data); }).catch(cause => { if (current) setUnlisted(getErrorMessage(cause)); });
+    void api.get(`${path}/banks`).then(response => { if (current) setBanks(response.data); }).catch(cause => { if (current) { setUnlisted(getErrorMessage(cause)); latest.current.onRefused?.(cause); } });
     return () => { current = false; };
   }, [path, asked]);
   useEffect(() => { onTyped?.(typed); return () => onTyped?.(false); }, [onTyped, typed]);
@@ -33,7 +34,7 @@ export default function BankAccountFields({ path, about, choose = 'Choose the ba
     // A short wait, because lookups are limited to 10 a minute and arrow keys step through every bank.
     const timer = setTimeout(() => void api.post(`${path}/bank-lookup`, { ...account, ...latest.current.about })
       .then(response => { if (current) { setName(response.data.account_name); latest.current.onFound({ ...account, ...response.data }); } })
-      .catch(cause => { if (current) setLookup(getErrorMessage(cause)); }), 400);
+      .catch(cause => { if (current) { setLookup(getErrorMessage(cause)); latest.current.onRefused?.(cause); } }), 400);
     return () => { current = false; clearTimeout(timer); };
   }, [path, complete, bank, number, again]);
   if (unlisted) return <div role="alert" className="space-y-3 text-sm"><p>Could not load the list of banks. {unlisted}</p><Button type="button" size="sm" variant="outline" onClick={() => setAsked(value => value + 1)}>Try again</Button></div>;

@@ -24,12 +24,12 @@ export const WalletBadge = ({ status }: { status: WalletStatus }) => <Badge vari
 type Action = 'freeze' | 'unfreeze';
 
 // The only account an organization can withdraw to. It never changes it itself, so STECHAD does after checking who asked.
-function AccountDialog({ row, onChange, onClose }: { row: WalletRow; onChange: (account: FoundAccount, reason: string) => Promise<void>; onClose: () => void }) {
+function AccountDialog({ row, onChange, onRefused, onClose }: { row: WalletRow; onRefused: (cause: unknown) => void; onChange: (account: FoundAccount, reason: string) => Promise<void>; onClose: () => void }) {
   const [found, setFound] = useState<FoundAccount | null>(null), [missing, setMissing] = useState(false), { withdrawal_account: now, organization, legal_name } = row;
   return <ReasonDialog title={`Change the company bank account of ${organization.name}`} action="Change bank account" variant="default" onClose={onClose} onConfirm={reason => onChange(found!, reason)}
     validate={() => { setMissing(!found); return Boolean(found); }} description="Money withdrawn from the wallet goes to this account and nowhere else. The owners are told that it changed. The reason stays with STECHAD.">
     <dl className="space-y-1 text-sm"><div><dt className="inline text-muted-foreground">Now: </dt><dd className="inline break-words">{now ? `${now.bank_name} ${now.account_number}, ${now.account_name}` : 'None'}</dd></div><div><dt className="inline text-muted-foreground">Legal name: </dt><dd className="inline break-words">{legal_name || 'Not known'}</dd></div></dl>
-    <BankAccountFields path="platform/payroll" about={{ organization_id: organization.organization_id }} onFound={account => { setFound(account); setMissing(false); }} />
+    <BankAccountFields path="platform/payroll" about={{ organization_id: organization.organization_id }} onRefused={onRefused} onFound={account => { setFound(account); setMissing(false); }} />
     {found?.name_differs && <p role="alert" className="rounded-lg border border-amber-600/40 bg-amber-50 p-3 text-sm">This name isn't the legal name, {legal_name}. Only go on if you are sure that the account belongs to the company.</p>}
     {missing && <p role="alert" className="text-sm text-destructive">Fill in the bank and account number, and wait for the account name.</p>}
   </ReasonDialog>;
@@ -83,7 +83,7 @@ export default function PayrollWallets({ state, onState, canManage, onAuthorizat
         <p role="status" className="text-amber-800 empty:hidden">{note?.id === id ? note.text : ''}</p>
       </li>;
     })}
-    {moving && <AccountDialog row={moving} onChange={(account, reason) => changeAccount(moving, account, reason)} onClose={() => setMoving(null)} />}
+    {moving && <AccountDialog row={moving} onChange={(account, reason) => changeAccount(moving, account, reason)} onRefused={cause => { if (isAuthorizationChange(cause)) onAuthorizationChanged(); }} onClose={() => setMoving(null)} />}
     {asking && <ReasonDialog title={`${freezing ? 'Freeze' : 'Unfreeze'} ${asking.row.organization.name}'s wallet`} action={freezing ? 'Freeze wallet' : 'Unfreeze wallet'} variant={freezing ? 'destructive' : 'default'} onClose={() => setAsking(null)} onConfirm={reason => change(asking.row, asking.action, reason)}
       description={freezing ? "Nothing more is paid from this wallet, and Fairsure is asked to hold it. Money sent to it still arrives. The owners are told that it is frozen, but not why: the reason stays with STECHAD."
         : 'Fairsure is asked to open the wallet, then payments from it can start again. If it was frozen here, the owners are told that it is open. The reason stays with STECHAD.'} />}

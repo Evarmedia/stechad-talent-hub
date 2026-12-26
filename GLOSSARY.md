@@ -171,7 +171,7 @@ The one account that money left in the wallet can be sent back to. Only STECHAD 
 _Avoid_: Withdrawal account (on screen)
 
 **Withdrawal**:
-Money sent from the payroll wallet back to the company bank account. One person asks for it and another approves it: in Payroll an approver, in Organization settings another owner.
+Money sent from the payroll wallet back to the company bank account. One person asks for it and another approves it, in Payroll or, as an owner, in Organization settings. An owner may do both only while nobody else could approve it.
 _Avoid_: Refund, payout
 
 **Payroll fee**:

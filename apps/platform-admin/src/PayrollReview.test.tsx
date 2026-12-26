@@ -327,6 +327,12 @@ it('keeps the account while a withdrawal is unfinished, and hands over when the 
   expect(await within(dialog).findByText('A withdrawal is waiting for approval.')).toBeInTheDocument(); expect(within(dialog).getByLabelText('Account number')).toHaveValue('0099887766'); expect(changed).not.toHaveBeenCalled();
   fail = request => request.method === 'put' ? { status: 403, code: 'MFA_EXPIRED', message: 'x' } : undefined; fireEvent.click(within(dialog).getByRole('button', { name: 'Change bank account' })); await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
 });
+it.each(['banks', 'bank-lookup'])('hands over when the platform sign-in has expired during %s', async path => {
+  const changed = vi.fn(); wallets = [wallet()]; answer = bank; fail = request => request.path === path ? { status: 403, code: 'MFA_EXPIRED', message: 'x' } : undefined; show(manage, changed);
+  fireEvent.click(await screen.findByRole('button', { name: 'Change bank account of Lantern Foods' })); const dialog = await screen.findByRole('alertdialog');
+  if (path === 'bank-lookup') { await within(dialog).findByRole('option', { name: 'Access Bank' }); pickAccount(dialog); }
+  await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+});
 it('shows viewers the account without a way to change it, and none for a closed wallet', async () => {
   wallets = [wallet()]; const page = show(['platform.payroll.read']); expect(await screen.findByText(/LANTERN FOODS LTD/)).toBeInTheDocument(); expect(screen.queryByRole('button', { name: /Change bank account/ })).not.toBeInTheDocument();
   page.unmount(); wallets = [wallet({ status: 'closed' })]; show(); await list('Wallets'); expect(screen.queryByRole('button', { name: /Change bank account/ })).not.toBeInTheDocument();

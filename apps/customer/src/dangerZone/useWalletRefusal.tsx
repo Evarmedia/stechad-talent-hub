@@ -7,6 +7,7 @@ export function useWalletRefusal(close: () => void) {
   const [refused, setRefused] = useState(false), returnFocus = useRef<HTMLElement | null>(null);
   const open = (button: HTMLElement) => { returnFocus.current = button; setRefused(false); };
   const watch = async (closing: Promise<unknown>) => {
+    setRefused(false); // a new try, or the next step after one that worked
     try { return await closing; }
     catch (cause) { setRefused(Boolean((cause as { code?: string } | null)?.code?.startsWith('PAYROLL_'))); throw cause; }
   };
