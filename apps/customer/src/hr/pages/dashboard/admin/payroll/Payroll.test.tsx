@@ -120,6 +120,20 @@ it("catches wrong amounts and dates before sending and focuses the first", async
   expect(screen.getByText("Enter a name.")).toBeInTheDocument();
   expect(saves()).toEqual([]);
 });
+it.each(["First day paid", "Last day paid"])("refuses an impossible date as the %s instead of clearing the saved one", async (label) => {
+  people = [person("ada", "Ada Obi", { setup: { ...setup, pay_from: "2026-01-10", pay_until: "2026-03-31" } })];
+  show(); await edit("Edit pay for Ada Obi");
+  // What Chrome does when 31 February is typed: the value becomes empty and validity.badInput is set.
+  type(label, ""); Object.defineProperty(screen.getByLabelText(label), "validity", { value: { badInput: true }, configurable: true });
+  fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
+  expect(screen.getByLabelText(label)).toHaveFocus(); expect(screen.getByLabelText(label)).toHaveAccessibleDescription(/isn't a real date/);
+  expect(saves()).toEqual([]);
+  // Clearing it on purpose is still allowed.
+  Object.defineProperty(screen.getByLabelText(label), "validity", { value: { badInput: false } });
+  fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
+  await waitFor(() => expect(saves()).toHaveLength(1));
+  expect(saves()[0].body[label === "First day paid" ? "pay_from" : "pay_until"]).toBeNull();
+});
 it("keeps what was typed when someone else saved first, then loads the latest", async () => {
   fail = call => call.method === "put" ? { status: 409, code: "PAYROLL_CHANGED", message: "Changed" } : undefined;
   show(); await edit("Edit pay for Ada Obi");

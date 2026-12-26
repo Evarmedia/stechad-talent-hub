@@ -30,6 +30,8 @@ const wrong = "Enter an amount in naira, like 350,000.50, up to 1,000,000,000.";
 const check = (form: Form) => {
   const problems: [string, string][] = [];
   if (amount(form.gross) === null) problems.push(["pay-gross", wrong]);
+  // The browser reports a half-typed or impossible date (31 February) as empty, which would clear the saved one unnoticed.
+  for (const id of ["pay-from", "pay-until"]) if ((document.getElementById(id) as HTMLInputElement | null)?.validity.badInput) problems.push([id, "This isn't a real date. Correct it, or clear it."]);
   if (form.pay_from && form.pay_until && form.pay_until < form.pay_from) problems.push(["pay-until", "The last day is before the first day."]);
   for (const item of form.items) {
     if (!item.label.trim()) problems.push([`pay-item-${item.id}`, "Enter a name."]);
