@@ -56,7 +56,7 @@ const table = () => screen.getByRole("table", { name: "People in this payroll" }
 const row = (name: string) => within(table()).getByText(name).closest("tr")!;
 const returnToTab = () => act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
 let release: () => void;
-const hold = (path: string) => { wait = call => call.url.endsWith(path) ? new Promise(resolve => { release = resolve; }) : undefined; };
+const hold = (path: string) => { const held = new Promise<void>(resolve => { release = resolve; }); wait = call => call.url.endsWith(path) ? held : undefined; };
 
 describe("approving", () => {
   it("shows what leaves the wallet, with the page there while the balance is being read", async () => {
@@ -261,10 +261,10 @@ describe("paying again", () => {
     expect(await screen.findByText(/^Nothing was done, because this payroll changed/)).toBeInTheDocument(); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
   it("finds everyone who failed, however many pages they fill", async () => {
-    const many = Array.from({ length: 130 }, (_, index) => someone(`p${index}`, `Person ${index}`, { payment: broken })); partPaid(); page = { ...page, run: { ...page.run, payments: counts(1, 130, 0) }, payslips: [{ ...bola, payment: broken }] }; show(); await screen.findByRole("table");
+    const many = Array.from({ length: 101 }, (_, index) => someone(`p${index}`, `Person ${index}`, { payment: broken })); partPaid(); page = { ...page, run: { ...page.run, payments: counts(1, 101, 0) }, payslips: [{ ...bola, payment: broken }] }; show(); await screen.findByRole("table");
     const answer = api.api.defaults.adapter as (config: { params?: { size?: number; page?: number } }) => Promise<{ data: { data: RunPage } }>;
     api.api.defaults.adapter = (async (config: Parameters<typeof answer>[0]) => { const response = await answer(config), { size, page: number = 1 } = config.params || {}; if (size === 100) response.data.data = { ...page, payslips: many.slice(number * 100 - 100, number * 100) }; return response; }) as typeof api.api.defaults.adapter;
-    press("Pay again"); expect(await screen.findByText(/^130 people chosen/)).toBeInTheDocument(); press("Send for approval"); await waitFor(() => expect(sent("pay-again")[0]?.body.payslip_ids).toHaveLength(130));
+    press("Pay again"); expect(await screen.findByText(/^101 people chosen/)).toBeInTheDocument(); press("Send for approval"); await waitFor(() => expect(sent("pay-again")[0]?.body.payslip_ids).toHaveLength(101));
   });
   it("is approved like a payroll, for the people listed with their account now", async () => {
     partPaid(); page = { ...page, run: { ...page.run, pay_again: { ...asked, by: tunde } } }; approval = { transfers: 1, net_minor: 24578800, fees_minor: 5000, total_minor: 24583800, payslips: [{ ...bola, bank: { bank_name: "GTBank", last4: "4321", account_name: "BOLA ADE" }, payment: broken }] }; show({ can_prepare: false });
