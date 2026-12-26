@@ -70,3 +70,11 @@ it('waits as long as the server says when a resend comes too soon', async () => 
   expect(screen.getByRole('alert')).toHaveTextContent('A code was just sent');
   expect(screen.getByRole('button', { name: /Send a new code in 30s/ })).toBeDisabled();
 });
+
+it('waits a minute after a code that could not be emailed, and can use the plain button colour', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: false });
+  show({ variant: 'default', resendAt: Date.now(), onResend: async () => { throw { status: 502, code: 'EMAIL_UNAVAILABLE', message: "We couldn't send the code. Try again in a minute." }; } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send a new code' })); });
+  expect(screen.getByRole('alert')).toHaveTextContent("We couldn't send the code"); expect(screen.getByRole('button', { name: /Send a new code in 60s/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Delete organization' })).not.toHaveClass('bg-destructive');
+});

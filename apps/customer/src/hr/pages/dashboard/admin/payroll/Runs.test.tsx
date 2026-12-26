@@ -7,41 +7,24 @@ import { payMonths, monthName, offeredMonth } from "../../../../lib/payMonths";
 import Payroll from "./Payroll";
 import PayrollRunPage from "./Run";
 import PayrollRuns from "./Runs";
-import type { PayProblem, PayrollPerson, PayrollRun, Payslip, RunPage } from "./types";
+import { approvalOf, draft, exampleA, exampleE, me, someone, submitted, tunde } from "./runFixtures";
+import type { PayProblem, PayrollPerson, PayrollRun, Payslip, RunApproval, RunPage } from "./types";
 
 vi.mock("../../../../../hooks/useAuthContext", () => ({ useAuthContext: () => ({ user: { user_id: "me" } }) }));
 const saveFile = vi.hoisted(() => vi.fn());
 vi.mock("../../../../lib/saveFile", () => ({ saveFile }));
 
-// Examples A and E of the backend's docs/payroll-examples.md: ₦300,000 a month, with and without a ₦300,000 bonus.
-const exampleA: Payslip = {
-  id: "s-ada", user_id: "ada", name: "Ada Obi", employee_id: "STE0001", job_title: "Engineer", left: false, tax_state: "Lagos", tax_id: null, pension_provider: null, pension_pin: null,
-  monthly_gross_minor: 30000000, bank: { bank_name: "Access Bank", last4: "6789", account_name: "ADA OBI" }, paid_outside: false, one_off_items: [], days_override: null, days: { employed: 31, in_month: 31 },
-  earnings: [["basic", "Basic salary", 15000000], ["housing", "Housing allowance", 6000000], ["transport", "Transport allowance", 6000000], ["other", "Other allowance", 3000000]].map(([key, label, amount_minor]) => ({ key, label, amount_minor, taxable: true })) as Payslip["earnings"],
-  deductions: [{ key: "paye", label: "PAYE tax", amount_minor: 3261200 }, { key: "pension", label: "Pension (your 8%)", amount_minor: 2160000 }],
-  gross_minor: 30000000, paye_minor: 3261200, pension_employee_minor: 2160000, pension_employer_minor: 2700000, nhf_minor: 0, net_minor: 24578800,
-  tax: { effective_from: "2026-01", taxable_minor: 30000000, rent_relief_minor: 0, annual_chargeable_minor: 334080000, annual_tax_minor: 39134400, monthly_tax_minor: 3261200, one_off_tax_minor: 0, minimum_wage_exempt: false, bands: [{ rate: 0, amount_minor: 80000000, tax_minor: 0 }, { rate: 15, amount_minor: 220000000, tax_minor: 33000000 }, { rate: 18, amount_minor: 34080000, tax_minor: 6134400 }] },
-  paid_at: null, payment: null, revision: 4,
-};
-const bonus = { id: "b1", kind: "allowance" as const, label: "Bonus", amount_minor: 30000000, taxable: true };
-const exampleE: Payslip = { ...exampleA, one_off_items: [bonus], earnings: [...exampleA.earnings, { key: "one_off", label: "Bonus", amount_minor: 30000000, taxable: true }], deductions: [{ key: "paye", label: "PAYE tax", amount_minor: 8661200 }, exampleA.deductions[1]], gross_minor: 60000000, paye_minor: 8661200, net_minor: 49178800, tax: { ...exampleA.tax, taxable_minor: 60000000, one_off_tax_minor: 5400000 }, revision: 5 };
-const someone = (id: string, name: string, extra: Partial<Payslip> = {}): Payslip => ({ ...exampleA, id: `s-${id}`, user_id: id, name, employee_id: id.toUpperCase(), ...extra });
-const me = { user_id: "me", name: "Samira Bello" }, tunde = { user_id: "tunde", name: "Tunde Ola" };
-const draft: PayrollRun = {
-  id: "r1", period: "2026-12", status: "draft", revision: 7, created_at: "2026-12-20T09:00:00Z", created_by: me, preparer: null, submitted_at: null, returned: null, approver: null, approved_at: null, hold: null, payments: null, pay_again: null,
-  totals: { people: 3, gross_minor: 90000000, paye_minor: 9783600, pension_employee_minor: 6480000, pension_employer_minor: 8100000, nhf_minor: 0, net_minor: 73736400, wallet_people: 2, wallet_net_minor: 49157600 },
-};
-const submitted = (by: typeof me): PayrollRun => ({ ...draft, status: "submitted", preparer: by, submitted_at: "2026-12-22T09:00:00Z" });
 const problem = (code: string, id: string, name: string): PayProblem => ({ user_id: id, payslip_id: `s-${id}`, name, code, message: `The server says ${code}` });
 
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown>; headers: Record<string, unknown> };
 type Refusal = { status: number; code: string; message: string } | undefined;
-let calls: Call[], page: RunPage, everyone: Payslip[], runs: PayrollRun[], reply: (call: Call) => unknown, fail: (call: Call) => Refusal, wait: (call: Call) => Promise<void> | undefined;
+let calls: Call[], page: RunPage, approval: Partial<RunApproval>, everyone: Payslip[], runs: PayrollRun[], reply: (call: Call) => unknown, fail: (call: Call) => Refusal, wait: (call: Call) => Promise<void> | undefined;
 const status: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: null };
 const personOf = ({ user_id, name, left }: Payslip): PayrollPerson => ({ user_id, name, email: `${user_id}@example.test`, employee_id: null, job_title: null, department: null, avatar: null, left, setup: null, bank: { status: "missing", bank_name: null, last4: null, account_name: null } });
 beforeEach(() => {
   api.setToken("payroll"); api.setOrganization("a"); saveFile.mockClear();
   calls = []; fail = () => undefined; wait = () => undefined; reply = () => ({ ...page.run, revision: page.run.revision + 1 });
+  approval = { may_approve: false, why_not: { code: "PAYROLL_OWN_RUN", message: "You submitted this payroll, so someone else must approve it" } };
   everyone = [exampleA, someone("bola", "Bola Ade"), someone("chi", "Chi Eze", { paid_outside: true, bank: null })];
   page = { run: draft, payslips: everyone, total: 3, problems: [], out_of_date: false }; runs = [draft];
   api.api.defaults.adapter = async config => {
@@ -52,7 +35,7 @@ beforeEach(() => {
     if (call.url.endsWith("/pdf")) return { config, data: new Blob(["%PDF"]), status: 200, statusText: "OK", headers: {} };
     const search = String(call.params.search || "").toLowerCase();
     const data = call.method !== "get" ? reply(call)
-      : call.url === "payroll/runs" ? { runs, total: runs.length }
+      : call.url.endsWith("/approval") ? approvalOf(page.run, approval) : call.url === "payroll/runs" ? { runs, total: runs.length }
         : call.url === "payroll/people" ? { people: everyone.map(personOf).filter(item => item.name.toLowerCase().includes(search)), total: 1, summary: {} }
           : call.url === "payroll/settings" ? { split: { basic: 5000, housing: 2000, transport: 2000, other: 1000 }, pension_enabled: true, payday: 28, revision: 1 }
             : search ? { ...page, payslips: everyone.filter(item => item.name.toLowerCase().includes(search)), total: 1 } : page;
@@ -158,16 +141,17 @@ it("refreshes an out-of-date draft with its revision before it can be submitted"
   expect(sent()).toEqual([expect.objectContaining({ url: "payroll/runs/r1/refresh", body: { revision: 7 } })]);
   expect(await heading()).toHaveFocus(); await waitFor(() => expect(screen.getByRole("button", { name: "Submit for approval" })).toBeEnabled());
 });
-it("shows the totals before submitting, then waits for someone else without offering to approve", async () => {
+it("shows the totals before submitting, then waits for someone else to approve", async () => {
   show(); await heading(); press("Submit for approval");
   const dialog = await screen.findByRole("alertdialog", { name: "Submit December 2026?" });
   expect(dialog).toHaveTextContent("Take-home pay₦737,364.00"); expect(dialog).toHaveTextContent("The wallet will sendBefore transfer fees₦491,576.00"); expect(sent()).toEqual([]);
   // The answer to the submission is shown at once, even while the page is read again.
-  reply = () => ({ ...submitted(me), revision: 8 }); press("Submit for approval", dialog);
-  expect(await screen.findByText("You submitted this payroll, so someone else has to approve it.")).toBeInTheDocument();
+  reply = () => { page = { ...page, run: { ...submitted(me), revision: 8 } }; return page.run; }; press("Submit for approval", dialog);
+  expect(await screen.findByText("Nobody is paid and nothing can be changed until this is approved. Pull it back if you need to change something.")).toBeInTheDocument();
+  expect(await screen.findByText("You submitted this payroll, so someone else must approve it")).toBeInTheDocument();
   expect(sent()).toEqual([expect.objectContaining({ url: "payroll/runs/r1/submit", body: { revision: 7 } })]);
-  expect(screen.getByText("Waiting for approval")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /^Approve/ })).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "Submit for approval" })).not.toBeInTheDocument();
+  expect(screen.getAllByText("Waiting for approval")).toHaveLength(2); // the status, and the panel
+  expect(screen.queryByRole("button", { name: /to approve$/ })).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "Submit for approval" })).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole("heading", { name: "December 2026" })).toHaveFocus());
 });
 it.each(["PAYROLL_CHANGED", "PAYROLL_WRONG_STATUS", "PAYROLL_OUT_OF_DATE", "PAYROLL_HAS_PROBLEMS"])("does nothing on %s and shows the latest before another try", async code => {
@@ -186,8 +170,8 @@ it("keeps the dialog open with the reason when submitting fails otherwise", asyn
 });
 it("lets an approver return someone else's payroll, with a reason", async () => {
   page.run = submitted(tunde); show("runs/r1", { can_prepare: false }); await heading();
-  expect(screen.getByText("Someone other than Tunde Ola has to approve this payroll.")).toBeInTheDocument();
-  for (const name of [/^Approve/, "Pull back", "Cancel payroll"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  expect(screen.getByText(/If something is wrong, return it and tell Tunde Ola what to change/)).toBeInTheDocument();
+  for (const name of ["Pull back", "Cancel payroll"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   press("Return to preparer"); const dialog = await screen.findByRole("alertdialog");
   press("Return payroll", dialog); expect(sent()).toEqual([]); expect(within(dialog).getByLabelText("Reason")).toHaveAccessibleDescription("Say what to change."); expect(within(dialog).getByLabelText("Reason")).toHaveAttribute("maxlength", "500");
   fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Check Bola's days" } }); press("Return payroll", dialog);
