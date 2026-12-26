@@ -55,6 +55,7 @@
     "./STECHADLogo": "./src/STECHADLogo.tsx",
     "./hooks/use-toast": "./src/hooks/use-toast.ts",
     "./hooks/use-mobile": "./src/hooks/use-mobile.tsx",
+    "./BankAccountFields": "./src/BankAccountFields.tsx",
     "./ReasonDialog": "./src/ReasonDialog.tsx",
     "./TypedConfirmDialog": "./src/TypedConfirmDialog.tsx",
     "./CodeConfirmDialog": "./src/CodeConfirmDialog.tsx",
