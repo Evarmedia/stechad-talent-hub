@@ -4,7 +4,8 @@ import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGrou
 import { consoleLinks, useOptionalConsole } from "../../workspace/console";
 import { useChatContext } from "../hooks/contexts/ChatContext";
 import { useAuthContext } from "../../hooks/useAuthContext";
-import { Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, Settings, ShieldCheck, Sparkles, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
+import { canOpenPayroll, usePayroll } from "../hooks/usePayroll";
+import { Banknote, Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, Settings, ShieldCheck, Sparkles, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 type MenuItem = {
   icon: LucideIcon;
@@ -84,6 +85,7 @@ export function AppSidebar() {
   const unreadMessages = chats.reduce((total, chat) => total + (chat.unread_count || 0), 0);
   const { pathname } = useLocation();
   const { user, organizations, activeOrganizationId } = useAuthContext();
+  const payroll = usePayroll();
   const organizationName = organizations?.find((row) => row.organization_id === activeOrganizationId)?.name;
   const { isMobile, setOpenMobile } = useSidebar();
   const consoleState = useOptionalConsole();
@@ -99,7 +101,8 @@ export function AppSidebar() {
   const personal: MenuItem[] = [];
   if (hasPersonalWorkforce(user) && !menu.some((item) => item.label === "Attendance")) personal.push({ icon: Clock3, label: "Attendance", to: "/attendance" });
   if (hasPersonalWorkforce(user) && can(user, "submit_expenses") && !menu.some((item) => item.label === "Expenses")) personal.push({ icon: ReceiptText, label: "Expenses", to: "/expenses" });
-  // Admins see their own attendance and expenses next to Workforce rather than at the end of a long menu.
+  if (canOpenPayroll(payroll.data)) personal.push({ icon: Banknote, label: "Payroll", to: "/admin/payroll" });
+  // Admins see their own attendance and expenses, and Payroll, next to Workforce rather than at the end of a long menu.
   const workforceAt = isAdmin(user) ? menu.findIndex((item) => item.to === "/admin/workforce") : -1;
   menu.splice(workforceAt >= 0 ? workforceAt + 1 : menu.length, 0, ...personal);
   if (!isAdmin(user)) menu.push({ icon: Settings, label: "Settings", to: "/settings" });

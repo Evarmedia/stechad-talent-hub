@@ -90,6 +90,8 @@ export const pricing = {
     'hr.projects': 'Projects',
     'hr.analytics': 'Analytics',
     'hr.ai': 'AI features',
+    'hr.payroll': 'Payroll',
+    'hr.talent_page': 'Public talent page',
     'hr.chat': 'Messages',
   } as Record<string, string>,
   meters: { 'hr.recruitment': 'job posts', 'hr.projects': 'projects', 'hr.ai': 'AI requests' } as Record<string, string>,

@@ -5,6 +5,7 @@ import { SidebarProvider, SidebarTrigger } from "@stechad/ui/sidebar";
 import type { Product } from "@stechad/platform-client/contracts/products";
 import { ConsoleContext, type ConsoleState } from "../../workspace/console";
 import type { PermissionUser } from "../lib/permissions";
+import { PayrollContext, type PayrollStatus } from "../hooks/usePayroll";
 import { AppSidebar } from "./app-sidebar";
 const state = vi.hoisted(() => ({ user: { role: "admin", effective_permissions: ["*"] } as PermissionUser, organizations: [{ organization_id: "a", name: "BinaryFrame" }], activeOrganizationId: "a" }));
 vi.mock("../../hooks/useAuthContext", () => ({ useAuthContext: () => state }));
@@ -89,4 +90,24 @@ it("shows the person's own role, not one read from the URL", () => {
   render(<MemoryRouter initialEntries={["/admin/talents"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
   expect(screen.getByText("Super Admin", { exact: true })).toBeInTheDocument();
   expect(screen.queryByText("Talent", { exact: true })).not.toBeInTheDocument();
+});
+
+const withPayroll = (change: Partial<PayrollStatus>, path = "/admin") => render(<MemoryRouter initialEntries={[path]}><PayrollContext.Provider value={{ data: { enabled: true, included: true, can_prepare: true, can_approve: false, is_payee: true, wallet: null, ...change }, loading: false, error: "", reload: () => {} }}><SidebarProvider><AppSidebar /></SidebarProvider></PayrollContext.Provider></MemoryRouter>);
+it("puts Payroll by Workforce for admins the server lets in", () => {
+  state.user = { role: "super_admin", effective_permissions: ["*"] };
+  withPayroll({});
+  const labels = screen.getAllByRole("link").map((link) => link.textContent?.trim());
+  expect(labels[labels.indexOf("Workforce") + 1]).toBe("Payroll");
+  expect(screen.getByRole("link", { name: "Payroll" })).toHaveAttribute("href", "/admin/payroll");
+});
+it("shows Payroll to staff who only approve it", () => {
+  state.user = { role: "staff", effective_permissions: ["hr.payroll.approve"] };
+  withPayroll({ can_prepare: false, can_approve: true }, "/admin/payroll/people");
+  expect(screen.getByRole("link", { name: "Payroll" })).toHaveClass("bg-red-700");
+});
+it.each([{ enabled: false }, { included: false }, { can_prepare: false }])("hides Payroll when the server says %o", (change) => {
+  state.user = { role: "super_admin", effective_permissions: ["*"] };
+  withPayroll(change);
+  expect(screen.getByRole("link", { name: "Workforce" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Payroll" })).not.toBeInTheDocument();
 });

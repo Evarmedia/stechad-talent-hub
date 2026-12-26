@@ -55,6 +55,15 @@ it('reviews server prices before starting an explicit trial and sends no client 
   expect(screen.getByRole('heading', { name: 'Confirm HR Professional' })).toBeInTheDocument();
   fireEvent.click(confirm); await waitFor(() => expect(writes[writes.length - 1]).toBe('/organizations/a/billing/products/hr/trial'));
 });
+it('names the features of the chosen plan in plain words', async () => {
+  const on = features['hr.core'];
+  transport(() => { const result = summary(); result.plans = result.plans.map(plan => ({ ...plan, features: { ...plan.features, 'hr.talent_page': on, 'hr.ai': on, 'hr.payroll': plan.plan_key === 'free' ? { ...on, enabled: false } : on } })); return result; });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('radio', { name: new RegExp(paid.name) }));
+  for (const name of ['Core HR', 'Talent page', 'AI features', 'Payroll']) expect(await screen.findByText(name)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: /HR Free/ }));
+  await waitFor(() => expect(screen.queryByText('Payroll')).not.toBeInTheDocument());
+});
 it('keeps expired billing reachable and creates hosted checkout with explicit renewal consent', async () => {
   let checkoutBody: Record<string, unknown> | undefined;
   transport((url, body) => {

@@ -8,6 +8,8 @@ export type Invoice = { invoice_id: string; product_key: string; purpose: string
 export type Payment = { payment_id: string; invoice_id: string; reference: string; status: string; provider_key: string; mode?: PaymentMode | null; automatic: boolean; checkout_url?: string | null; error_code?: string | null };
 export type BillingSummary = { subscriptions: Subscription[]; plans: Plan[]; providers: { provider_key: string; name: string; mode: string; automatic_renewal_available: boolean }[]; account: { email: string; trial_used?: boolean }; invoices: Invoice[]; history: { history_id: string; product_key: string; action: string; created_at: string }[]; payments: Payment[] };
 export type Quote = { plan: Plan; seats: number; amount_minor: number; currency: string; lines: Line[]; effective_at: string | null; trial_available: boolean; paid_until?: string | null };
+// Every HR plan feature, in the server's order. The plan editor sends all of them, because the server saves a missing one as off.
+export const featureNames: Record<string, string> = { 'hr.core': 'Core HR', 'hr.projects': 'HR projects', 'hr.recruitment': 'Recruitment', 'hr.performance': 'Performance', 'hr.analytics': 'Analytics', 'hr.chat': 'Chat', 'hr.talent_page': 'Talent page', 'hr.ai': 'AI features', 'hr.payroll': 'Payroll' };
 // Trial countdown: whole days left, rounded up; on its last calendar day it names the end time.
 export const trialLeft = (end: string, now = new Date()) => {
   const until = new Date(end), remaining = +until - +now;

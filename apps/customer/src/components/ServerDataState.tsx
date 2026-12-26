@@ -1,12 +1,14 @@
 import { Button } from "@stechad/ui/button";
 import { Skeleton } from "@stechad/ui/skeleton";
 
-type Props = { title?: string; error?: string | null; onRetry?: () => void };
+// embedded: a section of a page that already has its own heading and padding.
+type Props = { title?: string; error?: string | null; onRetry?: () => void; embedded?: boolean };
 
-export default function ServerDataState({ title = "Loading data", error, onRetry }: Props) {
+export default function ServerDataState({ title = "Loading data", error, onRetry, embedded }: Props) {
+  const Heading = embedded ? "h2" : "h1";
   return (
-    <div className="space-y-6 p-4 md:p-8" aria-busy={!error}>
-      <h1 className="text-2xl font-bold text-primary">{title}</h1>
+    <div className={`space-y-6 ${embedded ? "" : "p-4 md:p-8"}`} aria-busy={!error}>
+      <Heading className={embedded ? "text-lg font-semibold" : "text-2xl font-bold text-primary"}>{title}</Heading>
       {error ? <div role="alert" className="space-y-3 rounded-lg border p-6">
         <p className="font-medium">Could not load this data.</p>
         <p className="text-sm text-muted-foreground">{error}</p>

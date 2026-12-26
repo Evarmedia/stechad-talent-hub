@@ -1,5 +1,5 @@
 import ApprovalsRedirect from "./components/ApprovalsRedirect";
-import { workforcePermissions } from "./lib/permissions";
+import { payrollPermissions, workforcePermissions } from "./lib/permissions";
 import AccountSettings from "../pages/AccountSettings";
 import AdminUsers from "./pages/dashboard/admin/Users";
 import UserAttendance from "./pages/dashboard/admin/UserAttendance";
@@ -9,7 +9,8 @@ import AdminNotifications from "./pages/dashboard/admin/Notifications";
 import Management from "./pages/Management";
 import CreatedProjects from "./pages/CreatedProjects";
 import ChatAlerts from "./components/chat/ChatAlerts";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import PayrollProvider from "./components/PayrollProvider";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { ChatProvider } from "./hooks/contexts/ChatContext";
 import { DataProvider } from "./hooks/useDataContext";
@@ -18,6 +19,10 @@ import PublicLayout from "../layouts/PublicLayout";
 import NotFound from "../pages/NotFound";
 import Onboarding from "./pages/Onboarding";
 import AdminApplications from "./pages/dashboard/admin/Applications";
+import Payroll from "./pages/dashboard/admin/payroll/Payroll";
+import PayrollPeople from "./pages/dashboard/admin/payroll/People";
+import BankChanges from "./pages/dashboard/admin/payroll/BankChanges";
+import PayrollSettings from "./pages/dashboard/admin/payroll/PayrollSettings";
 import AdminTalentVetting from "./pages/dashboard/admin/TalentVetting";
 import AdminTalents from "./pages/dashboard/admin/Talents";
 import AdminIndex from "./pages/dashboard/admin/Index";
@@ -58,7 +63,7 @@ import StaffProfile from "./pages/dashboard/staff/Profile";
 import MessagesPage from "./pages/dashboard/Messages";
 
 export default function HRApplication() {
-  return <DataProvider><ChatProvider><ChatAlerts><Routes><Route element={<PublicLayout />}>
+  return <PayrollProvider><DataProvider><ChatProvider><ChatAlerts><Routes><Route element={<PublicLayout />}>
                   <Route path="/onboarding" element={
                       <ProtectedRoute requiredRole="talent">
                         <Onboarding />
@@ -277,6 +282,12 @@ export default function HRApplication() {
                         <WorkforceImport />
                       </ProtectedRoute>
                     } />
+                    <Route path="/admin/payroll" element={<ProtectedRoute anyPermissions={payrollPermissions}><Payroll /></ProtectedRoute>}>
+                      <Route index element={<Navigate to="people" replace />} />
+                      <Route path="people" element={<PayrollPeople />} />
+                      <Route path="bank-changes" element={<BankChanges />} />
+                      <Route path="settings" element={<PayrollSettings />} />
+                    </Route>
                     <Route path="/admin/jobs" element={
                       <ProtectedRoute requiredRole={["admin", "super_admin"]}>
                         <AdminJobs />
@@ -311,5 +322,5 @@ export default function HRApplication() {
 
                   {/* 404 fallback */}
                   <Route path="*" element={<NotFound />} />
-                </Routes></ChatAlerts></ChatProvider></DataProvider>;
+                </Routes></ChatAlerts></ChatProvider></DataProvider></PayrollProvider>;
 }

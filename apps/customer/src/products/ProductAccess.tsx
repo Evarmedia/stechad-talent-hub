@@ -7,6 +7,7 @@ import ReasonDialog from "@stechad/ui/ReasonDialog";
 import api from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { notify } from "@stechad/ui/sonner";
+import { impliedPermission, permissionHints } from "../hr/lib/permissions";
 import { selectClass, type Access, type Role } from "@stechad/platform-client/contracts/products";
 type Preview = {
   current_version: number;
@@ -607,25 +608,41 @@ function RoleEditor({
       </div>
       <fieldset className="space-y-2">
         <legend className="mb-2 font-medium">Permissions</legend>
-        {permissions.map((permission) => (
-          <label
-            key={permission.permission_key}
-            className="flex items-start gap-3 text-sm"
-          >
-            <input
-              type="checkbox"
-              checked={keys.includes(permission.permission_key)}
-              onChange={(event) =>
-                setKeys(
-                  event.target.checked
-                    ? [...keys, permission.permission_key]
-                    : keys.filter((key) => key !== permission.permission_key),
-                )
-              }
-            />
-            {permission.name}
-          </label>
-        ))}
+        {permissions.map(({ permission_key: key, name }) => {
+          const implied = impliedPermission(key, keys);
+          const hint = implied
+            ? "HR super admins always have this."
+            : permissionHints[key];
+          return (
+            <label key={key} className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                aria-describedby={hint ? `role-${key}` : undefined}
+                disabled={implied}
+                checked={implied || keys.includes(key)}
+                onChange={(event) =>
+                  setKeys(
+                    event.target.checked
+                      ? [...keys, key]
+                      : keys.filter((held) => held !== key),
+                  )
+                }
+              />
+              <span>
+                {name}
+                {hint && (
+                  <span
+                    id={`role-${key}`}
+                    aria-hidden="true"
+                    className="block text-xs text-muted-foreground"
+                  >
+                    {hint}
+                  </span>
+                )}
+              </span>
+            </label>
+          );
+        })}
       </fieldset>
     </ReasonDialog>
   );
