@@ -76,10 +76,11 @@ export default function PayEditor({ person, organization, readOnly, list, onSave
     finally { setBusy(false); }
   };
   const gross = amount(form.gross), parts = organization && gross ? splitGross(gross, organization.split) : null;
-  const heading = "text-sm font-semibold";
+  const heading = "text-sm font-semibold", needsLastDay = person.left && !person.setup?.pay_until;
   return <Sheet open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     {/* A stray click beside the sheet must not throw away typed pay details; Escape, Close and Cancel still do. */}
     <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl" onInteractOutside={event => event.preventDefault()}
+      onOpenAutoFocus={event => { if (needsLastDay && !readOnly) { event.preventDefault(); document.getElementById("pay-until")?.focus(); } }}
       onCloseAutoFocus={event => { event.preventDefault(); if (trigger.current?.isConnected) trigger.current.focus(); else document.querySelector<HTMLElement>("h1")?.focus(); }}>
       <SheetHeader className="border-b p-4 pr-12 text-left md:px-6"><SheetTitle>Pay for {person.name}</SheetTitle><SheetDescription>{[person.employee_id, person.job_title, person.department].filter(Boolean).join(" · ") || person.email}</SheetDescription></SheetHeader>
       <form noValidate onSubmit={event => void save(event)} className="flex min-h-0 flex-1 flex-col">
@@ -90,8 +91,9 @@ export default function PayEditor({ person, organization, readOnly, list, onSave
             <div className="flex items-start gap-3"><Switch id="pay-included" checked={form.included} aria-describedby="pay-included-note" onCheckedChange={included => set({ included })} /><div><Label htmlFor="pay-included">Include in payroll</Label><p id="pay-included-note" className="mt-1 text-xs text-muted-foreground">Off leaves them out of every new payroll. Their details are kept.</p></div></div>
             <div className="flex items-start gap-3"><Switch id="pay-outside" checked={form.paid_outside} aria-describedby="pay-outside-note" onCheckedChange={paid_outside => set({ paid_outside })} /><div><Label htmlFor="pay-outside">Paid outside Stechad</Label><p id="pay-outside-note" className="mt-1 text-xs text-muted-foreground">They get a payslip and appear in reports, but you pay them yourself.</p></div></div>
           </section>
-          <section aria-labelledby="pay-dates"><h3 id="pay-dates" className={heading}>Part months</h3>
-            <div className="grid gap-4 sm:grid-cols-2"><TextField label="First day paid" type="date" {...line("pay-from", "pay_from")} /><TextField label="Last day paid" type="date" {...line("pay-until", "pay_until")} /></div>
+          <section aria-labelledby="pay-dates"><h3 id="pay-dates" className={heading}>{person.left ? "Last day of pay" : "Part months"}</h3>
+            {person.left && <div id="pay-left-note" className="space-y-1 rounded-md border border-amber-600/40 bg-amber-50 p-3 text-sm"><p className="font-medium">{person.name} has left.</p><p>Set the last day you pay them for, so their final month is right. To leave them out instead, turn off Include in payroll above.</p>{person.bank.status === "missing" && !form.paid_outside && <p>They can't add a bank account any more. If you pay them yourself, turn on Paid outside Stechad.</p>}</div>}
+            <div className="grid gap-4 sm:grid-cols-2"><TextField label="First day paid" type="date" {...line("pay-from", "pay_from")} /><TextField label="Last day paid" type="date" aria-describedby={person.left ? "pay-left-note" : undefined} {...line("pay-until", "pay_until")} /></div>
             <p className="text-xs text-muted-foreground">Only for someone who joins or leaves during a month: that month is paid by calendar days. Otherwise leave both blank.</p>
           </section>
           <section aria-labelledby="pay-items"><div><h3 id="pay-items" className={heading}>Every month on top of gross</h3><p className="mt-1 text-xs text-muted-foreground">Allowances are added, deductions are taken from take-home pay. Part months don't reduce them.</p></div>

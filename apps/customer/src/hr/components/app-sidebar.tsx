@@ -4,8 +4,8 @@ import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGrou
 import { consoleLinks, useOptionalConsole } from "../../workspace/console";
 import { useChatContext } from "../hooks/contexts/ChatContext";
 import { useAuthContext } from "../../hooks/useAuthContext";
-import { canOpenPayroll, usePayroll } from "../hooks/usePayroll";
-import { Banknote, Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, Settings, ShieldCheck, Sparkles, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
+import { canOpenPayroll, useHasPayslips, usePayroll } from "../hooks/usePayroll";
+import { Banknote, Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, ScrollText, Settings, ShieldCheck, Sparkles, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 type MenuItem = {
   icon: LucideIcon;
@@ -30,6 +30,7 @@ const staffMenu: MenuItem[] = [
   { icon: Clock3, label: "Attendance", to: "/dashboard/staff/attendance" },
   { icon: CalendarDays, label: "Leave", to: "/dashboard/staff/leave" },
   { icon: ReceiptText, label: "Expenses", to: "/dashboard/staff/expenses" },
+  { icon: ScrollText, label: "Payslips", to: "/dashboard/staff/payslips" },
   { icon: TrendingUp, label: "KPIs", to: "/dashboard/staff/kpis" },
   { icon: Calendar, label: "Holidays & Birthdays", to: "/dashboard/staff/holidays" },
   { icon: MessageSquare, label: "Messages", to: "/dashboard/staff/messages" },
@@ -46,6 +47,7 @@ const pmMenu: MenuItem[] = [
   { icon: Clock3, label: "Attendance", to: "/dashboard/pm/attendance" },
   { icon: CalendarDays, label: "Leave", to: "/dashboard/pm/leave" },
   { icon: ReceiptText, label: "Expenses", to: "/dashboard/pm/expenses" },
+  { icon: ScrollText, label: "Payslips", to: "/dashboard/pm/payslips" },
   { icon: TrendingUp, label: "KPIs", to: "/dashboard/pm/kpis" },
   { icon: Calendar, label: "Holidays & Birthdays", to: "/dashboard/pm/holidays" },
   { icon: Users, label: "Applications", to: "/dashboard/pm/applications" },
@@ -60,6 +62,7 @@ const adminMenu: MenuItem[] = [
   { icon: FolderKanban, label: "Projects", to: "/admin/projects" },
   { icon: ShieldCheck, label: "Roles", to: "/admin/roles", superAdminOnly: true },
   { icon: ClipboardList, label: "Workforce", to: "/admin/workforce" },
+  { icon: ScrollText, label: "Payslips", to: "/admin/payslips" },
   { icon: Briefcase, label: "Jobs", to: "/admin/jobs" },
   { icon: ClipboardList, label: "Applications", to: "/admin/applications" },
   { icon: ClipboardList, label: "Talent Vetting", to: "/admin/talent-vetting" },
@@ -85,7 +88,7 @@ export function AppSidebar() {
   const unreadMessages = chats.reduce((total, chat) => total + (chat.unread_count || 0), 0);
   const { pathname } = useLocation();
   const { user, organizations, activeOrganizationId } = useAuthContext();
-  const payroll = usePayroll();
+  const payroll = usePayroll(), hasPayslips = useHasPayslips();
   const organizationName = organizations?.find((row) => row.organization_id === activeOrganizationId)?.name;
   const { isMobile, setOpenMobile } = useSidebar();
   const consoleState = useOptionalConsole();
@@ -94,7 +97,7 @@ export function AppSidebar() {
   const basePath = ["admin", "super_admin"].includes(user?.role) ? "/admin" : user?.role === "project_manager" ? "/dashboard/pm" : user?.role === "talent" ? "/dashboard/talent" : "/dashboard/staff";
   const roleMenu = isCustomEmployee(user) ? staffMenu : ["admin", "super_admin", "staff", "project_manager", "talent"].includes(user?.role) ? getRoleMenu(basePath) : [];
   const menu = roleMenu.filter((item) =>
-    (!item.superAdminOnly || canUseHRSurface(user, ["super_admin"])) && canVisitHRPath(user, item.to) && (!managedPermissions(user) || item.label !== "Expenses" || can(user, "submit_expenses")),
+    (!item.superAdminOnly || canUseHRSurface(user, ["super_admin"])) && canVisitHRPath(user, item.to) && (!managedPermissions(user) || item.label !== "Expenses" || can(user, "submit_expenses")) && (item.label !== "Payslips" || hasPayslips),
   );
   if (!isAdmin(user) && canAny(user, workforcePermissions)) menu.push({ icon: ClipboardList, label: "Manage workforce", to: "/workforce/manage" });
   if (can(user, "create_projects") && !["admin", "super_admin", "project_manager"].includes(user?.role)) menu.push({ icon: FolderKanban, label: "Create projects", to: "/projects" });
@@ -107,7 +110,7 @@ export function AppSidebar() {
   menu.splice(workforceAt >= 0 ? workforceAt + 1 : menu.length, 0, ...personal);
   if (!isAdmin(user)) menu.push({ icon: Settings, label: "Settings", to: "/settings" });
   if (managedPermissions(user) && !isAdmin(user)) {
-    adminMenu.filter(item => canVisitHRPath(user, item.to) && canUseHRSurface(user, item.superAdminOnly ? ["super_admin"] : ["admin", "super_admin"]) && !["Messages", "Admin Profile", "Settings"].includes(item.label)).forEach(item => menu.push(item));
+    adminMenu.filter(item => canVisitHRPath(user, item.to) && canUseHRSurface(user, item.superAdminOnly ? ["super_admin"] : ["admin", "super_admin"]) && !["Messages", "Admin Profile", "Settings", "Payslips"].includes(item.label)).forEach(item => menu.push(item));
   }
   const activeMenuPath = menu
     .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))

@@ -10,7 +10,7 @@ import PayrollPeople from "./People";
 import type { BankChange, OrganizationPay, PayrollPerson, PaySetup } from "./types";
 
 const setup: PaySetup = { gross_minor: 35000000, included: true, paid_outside: false, annual_rent_minor: 0, nhf_enabled: false, tax_state: "Lagos", tax_id: null, pension_provider: null, pension_pin: null, recurring_items: [{ id: "i1", kind: "allowance", label: "Data", amount_minor: 1000050, taxable: true }], pay_from: null, pay_until: null, revision: 3 };
-const person = (user_id: string, name: string, extra: Partial<PayrollPerson> = {}): PayrollPerson => ({ user_id, name, email: `${user_id}@example.test`, employee_id: "STE0001", job_title: "Engineer", department: "Product", avatar: null, setup, bank: { status: "active", bank_name: "Access Bank", last4: "6789", account_name: name.toUpperCase() }, ...extra });
+const person = (user_id: string, name: string, extra: Partial<PayrollPerson> = {}): PayrollPerson => ({ user_id, name, email: `${user_id}@example.test`, employee_id: "STE0001", job_title: "Engineer", department: "Product", avatar: null, left: false, setup, bank: { status: "active", bank_name: "Access Bank", last4: "6789", account_name: name.toUpperCase() }, ...extra });
 const settings: OrganizationPay = { split: { basic: 5000, housing: 2000, transport: 2000, other: 1000 }, pension_enabled: true, payday: 28, revision: 1 };
 const account = { bank_name: "Access Bank", account_number: "0123456789", account_name: "ADA OBI" };
 const change: BankChange = { id: "c1", user_id: "ada", name: "Ada Obi", email: "ada@example.test", requested_at: "2026-12-20T09:00:00Z", can_decide: true, old: account, new: { bank_name: "GTBank", account_number: "9876543210", account_name: "ADA N OBI" } };

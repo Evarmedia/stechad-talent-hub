@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { useRemoteData } from "../../hooks/useRemoteData";
+import { useRemoteData } from "../../hooks/useRemoteData";
 
 export type PayrollStatus = {
   // enabled: STECHAD's master switch. included: the organization's plan has payroll.
@@ -11,5 +11,11 @@ type State = ReturnType<typeof useRemoteData<PayrollStatus>>;
 export const PayrollContext = createContext<State>({ data: null, loading: false, error: "", reload: () => {} });
 export const usePayroll = () => useContext(PayrollContext);
 export const canOpenPayroll = (status: PayrollStatus | null) => Boolean(status?.enabled && status.included && (status.can_prepare || status.can_approve));
+// Everyone payroll pays has their own Payslips page. With payroll off or out of the plan it stays only for people who have some.
+export const useHasPayslips = () => {
+  const { data: status } = usePayroll(), open = Boolean(status?.enabled && status.included);
+  const kept = useRemoteData<unknown[]>(status?.is_payee && !open ? "payroll/me/payslips" : null);
+  return Boolean(status?.is_payee && (open || kept.data?.length));
+};
 // Someone else saved first: the revision sent is no longer the current one.
 export const isStale = (cause: unknown) => (cause as { code?: string } | null)?.code === "PAYROLL_CHANGED";

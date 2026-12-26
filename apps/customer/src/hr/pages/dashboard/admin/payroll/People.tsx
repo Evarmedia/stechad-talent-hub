@@ -17,14 +17,15 @@ import type { OrganizationPay, PayrollPerson, PaySetup, PeoplePage } from "./typ
 const PAGE_SIZE = 25;
 const amber = "border-amber-600/40 text-amber-700", green = "border-emerald-600/40 text-emerald-700";
 // What stands between this person and being paid, most important first.
-const readiness = ({ setup, bank }: PayrollPerson): [string, string] =>
+const readiness = ({ setup, bank, left }: PayrollPerson): [string, string] =>
   setup && !setup.included ? ["Left out", "text-muted-foreground"]
     : !setup?.gross_minor ? ["Pay missing", amber]
+      : left && !setup.pay_until ? ["Last day missing", amber]
       : setup.paid_outside ? ["Paid outside", "text-muted-foreground"]
         : bank.status === "missing" ? ["Bank details missing", amber] : ["Ready", green];
 const Person = ({ person }: { person: PayrollPerson }) => <div className="flex min-w-0 items-center gap-3">
   <Avatar className="h-9 w-9"><AvatarImage src={person.avatar || undefined} alt="" /><AvatarFallback className="text-xs">{person.name.split(" ").map(part => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar>
-  <div className="min-w-0"><p className="break-words font-medium">{person.name}</p><p className="break-words text-xs text-muted-foreground">{[person.job_title, person.department].filter(Boolean).join(" · ") || person.email}</p></div>
+  <div className="min-w-0"><p className="break-words font-medium">{person.name}{person.left && <Badge variant="outline" className="ml-2">Left</Badge>}</p><p className="break-words text-xs text-muted-foreground">{[person.job_title, person.department].filter(Boolean).join(" · ") || person.email}</p></div>
 </div>;
 const Bank = ({ bank }: { bank: PayrollPerson["bank"] }) => bank.status === "missing" ? <span className="text-muted-foreground">Not added</span>
   : <>{bank.bank_name} <span className="whitespace-nowrap tabular-nums">•••• {bank.last4}</span>{bank.status === "pending" && <span className="block text-xs text-amber-700">Change waiting for approval</span>}</>;
