@@ -14,6 +14,7 @@ import { isStale } from "../../../../hooks/usePayroll";
 import { monthName } from "../../../../lib/payMonths";
 import Ledger from "./Ledger";
 import PayItems from "./PayItems";
+import PaymentStatus from "./PaymentStatus";
 import { itemForms, itemProblems, itemsToSend } from "./payItems";
 import TaxWorking from "./TaxWorking";
 import type { PayrollRun, Payslip } from "./types";
@@ -21,16 +22,18 @@ import type { PayrollRun, Payslip } from "./types";
 const formOf = ({ paid_outside, days_override, one_off_items }: Payslip) => ({ paid_outside, days: days_override === null ? "" : String(days_override), items: itemForms(one_off_items) });
 const section = "space-y-3 py-5", heading = "text-sm font-semibold";
 
-type Props = { run: PayrollRun; payslip: Payslip; editable: boolean; latest: { loading: boolean; error: string; reload: () => void }; onSaved: (run: PayrollRun) => void; onClose: () => void };
+type Props = { run: PayrollRun; payslip: Payslip; editable: boolean; again: boolean; latest: { loading: boolean; error: string; reload: () => void }; onSaved: (run: PayrollRun) => void; onClose: () => void };
 // One person's payslip: every line, how the tax was worked out, and in a draft what is different this month.
-export default function PayslipSheet({ run, payslip: newest, editable, latest, onSaved, onClose }: Props) {
-  const [payslip, setPayslip] = useState(newest), [form, setForm] = useState(() => formOf(newest));
+export default function PayslipSheet({ run, payslip: newest, editable, again, latest, onSaved, onClose }: Props) {
+  const [held, setHeld] = useState(newest), [form, setForm] = useState(() => formOf(newest));
   const [errors, setErrors] = useState<Record<string, string>>({}), [failed, setFailed] = useState(""), [stale, setStale] = useState(false), [replace, setReplace] = useState(false), [busy, setBusy] = useState(false);
   const summary = useRef<HTMLDivElement>(null);
+  // Once nothing can be changed there is nothing typed to keep, and a payment moves without a new version of the payslip.
+  const payslip = editable || held.revision > newest.revision ? held : newest;
   const changed = editable && JSON.stringify(form) !== JSON.stringify(formOf(payslip));
-  const show = (next: Payslip) => { setPayslip(next); setForm(formOf(next)); setErrors({}); setStale(false); setReplace(false); };
+  const show = (next: Payslip) => { setHeld(next); setForm(formOf(next)); setErrors({}); setStale(false); setReplace(false); };
   // A newer payslip arrives when the page reloads. It replaces what was typed only when "Load the latest" asked for it, or when nothing can be changed any more: then only the real pay may show, with why nothing was saved.
-  if (newest.revision > payslip.revision && (!changed || replace)) { if (stale && !editable) setFailed("Nothing was saved, because this payroll is no longer a draft."); show(newest); }
+  if (newest.revision > held.revision && (!changed || replace)) { if (stale && !editable) setFailed("Nothing was saved, because this payroll is no longer a draft."); show(newest); }
   const set = (change: Partial<typeof form>) => setForm(current => ({ ...current, ...change }));
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy) return;
@@ -66,7 +69,8 @@ export default function PayslipSheet({ run, payslip: newest, editable, latest, o
             </div>
             <dl className="grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2">
               <div className={fact}><dt className={term}>Days paid</dt><dd className="text-sm font-medium tabular-nums">{days.employed} of {days.in_month}</dd></div>
-              <div className={fact}><dt className={term}>{payslip.paid_at ? `Paid ${date(payslip.paid_at)}` : "Paid into"}</dt><dd className="break-words text-sm font-medium">{payslip.paid_outside ? "Paid outside Stechad" : bank ? <>{bank.bank_name} <span className="whitespace-nowrap tabular-nums">•••• {bank.last4}</span><span className="block text-xs font-normal">{bank.account_name}</span></> : <span className="text-amber-700">No bank account yet</span>}</dd></div>
+              <div className={fact}><dt className={term}>{payslip.paid_at ? `Paid ${date(payslip.paid_at)}` : payslip.payment?.status === "failed" ? "Account" : "Paid into"}</dt><dd className="break-words text-sm font-medium">{payslip.paid_outside ? "Paid outside Stechad" : bank ? <>{bank.bank_name} <span className="whitespace-nowrap tabular-nums">•••• {bank.last4}</span><span className="block text-xs font-normal">{bank.account_name}</span></> : <span className="text-amber-700">No bank account yet</span>}</dd></div>
+              {payslip.payment && <div className={`${fact} sm:col-span-2`}><dt className={term}>Payment</dt><dd className="mt-1"><PaymentStatus payslip={payslip} again={again} /></dd></div>}
             </dl>
           </section>
           <section aria-labelledby="payslip-lines" className={section}><h3 id="payslip-lines" className={heading}>This month's pay</h3>
