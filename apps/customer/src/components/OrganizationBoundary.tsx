@@ -1,5 +1,5 @@
 import { isWorkspacePath } from "../workspace/navigation";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthContext } from "../hooks/useAuthContext";
@@ -26,7 +26,7 @@ function TalentPoolWait({ organization, others, onSelect, onSignOut }: { organiz
 export default function OrganizationBoundary({ children }: { children: ReactNode }) {
   const { user, loading, organizations, activeOrganizationId, organizationLoading, organizationError, tenantVersion, selectOrganization, logout } = useAuthContext();
   const cache = useQueryClient();
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation(), navigate = useNavigate();
   const managementPath = isWorkspacePath(pathname);
   const globalAccountPath = pathname === "/settings";
   const publicPath = /^\/(accept-invite|forgot-password|reset-password|verify-otp|google-auth|talent-signup|talent|login|get-started)(\/|$)/.test(pathname);
@@ -54,9 +54,18 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
     if (organizationLoading || loading) document.title = "Loading organization | STECHAD";
     else if (!managementPath && !waitingForPool && user && organizations !== null && (!activeOrganizationId || !user.role)) document.title = "Choose an organization | STECHAD";
   }, [loading, organizationLoading, user, organizations, activeOrganizationId, pathname, managementPath, waitingForPool]);
+  // A link in an email names its organization: /organization/settings?organization=<id>#payroll-wallet. It is selected first, also
+  // when it is deactivated or nothing is selected yet. Billing reads its own links.
+  const wanted = pathname === "/organization/settings" && user && organizations && !organizationLoading ? new URLSearchParams(search).get("organization") : null;
+  useEffect(() => {
+    if (!wanted) return;
+    const theirs = organizations?.some((org) => org.organization_id === wanted);
+    navigate({ pathname, hash: theirs ? hash : "" }, { replace: true });
+    if (theirs && wanted !== activeOrganizationId) void selectOrganization(wanted);
+  }, [wanted, organizations, activeOrganizationId, pathname, hash, navigate, selectOrganization]);
   const authority = JSON.stringify([user?.role, user?.role_details?.role_id, user?.effective_permissions]);
   useLayoutEffect(() => { void cache.cancelQueries(); cache.clear(); }, [cache, tenantVersion, activeOrganizationId, user?.user_id, authority]);
-  if (loading || organizationLoading || enteringHR) return <LoadingScreen label={enteringHR ? "Opening HR" : "Loading organization"} detail="Getting your workspace ready…" />;
+  if (loading || organizationLoading || enteringHR || wanted) return <LoadingScreen label={enteringHR ? "Opening HR" : "Loading organization"} detail="Getting your workspace ready…" />;
   // Owners of a deactivated organization get its own page: reactivate, export, or go elsewhere.
   if (user && activeOrganization?.status === "deactivated" && !publicPath && !globalAccountPath) return <DeactivatedOrganization organization={activeOrganization} others={(organizations as PoolOrganization[]).filter((org) => org !== activeOrganization)} onSelect={selectOrganization} onSignOut={() => void logout()} />;
   // Talent who joined from a talent page have no access until the organization approves them, in the app or the workspace.

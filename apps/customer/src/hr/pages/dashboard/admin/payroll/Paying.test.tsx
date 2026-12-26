@@ -18,7 +18,7 @@ vi.mock("../../../../../hooks/useAuthContext", () => ({ useAuthContext: () => ({
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown> };
 type Refusal = { status?: number; code?: string; message: string; [extra: string]: unknown } | undefined;
 let calls: Call[], page: RunPage, approval: Partial<RunApproval>, reply: (call: Call) => unknown, fail: (call: Call) => Refusal, wait: (call: Call) => Promise<void> | undefined;
-const short: Wallet = { status: "active", opened_at: null, frozen_at: null, account: { bank_name: "Test Bank", account_number: "0123456789" }, tier: null, live: false, balance_minor: 30000000, spending: { restricted: false, limit_minor: null, explanation: null }, deposit_charge: { rate_bp: 50, cap_minor: 50000 }, transactions: [], total: 0 };
+const short: Wallet = { status: "active", opened_at: null, frozen_at: null, account: { bank_name: "Test Bank", account_number: "0123456789" }, tier: null, live: false, balance_minor: 30000000, spending: { restricted: false, limit_minor: null, explanation: null }, deposit_charge: { rate_bp: 50, cap_minor: 50000 }, transactions: [], total: 0, withdrawal_account: { bank_name: "GTBank", account_number: "0987654321", account_name: "KORA STUDIO LTD" } };
 const status: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: { status: "active" } };
 const waiting = submitted(tunde), code = { email: "samira@example.test", expires_at: new Date(Date.now() + 600000).toISOString() };
 const counts = (paid: number, failed: number, unfinished: number) => ({ total: paid + failed + unfinished, paid, failed, unfinished, fees_minor: paid * 5000 });
@@ -41,7 +41,7 @@ beforeEach(() => {
     if (refused) throw refused.status ? { config, response: { status: refused.status, data: { success: false, ...refused } } } : { config };
     if (call.url.startsWith("payroll/reports/")) return { config, data: new Blob(["PK"]), status: 200, statusText: "OK", headers: {} };
     const search = String(call.params.search || "").toLowerCase();
-    const data = call.method !== "get" ? reply(call) : call.url.endsWith("/approval") ? approvalOf(page.run, approval) : call.url === "payroll/runs" ? { runs: [page.run], total: 1 } : call.url === "payroll/wallet" ? short
+    const data = call.method !== "get" ? reply(call) : call.url.endsWith("/approval") ? approvalOf(page.run, approval) : call.url === "payroll/runs" ? { runs: [page.run], total: 1 } : call.url === "payroll/wallet" ? short : call.url === "payroll/withdrawals" ? { withdrawals: [], total: 0 }
       : { ...page, payslips: page.payslips.filter(item => item.name.toLowerCase().includes(search)) };
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@stechad/ui/table";
@@ -10,11 +10,14 @@ import ServerDataState from "../../../../../components/ServerDataState";
 import { useRemoteData } from "../../../../../hooks/useRemoteData";
 import { usePayroll } from "../../../../hooks/usePayroll";
 import { fromMinor } from "../../../../lib/money";
+import type { Account } from "./types";
+import Withdrawals from "./Withdrawals";
 
 type Transaction = { id: string; type: "deposit" | "payment" | "other"; status: "successful" | "pending" | "failed"; amount_minor: number; charge_minor: number | null; balance_after_minor: number | null; narration: string | null; created_at: string | null };
 export type PayrollWallet = {
   status: "active" | "frozen" | "closed"; opened_at: string | null; frozen_at: string | null; account: { bank_name: string | null; account_number: string }; tier: string | null; live: boolean; balance_minor: number | null;
   spending: { restricted: boolean; limit_minor: number | null; explanation: string | null }; deposit_charge: { rate_bp: number; cap_minor: number }; transactions: Transaction[] | null; total: number | null;
+  withdrawal_account: Account; // the only account money can be withdrawn to
 };
 
 const PAGE_SIZE = 25;
@@ -39,31 +42,41 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 
 const What = ({ row }: { row: Transaction }) => <><span className="mr-2 font-medium">{kinds[row.type] || kinds.other}</span>{row.status !== "successful" && <Badge variant="outline" className={row.status === "failed" ? "border-destructive/40 text-destructive" : amber}>{row.status === "failed" ? "Failed" : "Pending"}</Badge>}{row.narration && <span className="block break-words text-xs text-muted-foreground">{row.narration}</span>}</>;
 
+const NOT_THEIRS = ["PAYROLL_WALLET_NOT_FOUND", "ORGANIZATION_OWNER_REQUIRED"];
+
 // The wallet once it is open. It keeps working with payroll off or out of the plan, because the money is still the organization's.
-export default function WalletDetails() {
+// With `organizationId` it is the owners' own door, which needs no HR access and also works while the organization is deactivated.
+// There it shows nothing at all unless there is an open wallet.
+export default function WalletDetails({ organizationId }: { organizationId?: string }) {
+  const door = organizationId && `organizations/${encodeURIComponent(organizationId)}/payroll-wallet`, titleId = door ? "payroll-wallet" : "wallet-title", title = door ? "Payroll wallet" : "Wallet";
   const { data: status } = usePayroll();
   const [page, setPage] = useState(1), [total, setTotal] = useState(0);
-  const remote = useRemoteData<PayrollWallet>("payroll/wallet", { page, size: PAGE_SIZE }), { data, loading, error, reload } = remote;
+  const remote = useRemoteData<PayrollWallet>(door || "payroll/wallet", { page, size: PAGE_SIZE }), { data, loading, error, code, reload } = remote;
   // Remembered, so Previous and Next still work when the bank can't be reached for one page. The last page can also empty.
   useEffect(() => {
     if (data?.total == null) return;
     setTotal(data.total); const last = Math.max(1, Math.ceil(data.total / PAGE_SIZE)); setPage(current => Math.min(current, last));
   }, [data]);
-  if (!data) return <ServerDataState embedded title="Wallet" error={error} onRetry={reload} />;
+  // An email or a refusal to close can lead straight here, before the wallet has been read.
+  const { hash } = useLocation(), found = Boolean(data);
+  useEffect(() => { if (found && door && hash === `#${titleId}`) document.getElementById(titleId)?.focus(); }, [found, door, hash, titleId]);
+  if (door && (data ? data.status === "closed" : !error || NOT_THEIRS.includes(code))) return null;
+  if (!data) return door ? <section aria-labelledby={titleId} className="space-y-3 text-sm"><h2 id={titleId} tabIndex={-1} className="font-semibold">{title}</h2><p role="alert" className="text-destructive">The payroll wallet could not be loaded. {error}</p><Button size="sm" variant="outline" onClick={reload}>Try again</Button></section>
+    : <ServerDataState embedded title={title} error={error} onRetry={reload} />;
   const { account, spending, transactions, deposit_charge: { rate_bp, cap_minor } } = data, frozen = data.status === "frozen", closed = data.status === "closed";
   const arrives = (sent: number) => naira(sent - Math.min(Math.round((sent * rate_bp) / 10000), cap_minor));
   const [small, large] = [2000000, 25000000];
-  return <section aria-labelledby="wallet-title" aria-busy={loading} className="space-y-6">
+  return <section aria-labelledby={titleId} aria-busy={loading} className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-3"><h2 id="wallet-title" className="text-lg font-semibold">Wallet</h2><Badge variant="outline" className={frozen ? amber : closed ? "text-muted-foreground" : "border-emerald-600/40 text-emerald-700"}>{frozen ? "Frozen" : closed ? "Closed" : "Open"}</Badge></div>
+      <div className="flex flex-wrap items-center gap-3"><h2 id={titleId} tabIndex={-1} className="rounded-sm text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</h2><Badge variant="outline" className={frozen ? amber : closed ? "text-muted-foreground" : "border-emerald-600/40 text-emerald-700"}>{frozen ? "Frozen" : closed ? "Closed" : "Open"}</Badge></div>
       <Button size="sm" variant="outline" aria-disabled={loading} onClick={() => { if (!loading) reload(); }}><RefreshCw aria-hidden="true" className={loading ? "motion-safe:animate-spin" : ""} />{loading ? "Checking…" : "Check for new money"}</Button>
     </div>
     <span role="status" className="sr-only">{loading ? "Loading the wallet…" : ""}</span>
     {error && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><p>{error} What you see is from before.</p><Button size="sm" variant="outline" onClick={reload}>Try again</Button></div>}
-    {frozen && <div role="status" className={amberBox}><p className="font-semibold">STECHAD has frozen this wallet{data.frozen_at ? ` since ${date(data.frozen_at)}` : ""}</p><p>Nobody can be paid from it for now. The money in it is still yours, and money you send still arrives. Contact STECHAD support to find out what to do next.</p></div>}
+    {frozen && <div role="status" className={amberBox}><p className="font-semibold">STECHAD has frozen this wallet{data.frozen_at ? ` since ${date(data.frozen_at)}` : ""}</p><p>Nobody can be paid from it and nothing can be withdrawn for now. The money in it is still yours, and money you send still arrives. Contact STECHAD support to find out what to do next.</p></div>}
     {closed && <p role="status" className={amberBox}>This wallet is closed. Don't send money to it. Contact STECHAD support if you need a new one.</p>}
-    {status && !status.enabled ? <p className="text-sm text-muted-foreground">STECHAD has turned payroll off for everyone, so nobody is paid from this wallet now. The money stays yours.</p>
-      : status && !status.included && <p className="text-sm text-muted-foreground">Your plan no longer includes payroll, so nobody can be paid from this wallet now. The money stays yours. An organization owner or administrator can change the plan in <Link className="text-primary underline" to="/organization/billing">Billing</Link>.</p>}
+    {status && !status.enabled ? <p className="text-sm text-muted-foreground">STECHAD has turned payroll off for everyone, so nobody is paid from this wallet now. The money stays yours, and you can withdraw it.</p>
+      : status && !status.included && <p className="text-sm text-muted-foreground">Your plan no longer includes payroll, so nobody can be paid from this wallet now. The money stays yours, and you can withdraw it. An organization owner or administrator can change the plan in <Link className="text-primary underline" to="/organization/billing">Billing</Link>.</p>}
     <div className="grid gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-2">
       <section aria-labelledby="wallet-balance" className="space-y-3 bg-background p-4 md:p-6">
         <h3 id="wallet-balance" className="text-sm text-muted-foreground">Balance</h3>
@@ -80,6 +93,7 @@ export default function WalletDetails() {
         <p className="max-w-prose text-sm text-muted-foreground">FairsurePay keeps about {rate_bp / 100}% of what you send, at most {naira(cap_minor)} each time. If you send {naira(small)}, about {arrives(small)} arrives. If you send {naira(large)}, about {arrives(large)} arrives.</p>
       </section>}
     </div>
+    {!closed && <Withdrawals path={door ? `${door}/withdrawals` : "payroll/withdrawals"} account={data.withdrawal_account} owners={Boolean(door)} canAsk={!frozen && Boolean(door || status?.can_prepare)} onSettled={() => void remote.refresh()} />}
     <section aria-labelledby="wallet-history" className="space-y-3">
       <h3 id="wallet-history" className="font-semibold">Money in and out</h3>
       <div className={loading ? "opacity-60" : ""}>{!transactions ? <div className="flex flex-wrap items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground"><p>We couldn't read this list from FairsurePay just now.</p><Button size="sm" variant="outline" aria-disabled={loading} onClick={() => { if (!loading) reload(); }}>Try again</Button></div>

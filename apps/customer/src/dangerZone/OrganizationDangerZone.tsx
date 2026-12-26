@@ -3,6 +3,7 @@ import { Button } from '@stechad/ui/button';
 import TypedConfirmDialog from '@stechad/ui/TypedConfirmDialog';
 import api from '@stechad/platform-client/apiService';
 import { useAuthContext } from '../hooks/useAuthContext';
+import { useWalletRefusal } from './useWalletRefusal';
 
 export type DangerOrganization = { organization_id: string; name: string; slug: string };
 
@@ -11,13 +12,14 @@ export type DangerOrganization = { organization_id: string; name: string; slug: 
 export default function OrganizationDangerZone({ organization }: { organization: DangerOrganization }) {
   const { selectOrganization } = useAuthContext();
   const [deactivating, setDeactivating] = useState(false);
+  const wallet = useWalletRefusal(() => setDeactivating(false));
   const phrase = `deactivate ${organization.slug}`;
   return <section className="workspace-section rounded-lg border border-destructive/40 p-4 md:p-6" aria-labelledby="danger-zone-title">
     <h2 id="danger-zone-title" className="text-destructive">Danger zone</h2>
     <ul className="mt-4 divide-y divide-destructive/20">
       <li className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
         <div className="max-w-prose"><p className="font-semibold">Deactivate organization</p><p className="mt-1 text-sm text-text-muted">Members lose access until an owner reactivates it. Nothing is deleted. Renewal stops and saved cards are removed.</p></div>
-        <Button type="button" variant="outline" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={() => setDeactivating(true)}>Deactivate organization</Button>
+        <Button type="button" variant="outline" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={event => { wallet.open(event.currentTarget); setDeactivating(true); }}>Deactivate organization</Button>
       </li>
       <li className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
         <div className="max-w-prose"><p className="font-semibold">Delete organization</p><p id="delete-organization-note" className="mt-1 text-sm text-text-muted">Removes it for everyone and erases its data after 30 days. Deactivate it first: deleting is available from the deactivated page.</p></div>
@@ -34,12 +36,12 @@ export default function OrganizationDangerZone({ organization }: { organization:
         'Owners can still reactivate it, export its data or delete it.',
       ]}
       phrase={phrase}
-      action="Deactivate organization" busyAction="Deactivating…"
+      action="Deactivate organization" busyAction="Deactivating…" returnFocus={wallet.returnFocus}
       onClose={() => setDeactivating(false)}
       onConfirm={async (typed) => {
-        await api.post(`organizations/${encodeURIComponent(organization.organization_id)}/deactivate`, { confirmation: typed });
+        await wallet.watch(api.post(`organizations/${encodeURIComponent(organization.organization_id)}/deactivate`, { confirmation: typed }));
         // The session now lists it as deactivated, which shows the owners' deactivated page.
         await selectOrganization(organization.organization_id);
-      }} />}
+      }}>{wallet.way}</TypedConfirmDialog>}
   </section>;
 }

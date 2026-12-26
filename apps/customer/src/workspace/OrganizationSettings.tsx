@@ -8,6 +8,7 @@ import SupportAccess from './SupportAccess';
 import OrganizationAI from './OrganizationAI';
 import HRPolicy from './HRPolicy';
 import DataExport from '../components/DataExport';
+import WalletDetails from '../hr/pages/dashboard/admin/payroll/WalletDetails';
 import OrganizationDangerZone from '../dangerZone/OrganizationDangerZone';
 import { notify } from '@stechad/ui/sonner';
 import api from '@stechad/platform-client/apiService';
@@ -88,6 +89,8 @@ export default function OrganizationSettings({ section = 'settings' }: { section
       {canManage && <JoinAccess base={base} onMembersChanged={() => void reloadMembers()} />}
     </>}
     {organization && section === 'settings' && <>
+      {/* Empty without an open wallet. First of the sections that load by themselves, so a link to it doesn't move while the others fill in. */}
+      {ownRole === 'owner' && <div className="workspace-section empty:hidden"><WalletDetails organizationId={organization.organization_id} /></div>}
       <OrganizationAI base={base} />
       <HRPolicy key={organization.organization_id} base={base} canManage={canManage} policy={organization.settings?.hr_policy || ''} onSaved={hr_policy => setOrganization(current => current && { ...current, settings: { ...current.settings, hr_policy } })} />
       {canManage && <SupportAccess base={base} />}
