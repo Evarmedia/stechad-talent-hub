@@ -33,6 +33,7 @@ const amberBox = "space-y-2 rounded-lg border border-amber-600/40 bg-amber-50 p-
 // The payroll moved on since this page was read. The page is read again, so what is confirmed next is what the person sees.
 const MOVED_ON = ["PAYROLL_CHANGED", "PAYROLL_WRONG_STATUS", "PAYROLL_OUT_OF_DATE", "PAYROLL_HAS_PROBLEMS", "PAYROLL_EMPTY"];
 const flags: Record<string, string> = { missing_pay: "Pay missing", missing_last_day: "Last day missing", missing_bank: "Bank details missing", negative_net: "Below zero", over_limit: "Over ₦1,000,000" };
+const allPayrolls = <Link to="/admin/payroll/runs" className="inline-flex min-h-9 items-center gap-1 rounded-sm text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft aria-hidden="true" size={16} />All payrolls</Link>;
 const byName = (name: string) => ({ search: name.slice(0, 100), size: 100 });
 const whoName = (who: PayrollRun["created_by"]) => who?.name || "Deleted user";
 
@@ -61,7 +62,8 @@ function RunDetails({ id }: { id: string }) {
   // Someone in the list of problems may be on another page of the table.
   const elsewhere = useRemoteData<RunPage>(wanted && data && !listed ? `payroll/runs/${id}` : null, byName(wanted?.name || ""));
   const heading = useRef<HTMLHeadingElement>(null), opener = useRef<HTMLElement | null>(null);
-  useEffect(() => { const timer = setTimeout(() => { setSearch(typed.trim()); setPage(1); }, 300); return () => clearTimeout(timer); }, [typed]);
+  // One request after typing stops, not one per letter. Without a new search the page stays where it is.
+  useEffect(() => { if (typed.trim() === search) return; const timer = setTimeout(() => { setSearch(typed.trim()); setPage(1); }, 300); return () => clearTimeout(timer); }, [typed, search]);
   // Fewer people after a refresh can leave the last page empty.
   const lastPage = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : page;
   useEffect(() => { if (page > lastPage) setPage(lastPage); }, [page, lastPage]);
@@ -72,7 +74,7 @@ function RunDetails({ id }: { id: string }) {
     const timer = setTimeout(() => (button.isConnected ? button : heading.current)?.focus());
     return () => clearTimeout(timer);
   }, [layer]);
-  if (!data) return <ServerDataState embedded title="This payroll" error={remote.error} onRetry={reload} />;
+  if (!data) return <div className="space-y-3">{allPayrolls}<ServerDataState embedded title="This payroll" error={remote.error} onRetry={reload} /></div>;
 
   const run = saved && saved.revision > data.run.revision ? saved : data.run; // a change answers with the payroll as it is now
   const { payslips, total } = data, { totals } = run, month = monthName(run.period), draft = run.status === "draft";
@@ -102,7 +104,7 @@ function RunDetails({ id }: { id: string }) {
 
   return <div className="space-y-6">
     <header className="space-y-3">
-      <Link to="/admin/payroll/runs" className="inline-flex min-h-9 items-center gap-1 rounded-sm text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft aria-hidden="true" size={16} />All payrolls</Link>
+      {allPayrolls}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0"><div className="flex flex-wrap items-center gap-3"><h2 ref={heading} tabIndex={-1} className="rounded-sm text-xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{month}</h2><RunBadge status={run.status} /></div>
           <ul aria-label="Who did what" className="mt-2 space-y-0.5 text-sm text-muted-foreground"><li>Started by {whoName(run.created_by)}, {date(run.created_at)}</li>{run.submitted_at && <li>Submitted by {whoName(run.preparer)}, {date(run.submitted_at)}</li>}{run.returned && <li>{run.returned.by?.user_id === run.preparer?.user_id ? "Pulled back" : "Returned"} by {whoName(run.returned.by)}, {date(run.returned.at)}</li>}</ul></div>
@@ -147,7 +149,7 @@ function RunDetails({ id }: { id: string }) {
     {layer?.kind === "submit" && <ReasonDialog title={`Submit ${month}?`} requireReason={false} variant="default" action="Submit for approval" onConfirm={() => act("submit", `${month} is waiting for approval.`)} onClose={close}
       description={`This locks the payslips of ${totals.people} ${totals.people === 1 ? "person" : "people"} and asks someone else to approve them. You can pull it back until they do.`}>
       <div><TakeHomeLedger totals={totals} /><div className="mt-2 rounded-md bg-muted px-3 py-1.5"><Ledger label="Sent by the wallet" rows={[{ label: "The wallet will send", note: "Before transfer fees", amount: totals.wallet_net_minor }]} /></div></div></ReasonDialog>}
-    {layer?.kind === "return" && <ReasonDialog title={`Return ${month}`} action="Return payroll" onConfirm={reason => act("return", `${month} returned to ${whoName(run.preparer)}.`, reason)} onClose={close} description={`It becomes a draft again and ${whoName(run.preparer)} sees your reason, so say what to change.`} />}
+    {layer?.kind === "return" && <ReasonDialog title={`Return ${month}`} action="Return payroll" missing="Say what to change." maxLength={500} onConfirm={reason => act("return", `${month} returned to ${whoName(run.preparer)}.`, reason)} onClose={close} description={`It becomes a draft again and ${whoName(run.preparer)} sees your reason, so say what to change.`} />}
     {layer?.kind === "pull-back" && <ReasonDialog title={`Pull back ${month}?`} requireReason={false} variant="default" action="Pull back" onConfirm={() => act("return", `${month} is a draft again.`)} onClose={close} description="It becomes a draft again, so you can change it. You have to submit it again before it can be approved." />}
     {layer?.kind === "cancel" && <ReasonDialog title={`Cancel ${month}?`} requireReason={false} action="Cancel payroll" dismiss="Keep payroll" onConfirm={() => act("cancel", `${month} cancelled.`)} onClose={close} description="This can't be undone. Nobody is paid from it, and the payslips and changes in it are not carried over. You can start a new payroll for the same month." />}
     {layer?.kind === "pay" && <PaySheet userId={layer.userId} name={layer.name} onSaved={reload} onClose={close} />}

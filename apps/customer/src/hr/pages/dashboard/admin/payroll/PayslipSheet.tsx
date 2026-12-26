@@ -60,7 +60,7 @@ export default function PayslipSheet({ run, payslip: newest, editable, latest, o
         <div className="min-h-0 flex-1 divide-y overflow-y-auto px-4 md:px-6">
           <section aria-label="Summary" className={section}>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div ref={summary} tabIndex={-1} className="min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><p className="text-sm text-muted-foreground">Take-home pay</p><p className={`break-words text-2xl font-semibold tabular-nums ${payslip.net_minor < 0 ? "text-destructive" : ""}`}>{money(payslip.net_minor)}</p></div>
+              <div ref={summary} tabIndex={-1} className="min-w-0 scroll-mt-5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><p className="text-sm text-muted-foreground">Take-home pay</p><p className={`break-words text-2xl font-semibold tabular-nums ${payslip.net_minor < 0 ? "text-destructive" : ""}`}>{money(payslip.net_minor)}</p></div>
               <PayslipPdf path={`payroll/payslips/${payslip.id}/pdf`} name={`Payslip ${payslip.name} ${month}`} of={`of ${payslip.name}'s payslip`} />
             </div>
             <dl className="grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2">
@@ -69,7 +69,7 @@ export default function PayslipSheet({ run, payslip: newest, editable, latest, o
             </dl>
           </section>
           <section aria-labelledby="payslip-lines" className={section}><h3 id="payslip-lines" className={heading}>This month's pay</h3>
-            <Ledger label="Earnings" rows={[...payslip.earnings.map(line => ({ label: line.label, note: [line.key === "one_off" && "One-off", !line.taxable && "Not taxed"].filter(Boolean).join(", ") || undefined, amount: line.amount_minor })), { label: "Gross pay", amount: payslip.gross_minor, total: true }]} />
+            <Ledger label="Earnings" rows={[...payslip.earnings.map(line => ({ label: line.label, note: line.key === "one_off" ? line.taxable ? "One-off" : "One-off, not taxed" : line.taxable ? undefined : "Not taxed", amount: line.amount_minor })), { label: "Gross pay", amount: payslip.gross_minor, total: true }]} />
             <Ledger label="Deductions" rows={[...payslip.deductions.map(line => ({ label: line.label, note: line.key === "one_off" ? "One-off" : undefined, amount: 0 - line.amount_minor })), { label: "Take-home pay", amount: payslip.net_minor, total: true }]} />
             {payslip.pension_employer_minor > 0 && <p className="text-xs text-muted-foreground">The organization also pays {money(payslip.pension_employer_minor)} into their pension, on top of gross pay.</p>}
           </section>

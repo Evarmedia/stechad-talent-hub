@@ -101,7 +101,7 @@ it("lets people who only approve read the list but not start a payroll", async (
 });
 it("shows a payroll that can't be loaded with another try", async () => {
   fail = () => ({ status: 404, code: "PAYROLL_RUN_NOT_FOUND", message: "Payroll not found" }); show();
-  expect(await screen.findByRole("alert")).toHaveTextContent("Payroll not found");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Payroll not found"); expect(screen.getByRole("link", { name: "All payrolls" })).toHaveAttribute("href", "/admin/payroll/runs");
   fail = () => undefined; press("Try again"); expect(await heading()).toBeInTheDocument();
 });
 
@@ -188,7 +188,7 @@ it("lets an approver return someone else's payroll, with a reason", async () => 
   expect(screen.getByText("Someone other than Tunde Ola has to approve this payroll.")).toBeInTheDocument();
   for (const name of [/^Approve/, "Pull back", "Cancel payroll"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   press("Return to preparer"); const dialog = await screen.findByRole("alertdialog");
-  press("Return payroll", dialog); expect(sent()).toEqual([]);
+  press("Return payroll", dialog); expect(sent()).toEqual([]); expect(within(dialog).getByLabelText("Reason")).toHaveAccessibleDescription("Say what to change."); expect(within(dialog).getByLabelText("Reason")).toHaveAttribute("maxlength", "500");
   fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Check Bola's days" } }); press("Return payroll", dialog);
   await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ url: "payroll/runs/r1/return", body: { revision: 7, reason: "Check Bola's days" } })]));
 });
@@ -209,7 +209,7 @@ it("cancels only after confirming, and a cancelled payroll can't be changed", as
   show(); await heading(); press("Cancel payroll"); const dialog = await screen.findByRole("alertdialog");
   expect(within(dialog).getByRole("button", { name: "Keep payroll" })).toBeInTheDocument(); expect(sent()).toEqual([]);
   reply = () => ({ ...draft, status: "cancelled", revision: 8 }); press("Cancel payroll", dialog);
-  expect(await screen.findByText(/This payroll was cancelled/)).toBeInTheDocument();
+  expect(await screen.findByText(/This payroll was cancelled/)).toBeInTheDocument(); expect(screen.queryByText(/yourself, outside Stechad/)).not.toBeInTheDocument();
   for (const name of ["Cancel payroll", "Submit for approval"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
 });
 it("starts from nothing when a notice opens another payroll", async () => {
@@ -218,9 +218,9 @@ it("starts from nothing when a notice opens another payroll", async () => {
 });
 
 it("searches this payroll, and steps back when the last page empties", async () => {
-  page.total = 26; show(); await heading(); press("Next");
-  await waitFor(() => expect(calls.at(-1)?.params).toEqual({ page: 2, size: 25 }));
-  page = { ...page, payslips: [], total: 25 }; type("Search people in this payroll", " ");
+  Object.assign(page, { total: 26, out_of_date: true }); show(); await heading(); press("Next");
+  await waitFor(() => expect(calls.at(-1)?.params).toEqual({ page: 2, size: 25 })); await screen.findByText(/Page 2 of 2/);
+  reply = () => { page = { ...page, payslips: [], total: 25, out_of_date: false, run: { ...draft, revision: 8 } }; return page.run; }; press("Refresh payroll");
   await waitFor(() => expect(calls.at(-1)?.params).toEqual({ page: 1, size: 25 }));
   everyone = []; type("Search people in this payroll", "zed"); expect(await screen.findByText("Nobody matches “zed”.")).toBeInTheDocument();
 });
