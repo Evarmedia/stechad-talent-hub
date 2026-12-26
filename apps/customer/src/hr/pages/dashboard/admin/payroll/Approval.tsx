@@ -101,9 +101,9 @@ export default function Approval({ run, own, canApprove, ready, lastCode, headin
     <div className="space-y-1 border-b bg-muted/50 px-4 py-3 text-sm md:px-6"><h3 ref={title} id="approval" tabIndex={-1} className="rounded-sm text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{data?.may_approve ? again ? "Approve paying again" : `Approve ${month}` : "Waiting for approval"}</h3>
       {again && <p>{whoName(again.by)} asked to pay {people(again.payslip_ids.length)} again, {date(again.at)}.</p>}
       {data?.why_not && <p className="font-medium">{data.why_not.message}</p>}
-      <p className="max-w-prose">{again ? "Nobody is paid again until this is approved." : "Nobody is paid and nothing can be changed until this is approved."}{!again && (own ? " Pull it back if you need to change something." : canApprove ? ` If something is wrong, return it and tell ${whoName(run.preparer)} what to change.` : "")}</p></div>
+      <p className="max-w-prose">{again ? "Nobody is paid again until this is approved." : "Nobody is paid and nothing can be changed until this is approved."}{!again && (own ? " Pull it back if you need to change something." : canApprove ? ` If something is wrong, return it and tell ${whoName(run.preparer)} what to change.` : "")}</p>
+      <p role="status" className={data ? "sr-only" : "pt-1 text-muted-foreground"}>{loading ? "Checking the wallet balance. This can take a few seconds…" : ""}</p></div>
     <div className="space-y-4 p-4 md:px-6">
-      <span role="status" className={data ? "sr-only" : "block text-sm text-muted-foreground"}>{loading ? "Checking the wallet balance. This can take a few seconds…" : ""}</span>
       {!data && loading && <Skeleton className="h-32 w-full max-w-xl rounded-md" />}
       {error && <div role="alert" className="space-y-2 text-sm"><p className="text-destructive">{data ? "The wallet could not be checked again" : "What approving would send could not be loaded"}. {error}</p><Button size="sm" variant="outline" onClick={() => { onMoved(); reload(); }}>Try again</Button></div>}
       {data && <div aria-busy={loading} className={`max-w-xl space-y-4 ${loading || newer ? "opacity-60" : ""}`}>
@@ -128,7 +128,7 @@ export default function Approval({ run, own, canApprove, ready, lastCode, headin
       </div>}
     </div>
     {dialog && data && <CodeConfirmDialog variant="default" title={again ? `Approve paying again for ${month}` : `Approve ${month}`}
-      description={`We emailed a six-digit code to ${dialog.email || "your email address"}. ${sends ? "Money is sent as soon as you enter it, and STECHAD can't call it back." : "Enter it to finish this payroll."}`}
+      description={`We emailed a six-digit code to ${dialog.email || "your email address"}. ${sends ? "Money is sent as soon as you confirm, and STECHAD can't call it back." : "Confirm to finish this payroll."}`}
       action={sends ? `Send ${money(data.net_minor)} to ${people(data.transfers)}` : "Approve payroll"} busyAction="Approving…"
       resendAt={dialog.resendAt} expiresAt={dialog.expiresAt} returnFocus={back} onConfirm={approve} onResend={resend} onClose={() => setDialog(null)} />}
   </section>;

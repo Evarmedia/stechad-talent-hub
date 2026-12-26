@@ -246,7 +246,7 @@ describe("paying again", () => {
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Dayo Eze" })); expect(dialog).toHaveTextContent("1 person chosen, ₦245,788.00");
     reply = () => { page = { ...page, run: { ...page.run, revision: 9, pay_again: asked } }; return page.run; }; press("Send for approval", dialog);
     expect(await screen.findByText(/Samira Bello asked to pay 1 person again, .*2026/)).toBeInTheDocument(); expect(sent("pay-again")).toEqual([expect.objectContaining({ body: { payslip_ids: ["s-bola"], revision: 8 } })]);
-    expect(await within(await screen.findByRole("table")).findByText("Paying them again waits for approval.")).toBeInTheDocument();
+    expect(await within(await screen.findByRole("table")).findByText("Paying them again, into the account shown, waits for approval.")).toBeInTheDocument();
   });
   it("sends nothing with nobody chosen", async () => {
     twoFailed(); show(); const dialog = await openAgain(); fireEvent.click(within(dialog).getByRole("checkbox", { name: "All 2 people" })); press("Send for approval", dialog);

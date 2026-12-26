@@ -15,5 +15,5 @@ export default function PaymentStatus({ payslip: { payment, paid_outside }, agai
   return <div className="min-w-0 space-y-1 text-xs"><Badge variant="outline" className={`whitespace-nowrap ${tone}`}>{label}</Badge>
     {failure_reason && <p className="max-w-prose break-words text-sm">{failure_reason}</p>}
     {facts && <p className="tabular-nums text-muted-foreground">{facts}</p>}
-    {again && <p>Paying them again waits for approval.</p>}</div>;
+    {again && <p>Paying them again, into the account shown, waits for approval.</p>}</div>;
 }
