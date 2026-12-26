@@ -15,9 +15,9 @@ export const fromMinor = (minor: number) => {
 
 export type Split = { basic: number; housing: number; transport: number; other: number };
 export const splitParts = [["basic", "Basic"], ["housing", "Housing"], ["transport", "Transport"], ["other", "Other"]] as const;
-// Same rule as the server: each part is rounded down to a kobo and basic takes what is left, so the parts always add up.
+// Same rule as the server's payslips: each part is rounded to the nearest kobo and basic takes what is left, so the parts always add up.
 export const splitGross = (gross: number, split: Split): Split => {
-  const share = (points: number) => Math.floor((gross * points) / 10000);
+  const share = (points: number) => Math.round((gross * points) / 10000);
   const housing = share(split.housing), transport = share(split.transport), other = share(split.other);
   return { basic: gross - housing - transport - other, housing, transport, other };
 };
