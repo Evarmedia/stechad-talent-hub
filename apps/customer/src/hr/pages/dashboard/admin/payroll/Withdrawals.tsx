@@ -46,7 +46,7 @@ function AskDialog({ path, account, owners, onAsked, onRefused, onClose }: { pat
     description={`It goes to your company bank account: ${account.bank_name} ${account.account_number}, ${account.account_name}. ${owners ? "Another owner approves it with an emailed code. If you are the only owner, you do that yourself." : "Someone else approves it with an emailed code before it is sent."}`}>
     <RadioGroup aria-label="How much to withdraw" value={how} onValueChange={value => { setHow(value); setWrong(""); }}>
       <div className="flex items-center gap-2"><RadioGroupItem id="withdraw-some" value="amount" /><Label htmlFor="withdraw-some">An amount</Label></div>
-      <div className="flex items-start gap-2"><RadioGroupItem id="withdraw-all" value="everything" aria-describedby="withdraw-all-note" /><div className="space-y-1"><Label htmlFor="withdraw-all">Everything in the wallet</Label><p id="withdraw-all-note" className="text-xs text-muted-foreground">The balance less FairsurePay's fee, at most ₦1,000,000 at a time.</p></div></div>
+      <div className="flex items-start gap-2"><RadioGroupItem id="withdraw-all" className="mt-1" value="everything" aria-describedby="withdraw-all-note" /><div className="space-y-1"><Label htmlFor="withdraw-all">Everything in the wallet</Label><p id="withdraw-all-note" className="text-xs text-muted-foreground">The balance less FairsurePay's fee, at most ₦1,000,000 at a time.</p></div></div>
     </RadioGroup>
     {!all && <TextField id="withdraw-amount" label="Amount" prefix="₦" inputMode="decimal" autoComplete="off" value={amount} error={wrong} hint="From ₦1 to ₦1,000,000. FairsurePay's fee comes on top." onChange={event => { setAmount(event.target.value); setWrong(""); }} />}
   </ReasonDialog>;

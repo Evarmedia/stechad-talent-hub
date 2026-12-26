@@ -150,7 +150,7 @@ it('prices payroll for each person paid, without a hard limit, and never on the 
   fireEvent.click(await screen.findByRole('button', { name: 'New version of Pro' }));
   const payroll = screen.getByRole('group', { name: 'Payroll' });
   expect(within(payroll).getAllByRole('spinbutton')).toHaveLength(2); expect(within(payroll).queryByLabelText(/limit/)).not.toBeInTheDocument();
-  fireEvent.change(within(payroll).getByLabelText('Price per person paid (kobo)'), { target: { value: '20000' } }); fireEvent.change(within(payroll).getByLabelText(/^included units/), { target: { value: '20' } });
+  fireEvent.change(within(payroll).getByLabelText('Price per person paid (kobo)'), { target: { value: '20000' } }); fireEvent.change(within(payroll).getByLabelText(/^People included each month/), { target: { value: '20' } });
   expect(await publish()).toEqual({ enabled: true, included_units: 20, hard_limit: null, unit_amount_minor: 20000 });
   fireEvent.click(await screen.findByRole('button', { name: 'New version of HR Free' })); expect(within(screen.getByRole('group', { name: 'Payroll' })).queryByRole('spinbutton')).not.toBeInTheDocument(); expect(await publish()).toMatchObject({ enabled: false, unit_amount_minor: 0 });
 });

@@ -74,7 +74,7 @@ export default function DeactivatedOrganization({ organization, others, onSelect
     finally { setBusy(false); }
   };
   return <main id="workspace-main" tabIndex={-1} className="flex min-h-screen items-start justify-center bg-muted p-4 md:items-center">
-    <section className="w-full max-w-2xl space-y-6 rounded-xl border border-border bg-background p-6 shadow-smooth" aria-labelledby="deactivated-title">
+    <section className="w-full max-w-3xl space-y-6 rounded-xl border border-border bg-background p-6 shadow-smooth" aria-labelledby="deactivated-title">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Deactivated{since ? ` on ${since}` : ''}</p>
         <h1 id="deactivated-title" className="mt-1 text-xl font-semibold">{organization.name} is deactivated</h1>

@@ -68,7 +68,7 @@ export default function WalletDetails({ organizationId }: { organizationId?: str
   const [small, large] = [2000000, 25000000];
   return <section aria-labelledby={titleId} aria-busy={loading} className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-3"><h2 id={titleId} tabIndex={-1} className="rounded-sm text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</h2><Badge variant="outline" className={frozen ? amber : closed ? "text-muted-foreground" : "border-emerald-600/40 text-emerald-700"}>{frozen ? "Frozen" : closed ? "Closed" : "Open"}</Badge></div>
+      <div className="flex flex-wrap items-center gap-3"><h2 id={titleId} tabIndex={-1} className="!mb-0 rounded-sm text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</h2><Badge variant="outline" className={frozen ? amber : closed ? "text-muted-foreground" : "border-emerald-600/40 text-emerald-700"}>{frozen ? "Frozen" : closed ? "Closed" : "Open"}</Badge></div>
       <Button size="sm" variant="outline" aria-disabled={loading} onClick={() => { if (!loading) reload(); }}><RefreshCw aria-hidden="true" className={loading ? "motion-safe:animate-spin" : ""} />{loading ? "Checking…" : "Check for new money"}</Button>
     </div>
     <span role="status" className="sr-only">{loading ? "Loading the wallet…" : ""}</span>

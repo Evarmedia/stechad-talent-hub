@@ -24,7 +24,7 @@ const paidOnly = (planKey: string, key: string) => planKey === 'free' && ['hr.ai
 // What a metered feature takes. Payroll has no hard limit, because a limit must never stop people being paid.
 type Meter = 'included_units' | 'hard_limit' | 'unit_amount_minor';
 const priced: Record<string, Meter[]> = { 'hr.projects': ['included_units', 'hard_limit', 'unit_amount_minor'], 'hr.recruitment': ['included_units', 'hard_limit', 'unit_amount_minor'], 'hr.payroll': ['included_units', 'unit_amount_minor'] };
-const meterLabel = (key: string, field: Meter) => key === 'hr.payroll' ? field === 'unit_amount_minor' ? 'Price per person paid (kobo)' : 'included units, people paid each month (blank means none)' : field === 'unit_amount_minor' ? 'Overage price per creation (kobo)' : `${field.replace(/_/g, ' ')} (blank means unlimited)`;
+const meterLabel = (key: string, field: Meter) => key === 'hr.payroll' ? field === 'unit_amount_minor' ? 'Price per person paid (kobo)' : 'People included each month (blank means none)' : field === 'unit_amount_minor' ? 'Overage price per creation (kobo)' : `${field.replace(/_/g, ' ')} (blank means unlimited)`;
 // A new plan (no existing key) takes its key from the name; a new version keeps its plan's key.
 // An edit changes one existing version in place; a version in use keeps every term but its name.
 type Draft = Omit<Plan, 'plan_id' | 'product_key' | 'visibility' | 'available' | 'in_use'> & { existing_key: boolean; edit?: { plan_id: string; name: string; in_use: boolean } };
