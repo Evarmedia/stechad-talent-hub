@@ -12,13 +12,20 @@ const checkoutHref = (config: HostConfig, plan: PublicPlan, team: number) => isP
   ? appLink(config, `/get-started?product=${plan.product_key}&plan=${encodeURIComponent(plan.plan_id)}&seats=${seatsFor(plan, team)}`)
   : appLink(config, `/get-started?product=${plan.product_key}`);
 
+// Payroll is priced for each person paid, often from the first one. Without a price there is nothing to count.
+const payrollPrice = ({ unit_amount_minor, included_units }: PlanFeature) => unit_amount_minor > 0 ? `${money(unit_amount_minor)} for each person paid${included_units ? `, after the first ${included_units} each month` : ''}` : '';
 function featureText(key: string, feature: PlanFeature | undefined) {
   if (!feature?.enabled) return 'Not included';
+  if (key === 'hr.payroll') return payrollPrice(feature) || 'Included';
   const unit = pricing.meters[key];
   if (!unit || feature.included_units === null) return 'Included';
   const extra = feature.unit_amount_minor > 0 ? `, then ${money(feature.unit_amount_minor)} each` : '';
   return `${feature.included_units} ${unit} a month${extra}${feature.hard_limit !== null ? ` (up to ${feature.hard_limit})` : ''}`;
 }
+const cardTerms = (key: string, feature: PlanFeature) => {
+  const terms = key === 'hr.payroll' ? payrollPrice(feature) : pricing.meters[key] && feature.included_units !== null ? `${feature.included_units} a month` : '';
+  return terms && ` · ${terms}`;
+};
 const seatRange = (plan: PublicPlan) => plan.max_seats === null ? `${plan.included_seats}+ people` : plan.max_seats === plan.included_seats ? `Up to ${plan.max_seats} people` : `${plan.included_seats}–${plan.max_seats} people`;
 
 function TeamSize({ value, onChange }: { value: number; onChange: (next: number) => void }) {
@@ -45,7 +52,7 @@ function PlanCard({ plan, team, config, highlighted }: { plan: PublicPlan; team:
     <p className="mt-1 text-sm text-text-muted">{seatRange(plan)}</p>
     <p className="mt-6 flex items-baseline gap-2"><span className="font-montserrat text-4xl font-extrabold tabular-nums text-text-main">{money(fit ? monthlyTotal(plan, team) : plan.base_amount_minor, plan.currency)}</span><span className="text-sm text-text-muted">/ month</span></p>
     <p className="mt-1 min-h-10 text-sm text-text-muted">{!paid ? 'No payment, no card.' : !fit ? `For more than ${plan.max_seats} people, talk to sales.` : `For ${seats} ${seats === 1 ? 'person' : 'people'}: ${plan.included_seats} included${plan.seat_amount_minor && plan.max_seats !== plan.included_seats ? `, then ${money(plan.seat_amount_minor, plan.currency)} per extra person` : ''}.`}</p>
-    <ul className="mt-6 flex-1 space-y-2.5 text-sm text-text-main">{included.map((key) => <CheckItem key={key}>{pricing.features[key] || key}{pricing.meters[key] && plan.features[key].included_units !== null ? ` · ${plan.features[key].included_units} a month` : ''}</CheckItem>)}</ul>
+    <ul className="mt-6 flex-1 space-y-2.5 text-sm text-text-main">{included.map((key) => <CheckItem key={key}>{pricing.features[key] || key}{cardTerms(key, plan.features[key])}</CheckItem>)}</ul>
     {fit
       ? <a className={`${highlighted ? primaryButton : quietButton} mt-8 w-full`} href={checkoutHref(config, plan, team)}>{paid ? `Choose ${plan.name}` : 'Start free'}</a>
       : <SmartLink className={`${quietButton} mt-8 w-full`} to={`/contact?topic=sales&product=${plan.product_key}`}>Talk to sales</SmartLink>}
