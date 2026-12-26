@@ -20,6 +20,7 @@ import { useRemoteData } from "../../../../../hooks/useRemoteData";
 import { usePayroll } from "../../../../hooks/usePayroll";
 import { monthName } from "../../../../lib/payMonths";
 import Ledger from "./Ledger";
+import TakeHomeLedger from "./TakeHomeLedger";
 import PayEditor from "./PayEditor";
 import PayslipSheet from "./PayslipSheet";
 import RunBadge from "./RunBadge";
@@ -136,18 +137,18 @@ function RunDetails({ id }: { id: string }) {
             <dl className="grid grid-cols-2 gap-3 text-sm"><div className="min-w-0"><dt className="text-xs text-muted-foreground">Gross pay</dt><dd className="break-words tabular-nums">{money(item.gross_minor)}</dd></div><div className="min-w-0"><dt className="text-xs text-muted-foreground">Take-home pay</dt><dd className="break-words">{net(item)}</dd></div><div className="col-span-2"><dt className="text-xs text-muted-foreground">Paid into</dt><dd>{paidInto(item)}</dd></div></dl>
             {openButton(item)}
           </li>)}</ul>
-          <div className="hidden md:block"><Table aria-label="People in this payroll"><TableHeader><TableRow><TableHead>Person</TableHead><TableHead className="text-right">Gross pay</TableHead><TableHead className="text-right">Tax and deductions</TableHead><TableHead className="text-right">Take-home pay</TableHead><TableHead>Paid into</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
-            <TableBody>{payslips.map(item => <TableRow key={item.id}><TableCell>{person(item)}</TableCell><TableCell className="text-right tabular-nums">{money(item.gross_minor)}</TableCell><TableCell className="text-right tabular-nums">{money(item.net_minor - item.gross_minor)}</TableCell><TableCell className="text-right">{net(item)}</TableCell><TableCell>{paidInto(item)}</TableCell><TableCell className="text-right">{openButton(item)}</TableCell></TableRow>)}</TableBody></Table></div>
+          <div className="hidden md:block"><Table aria-label="People in this payroll"><TableHeader><TableRow><TableHead>Person</TableHead><TableHead className="text-right">Gross pay</TableHead><TableHead className="text-right">Tax and deductions</TableHead><TableHead className="whitespace-nowrap text-right">Take-home pay</TableHead><TableHead>Paid into</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+            <TableBody>{payslips.map(item => <TableRow key={item.id}><TableCell>{person(item)}</TableCell><TableCell className="whitespace-nowrap text-right tabular-nums">{money(item.gross_minor)}</TableCell><TableCell className="whitespace-nowrap text-right tabular-nums">{money(item.net_minor - item.gross_minor)}</TableCell><TableCell className="whitespace-nowrap text-right">{net(item)}</TableCell><TableCell>{paidInto(item)}</TableCell><TableCell className="text-right">{openButton(item)}</TableCell></TableRow>)}</TableBody></Table></div>
         </>}
       </div>
       {total > PAGE_SIZE && <RecordPagination page={page} onChange={setPage} pagination={{ currentPage: page, totalPages: lastPage, totalItems: total }} />}
     </CardContent></Card>
 
-    {layer?.kind === "submit" && <ReasonDialog title={`Submit ${month}?`} requireReason={false} action="Submit for approval" onConfirm={() => act("submit", `${month} is waiting for approval.`)} onClose={close}
+    {layer?.kind === "submit" && <ReasonDialog title={`Submit ${month}?`} requireReason={false} variant="default" action="Submit for approval" onConfirm={() => act("submit", `${month} is waiting for approval.`)} onClose={close}
       description={`This locks the payslips of ${totals.people} ${totals.people === 1 ? "person" : "people"} and asks someone else to approve them. You can pull it back until they do.`}>
-      <div className="rounded-md border px-3 py-2"><Ledger label="Totals to submit" rows={[{ label: "Gross pay", amount: totals.gross_minor }, { label: "PAYE tax", amount: totals.paye_minor }, { label: "Pension, from pay and on top", amount: totals.pension_employee_minor + totals.pension_employer_minor }, { label: "Take-home pay", amount: totals.net_minor, total: true }, { label: "The wallet will send", note: "Before transfer fees", amount: totals.wallet_net_minor }]} /></div></ReasonDialog>}
+      <div><TakeHomeLedger totals={totals} /><div className="mt-2 rounded-md bg-muted px-3 py-1.5"><Ledger label="Sent by the wallet" rows={[{ label: "The wallet will send", note: "Before transfer fees", amount: totals.wallet_net_minor }]} /></div></div></ReasonDialog>}
     {layer?.kind === "return" && <ReasonDialog title={`Return ${month}`} action="Return payroll" onConfirm={reason => act("return", `${month} returned to ${whoName(run.preparer)}.`, reason)} onClose={close} description={`It becomes a draft again and ${whoName(run.preparer)} sees your reason, so say what to change.`} />}
-    {layer?.kind === "pull-back" && <ReasonDialog title={`Pull back ${month}?`} requireReason={false} action="Pull back" onConfirm={() => act("return", `${month} is a draft again.`)} onClose={close} description="It becomes a draft again, so you can change it. You have to submit it again before it can be approved." />}
+    {layer?.kind === "pull-back" && <ReasonDialog title={`Pull back ${month}?`} requireReason={false} variant="default" action="Pull back" onConfirm={() => act("return", `${month} is a draft again.`)} onClose={close} description="It becomes a draft again, so you can change it. You have to submit it again before it can be approved." />}
     {layer?.kind === "cancel" && <ReasonDialog title={`Cancel ${month}?`} requireReason={false} action="Cancel payroll" dismiss="Keep payroll" onConfirm={() => act("cancel", `${month} cancelled.`)} onClose={close} description="This can't be undone. Nobody is paid from it, and the payslips and changes in it are not carried over. You can start a new payroll for the same month." />}
     {layer?.kind === "pay" && <PaySheet userId={layer.userId} name={layer.name} onSaved={reload} onClose={close} />}
     {wanted && (payslip ? <PayslipSheet key={payslip.id} run={run} payslip={payslip} editable={draft && prepares} latest={latest} onSaved={next => { setSaved(next); reload(); }} onClose={close} />

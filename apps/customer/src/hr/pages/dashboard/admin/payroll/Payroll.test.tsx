@@ -210,6 +210,20 @@ it("goes back to the last page that has people when the last one empties", async
   await waitFor(() => expect(row("Edit pay for Ada Obi")).toBeInTheDocument());
   expect(calls.filter(call => call.url === "payroll/people").map(call => call.params.page)).toEqual([1, 2, 2, 1]);
 });
+it("marks people who left and makes the last day the thing to set", async () => {
+  people = [person("ada", "Ada Obi", { left: true }), person("dayo", "Dayo Eze", { left: true, setup: { ...setup, included: false } })]; show();
+  const table = await screen.findByRole("table"), row = (name: string) => within(within(table).getByText(name).closest("tr")!);
+  expect(row("Ada Obi").getByText("Left")).toBeInTheDocument(); expect(row("Ada Obi").getByText("Last day missing")).toBeInTheDocument(); expect(row("Dayo Eze").getByText("Left out")).toBeInTheDocument();
+  await edit("Edit pay for Ada Obi");
+  expect(screen.getByLabelText("Last day paid")).toHaveFocus(); expect(screen.getByLabelText("Last day paid")).toHaveAccessibleDescription(/Ada Obi has left/);
+});
+it("warns when the last day of someone who works here has passed, because new payrolls leave them out", async () => {
+  people = [person("ada", "Ada Obi", { setup: { ...setup, pay_until: "2026-01-31" } }), person("bola", "Bola Ade", { left: true, setup: { ...setup, pay_until: "2026-01-31" } })]; show();
+  const table = await screen.findByRole("table"), row = (name: string) => within(within(table).getByText(name).closest("tr")!);
+  expect(row("Ada Obi").getByText("Last day has passed")).toBeInTheDocument(); expect(row("Bola Ade").getByText("Ready")).toBeInTheDocument();
+  await edit("Edit pay for Ada Obi");
+  expect(screen.getByLabelText("Last day paid")).toHaveFocus(); expect(screen.getByRole("dialog")).toHaveTextContent("new payrolls leave them out");
+});
 it("lets an approver read pay but not change it", async () => {
   show("people", { can_prepare: false }); await edit("View pay for Ada Obi");
   expect(screen.getByLabelText("Gross pay a month")).toBeDisabled();

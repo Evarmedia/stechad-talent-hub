@@ -11,6 +11,7 @@ import RecordPagination from "../../../../../components/RecordPagination";
 import ServerDataState from "../../../../../components/ServerDataState";
 import { useRemoteData } from "../../../../../hooks/useRemoteData";
 import { usePayroll } from "../../../../hooks/usePayroll";
+import { lastDayPassed } from "../../../../lib/payMonths";
 import PayEditor from "./PayEditor";
 import type { OrganizationPay, PayrollPerson, PaySetup, PeoplePage } from "./types";
 
@@ -21,6 +22,8 @@ const readiness = ({ setup, bank, left }: PayrollPerson): [string, string] =>
   setup && !setup.included ? ["Left out", "text-muted-foreground"]
     : !setup?.gross_minor ? ["Pay missing", amber]
       : left && !setup.pay_until ? ["Last day missing", amber]
+      // Back at work, perhaps, but the old last day keeps them out of every new payroll without a word.
+      : !left && lastDayPassed(setup.pay_until) ? ["Last day has passed", amber]
       : setup.paid_outside ? ["Paid outside", "text-muted-foreground"]
         : bank.status === "missing" ? ["Bank details missing", amber] : ["Ready", green];
 const Person = ({ person }: { person: PayrollPerson }) => <div className="flex min-w-0 items-center gap-3">

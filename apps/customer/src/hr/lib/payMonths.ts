@@ -2,6 +2,8 @@
 const FIRST = "2026-01"; // the oldest tax rates
 const move = (period: string, months: number) => { const [year, month] = period.split("-").map(Number); return new Date(Date.UTC(year, month - 1 + months)).toISOString().slice(0, 7); };
 const thisMonth = (now: Date) => now.toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" }).slice(0, 7);
+// A last day of pay (2026-11-30) before this month: that person is in no new payroll.
+export const lastDayPassed = (lastDay: string | null | undefined, now = new Date()) => Boolean(lastDay && lastDay.slice(0, 7) < thisMonth(now));
 
 export const monthName = (period: string) => new Date(`${period}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 // The months a payroll can be started for: next month back to the oldest rates, newest first.

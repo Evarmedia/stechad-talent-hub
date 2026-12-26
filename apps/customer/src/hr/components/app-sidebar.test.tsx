@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@stechad/ui/sidebar";
+import api from "@stechad/platform-client/apiService";
 import type { Product } from "@stechad/platform-client/contracts/products";
 import { ConsoleContext, type ConsoleState } from "../../workspace/console";
 import type { PermissionUser } from "../lib/permissions";
@@ -110,4 +111,25 @@ it.each([{ enabled: false }, { included: false }, { can_prepare: false }])("hide
   withPayroll(change);
   expect(screen.getByRole("link", { name: "Workforce" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Payroll" })).not.toBeInTheDocument();
+});
+describe("Payslips", () => {
+  const answer = (rows: unknown[]) => { const get = vi.spyOn(api, "get").mockResolvedValue({ data: rows } as never); return get; };
+  afterEach(() => { vi.restoreAllMocks(); });
+  it.each([["staff", "/dashboard/staff"], ["project_manager", "/dashboard/pm"], ["super_admin", "/admin"], ["custom_driver", "/dashboard/staff"]])("is in the menu of %s, at their own address", (role, base) => {
+    const get = answer([]); state.user = { role, effective_permissions: role === "super_admin" ? ["*"] : [], role_details: { is_system: role !== "custom_driver" } };
+    withPayroll({ can_prepare: false }, base);
+    expect(screen.getByRole("link", { name: "Payslips" })).toHaveAttribute("href", `${base}/payslips`); expect(get).not.toHaveBeenCalled();
+  });
+  it("is never in a talent's menu", () => {
+    const get = answer([{ id: "p1" }]); state.user = { role: "talent", effective_permissions: [] };
+    withPayroll({ can_prepare: false, is_payee: false, enabled: false }, "/dashboard/talent");
+    expect(screen.queryByRole("link", { name: "Payslips" })).not.toBeInTheDocument(); expect(get).not.toHaveBeenCalled();
+  });
+  it.each([{ enabled: false }, { included: false }])("stays with %o only for people who have some", async (change) => {
+    state.user = { role: "staff", effective_permissions: [] };
+    const none = answer([]), view = withPayroll(change, "/dashboard/staff");
+    await vi.waitFor(() => expect(none).toHaveBeenCalledWith("payroll/me/payslips", {})); expect(screen.queryByRole("link", { name: "Payslips" })).not.toBeInTheDocument();
+    view.unmount(); answer([{ id: "p1" }]); withPayroll(change, "/dashboard/staff");
+    expect(await screen.findByRole("link", { name: "Payslips" })).toBeInTheDocument();
+  });
 });

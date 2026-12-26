@@ -28,7 +28,7 @@ function NewPayroll({ taken, onTaken, onClose }: { taken: string[]; onTaken: () 
     // Someone else started this month: refresh the list behind the message.
     catch (cause) { if ((cause as { code?: string } | null)?.code === "PAYROLL_RUN_EXISTS") onTaken(); throw cause; }
   };
-  return <ReasonDialog title="New payroll" requireReason={false} action="Start payroll" onConfirm={start} onClose={onClose}
+  return <ReasonDialog title="New payroll" requireReason={false} variant="default" action="Start payroll" onConfirm={start} onClose={onClose}
     description="Everyone included on People and pay who works in this month is added with their current pay. You can check and change it before anyone is paid.">
     <div className="space-y-1.5"><Label htmlFor="payroll-month">Month</Label><select id="payroll-month" className="h-10 w-full px-3 text-sm" value={period} onChange={event => setPeriod(event.target.value)}>
       {payMonths().map(month => <option key={month} value={month} disabled={taken.includes(month)}>{monthName(month)}{taken.includes(month) ? " (already started)" : ""}</option>)}

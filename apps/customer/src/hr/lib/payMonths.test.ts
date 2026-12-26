@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { monthName, offeredMonth, payMonths } from "./payMonths";
+import { lastDayPassed, monthName, offeredMonth, payMonths } from "./payMonths";
 
 const now = new Date("2026-12-26T09:00:00Z");
 it("names a month and lists the ones a payroll can start for, next month first", () => {
@@ -10,6 +10,11 @@ it("names a month and lists the ones a payroll can start for, next month first",
 it("turns the month at midnight in Lagos, wherever the device is", () => {
   expect(payMonths(new Date("2026-11-30T22:59:00Z"))[1]).toBe("2026-11");
   expect(payMonths(new Date("2026-11-30T23:00:00Z"))[1]).toBe("2026-12");
+});
+it("counts a last day as passed only once its month is over", () => {
+  expect(lastDayPassed("2026-11-30", now)).toBe(true); expect(lastDayPassed("2026-12-01", now)).toBe(false);
+  expect(lastDayPassed("2026-11-30", new Date("2026-11-30T22:59:00Z"))).toBe(false); expect(lastDayPassed("2026-11-30", new Date("2026-11-30T23:00:00Z"))).toBe(true);
+  expect(lastDayPassed(null, now)).toBe(false);
 });
 it.each([
   ["this month when there is none yet", [], "2026-12"],
