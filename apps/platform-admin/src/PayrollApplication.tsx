@@ -56,8 +56,9 @@ export default function PayrollApplication({ id, canManage, payroll, onBack, onA
     } catch (cause) {
       if (isAuthorizationChange(cause)) { onAuthorizationChanged(); throw cause; }
       reload(); // the server may have kept Fairsure's answer, or someone else decided
-      if ((cause as { code?: string }).code !== 'PAYROLL_CHANGED') throw cause;
-      // The dialog closes and the old details go, so the only way on is through the new ones.
+      const { code, status } = cause as { code?: string; status?: number };
+      if (code !== 'PAYROLL_CHANGED' && status !== 404) throw cause;
+      // Changed or taken back. The dialog closes and the old details go, so the only way on is through the new ones.
       setChanged({ unsent: reason }); setData(null);
     } finally { setWorking(false); }
   };
@@ -68,7 +69,11 @@ export default function PayrollApplication({ id, canManage, payroll, onBack, onA
     if (!tab) { setProblem({ id: document.id, text: 'Your browser blocked the new tab. Allow pop-ups for this site, then open it again.' }); return; }
     tab.opener = null; setOpening(document.id);
     try { const response = await api.get(`platform/payroll/applications/${encodeURIComponent(id)}/documents/${encodeURIComponent(document.id)}`); tab.location.href = response.data.url; }
-    catch (cause) { tab.close(); if (isAuthorizationChange(cause)) onAuthorizationChanged(); else setProblem({ id: document.id, text: getErrorMessage(cause) }); }
+    catch (cause) {
+      tab.close(); if (isAuthorizationChange(cause)) { onAuthorizationChanged(); return; }
+      setProblem({ id: document.id, text: getErrorMessage(cause) });
+      if ((cause as { status?: number }).status === 404) reload(); // replaced or taken back since it was read
+    }
     finally { setOpening(''); }
   };
 
@@ -123,6 +128,6 @@ export default function PayrollApplication({ id, canManage, payroll, onBack, onA
       ? <ReasonDialog title={data.approval_unfinished ? `Finish opening ${name}'s wallet` : `Open a wallet for ${name}`} action={working ? 'Opening the wallet…' : live ? 'Approve and open the wallet' : 'Approve and open a test wallet'} variant="default" requireReason={false} onClose={() => setDeciding(null)} onConfirm={() => decide(true, deciding.revision, '')}
         description={`${live ? 'This opens a real wallet at Fairsure in this company\'s name, with the director\'s details.' : 'Fairsure is in sandbox here, so this opens a test wallet.'} It can take up to a minute. The BVN and NIN are erased from STECHAD once it is open, and the owners are told.`} />
       : <ReasonDialog title={`Reject ${name}'s application`} action="Reject and send the reason" missing="Say what the organization has to correct." onClose={() => setDeciding(null)} onConfirm={reason => decide(false, deciding.revision, reason)}
-        description="The organization sees your reason and gets it by email, so write what to correct in plain words. Leave out BVNs, NINs and account numbers. They can change the application and submit it again." />)}
+        description="The organization sees your reason and gets it by email, so write what to correct in plain words. Leave out BVNs, NINs and account numbers: any number of 10 digits or more is hidden. They can change the application and submit it again." />)}
   </CardContent></Card>;
 }

@@ -43,7 +43,8 @@ export default function PlatformPayroll({ identity, onAuthorizationChanged }: { 
     void api.get('platform/payroll').then(response => { if (request === sequence.current) setData(response.data); })
       .catch(cause => { if (request !== sequence.current) return; if (isAuthorizationChange(cause)) onAuthorizationChanged(); else setError(getErrorMessage(cause)); });
     return () => { sequence.current = request + 1; };
-  }, [reload, onAuthorizationChanged]);
+    // Read again on opening an application and on coming back: whether payroll is on decides if it can be approved.
+  }, [reload, application, onAuthorizationChanged]);
   const live = data?.provider.environment === 'live', configured = data?.provider.configured, turningOn = !data?.enabled, serious = turningOn && live;
   const close = () => { setConfirming(false); setChecked(false); setUnchecked(false); };
   const fact = (label: string, value: ReactNode, note: ReactNode) => <div className="p-4"><dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt><dd className="mt-2"><div className="font-medium">{value}</div><p className="mt-1 text-xs text-muted-foreground">{note}</p></dd></div>;

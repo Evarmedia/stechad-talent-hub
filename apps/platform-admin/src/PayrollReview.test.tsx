@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import api from '@stechad/platform-client/apiService';
+import { notify } from '@stechad/ui/sonner';
 import type { ApplicationDetail } from './PayrollApplication';
 import type { WalletRow } from './PayrollWallets';
 import PlatformPayroll from './PlatformPayroll';
@@ -31,7 +32,7 @@ beforeEach(() => {
     if (problem) throw { config, response: { status: problem.status, data: { success: false, code: problem.code, message: problem.message } } };
     const data = answer(request) ?? (path === '' ? { enabled, updated_at: null, updated_by: null, provider: { configured: true, environment: 'live' } }
       : path === 'applications' ? { applications: request.params?.status === detail.status ? [row()] : [], total: request.params?.status === detail.status ? total : 0, counts: { submitted: 1, approved: 4, rejected: 2 } }
-        : path === 'wallets' ? { wallets, total: wallets.length } : path === `applications/${id}` ? detail : undefined);
+        : path === 'wallets' ? (found => ({ wallets: found, total: found.length }))(wallets.filter(({ status }) => !request.params?.status || status === request.params.status)) : path === `applications/${id}` ? detail : undefined);
     return { config, data: { success: true, data: structuredClone(data) }, status: 200, statusText: 'OK', headers: {} } as never;
   };
 });
@@ -95,6 +96,13 @@ it('opens the application an email links to, inside the console', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Lantern Foods Limited' })).toBeInTheDocument();
   expect(window.location.search).toBe(`?view=payroll&application=${id}`);
 });
+it('goes back to the lists from an application with the Payroll tab', async () => {
+  window.history.replaceState({}, '', `/platform-admin.html?view=payroll&application=${id}`);
+  render(<PlatformWorkspace identity={{ permissions: manage } as unknown as PlatformIdentity} onAuthorizationChanged={() => {}} />);
+  await screen.findByRole('heading', { level: 1, name: 'Lantern Foods Limited' });
+  fireEvent.click(screen.getByRole('link', { name: 'Payroll' }));
+  expect(await list('Wallet applications')).toBeInTheDocument(); expect(window.location.search).toBe('?view=payroll');
+});
 it('says so when an application was taken back', async () => {
   window.history.replaceState({}, '', `/platform-admin.html?view=payroll&application=${id}`);
   fail = request => request.path.startsWith('applications/') ? { status: 404, code: 'PAYROLL_APPLICATION_NOT_FOUND', message: 'Application not found' } : undefined;
@@ -138,6 +146,15 @@ it('says why a document did not open', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Open Proof of address in a new tab' }));
   expect(await screen.findByText('Document not found')).toBeInTheDocument(); expect(tab.close).toHaveBeenCalled();
 });
+it('loads the application again when a document was replaced since', async () => {
+  await open();
+  vi.spyOn(window, 'open').mockReturnValue({ opener: window, location: { href: '' }, close: vi.fn() } as unknown as Window);
+  fail = request => request.path.endsWith('/doc-cac') ? { status: 404, code: 'PAYROLL_DOCUMENT_NOT_FOUND', message: 'Document not found' } : undefined;
+  detail = { ...detail, revision: 9, documents: [{ ...detail.documents[0], id: 'doc-new', type: 'image/png' }, ...detail.documents.slice(1)] };
+  fireEvent.click(screen.getByRole('button', { name: 'Open CAC certificate in a new tab' }));
+  expect(await screen.findByText('This application changed since you opened it')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Company' })).toHaveTextContent('PNG, 1.2 MB. Check the legal name and RC number.');
+});
 
 it('approves with the revision on screen after saying a real wallet opens', async () => {
   await open();
@@ -156,7 +173,7 @@ it('rejects only with a reason, which goes to the organization', async () => {
   answer = request => request.method === 'post' ? (detail = { ...detail, revision: 8, status: 'rejected', decided_at: '2026-12-26T09:00:00Z', rejection_reason: 'The RC number is wrong.' }) : undefined;
   press(screen.getByRole('button', { name: 'Reject' }));
   const dialog = await screen.findByRole('alertdialog', { name: "Reject Lantern Foods's application" });
-  expect(dialog).toHaveTextContent('gets it by email');
+  expect(dialog).toHaveTextContent('gets it by email'); expect(dialog).toHaveTextContent('any number of 10 digits or more is hidden');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reject and send the reason' }));
   expect(within(dialog).getByRole('alert')).toHaveTextContent('Say what the organization has to correct.'); expect(posts()).toEqual([]);
   fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'The RC number is wrong.' } });
@@ -181,6 +198,25 @@ it('makes the reviewer look again when the application changed since it was open
   fireEvent.click(await screen.findByRole('button', { name: 'Approve and open the wallet' }));
   await screen.findByRole('region', { name: 'Approved' });
   expect(posts().at(-1)!.body).toEqual({ revision: 9 }); expect(screen.queryByText(/changed since you opened it/)).not.toBeInTheDocument();
+});
+it('keeps the typed reason when the application was taken back before it could be rejected', async () => {
+  await open();
+  fail = request => request.path.startsWith('applications/') ? { status: 404, code: 'PAYROLL_APPLICATION_NOT_FOUND', message: 'Application not found' } : undefined;
+  press(screen.getByRole('button', { name: 'Reject' }));
+  const dialog = await screen.findByRole('alertdialog');
+  fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'The RC number is wrong.' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Reject and send the reason' }));
+  expect(await screen.findByText(/may have taken it back to change it/)).toBeInTheDocument();
+  expect(screen.getByText('Your reason was not sent: “The RC number is wrong.”')).toBeInTheDocument(); expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+it('notices a change behind a decision that failed for another reason', async () => {
+  await open();
+  fail = request => request.method === 'post' ? { status: 502, code: 'PAYROLL_WALLET_UNCONFIRMED', message: 'Fairsure gave no clear answer.' } : undefined;
+  detail = { ...detail, revision: 9, company: { ...detail.company, rc_number: 'RC7654321' } };
+  press(screen.getByRole('button', { name: 'Approve' }));
+  const dialog = await screen.findByRole('alertdialog'); fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and open the wallet' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('no clear answer'); fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByText('This application changed since you opened it')).toBeInTheDocument(); expect(screen.getByText('RC7654321')).toBeInTheDocument();
 });
 it.each([
   [422, 'PAYROLL_WALLET_REFUSED', 'Fairsure refused these details. Check the date of birth.'],
@@ -210,26 +246,45 @@ it.each([['a paid plan', () => { detail.paid_plan = false; }, /no paid plan with
   expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Approve' })).toHaveAccessibleDescription(why); expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
 });
+it('sees that payroll was turned on since the page loaded', async () => {
+  enabled = false; show(); await list('Wallet applications'); await screen.findByRole('switch', { name: 'Payroll off' });
+  enabled = true; fireEvent.click(screen.getByRole('button', { name: 'Review Lantern Foods Limited' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()); expect(screen.queryByText(/Payroll is off/)).not.toBeInTheDocument();
+});
 it('reads identity again when the platform permission was taken away', async () => {
   const changed = vi.fn(); fail = request => request.path === 'applications' ? { status: 403, code: 'PLATFORM_ACCESS_DENIED', message: 'No access' } : undefined;
   show(manage, changed); await waitFor(() => expect(changed).toHaveBeenCalled());
 });
 
-it('freezes with a reason, says what owners are told, and finishes the bank side with one press', async () => {
+it('freezes with a reason, says what owners are told, and asks again before repeating it', async () => {
   wallets = [wallet()]; show();
   press(await screen.findByRole('button', { name: "Freeze Lantern Foods's wallet" }));
-  const dialog = await screen.findByRole('alertdialog', { name: "Freeze Lantern Foods's wallet" });
-  expect(dialog).toHaveTextContent('told that it is frozen, but not why'); expect(dialog).toHaveTextContent('Money sent to it still arrives');
-  answer = request => request.method === 'post' ? (wallets = [wallet({ status: 'frozen', frozen_at: '2026-12-26T09:00:00Z', freeze_reason: 'Fraud report', bank_side_pending: posts().length < 3 })])[0] : undefined;
-  fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Fraud report' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Freeze wallet' }));
-  expect(await screen.findByText('Bank side still to do.')).toBeInTheDocument();
+  const confirm = async (reason: string) => {
+    const dialog = await screen.findByRole('alertdialog', { name: "Freeze Lantern Foods's wallet" });
+    expect(dialog).toHaveTextContent('told that it is frozen, but not why'); expect(dialog).toHaveTextContent('Money sent to it still arrives');
+    fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: reason } }); fireEvent.click(within(dialog).getByRole('button', { name: 'Freeze wallet' }));
+  };
+  answer = request => request.method === 'post' ? (wallets = [wallet({ status: 'frozen', frozen_at: '2026-12-26T09:00:00Z', freeze_reason: 'Fraud report', bank_side_pending: posts().length < 2 })])[0] : undefined;
+  await confirm('Fraud report');
+  expect(await screen.findByText('Bank side still to do.')).toBeInTheDocument(); expect(screen.getByText(/^Frozen here, but Fairsure hasn't confirmed yet/)).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: "Unfreeze Lantern Foods's wallet" })).toHaveFocus());
-  fireEvent.click(screen.getByRole('button', { name: "Ask Fairsure again to freeze Lantern Foods's wallet" }));
-  expect(await screen.findByText("Fairsure hasn't confirmed yet. Try again in a few minutes.")).toBeInTheDocument();
-  fireEvent.click(await screen.findByRole('button', { name: "Ask Fairsure again to freeze Lantern Foods's wallet" }));
+  // A colleague may have unfrozen it since, so it is a new decision and never one press.
+  press(screen.getByRole('button', { name: "Ask Fairsure again to freeze Lantern Foods's wallet" }));
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' })); expect(posts()).toHaveLength(1);
+  press(await screen.findByRole('button', { name: "Ask Fairsure again to freeze Lantern Foods's wallet" })); await confirm('Still fraud');
   await waitFor(() => expect(screen.queryByText('Bank side still to do.')).not.toBeInTheDocument());
-  expect(posts()).toEqual(Array(3).fill({ path: `wallets/${organization.organization_id}/freeze`, body: { reason: 'Fraud report' } }));
+  expect(posts().map(({ path, body }) => [path, body!.reason])).toEqual([[`wallets/${organization.organization_id}/freeze`, 'Fraud report'], [`wallets/${organization.organization_id}/freeze`, 'Still fraud']]);
+});
+it.each([
+  ['Open', 'Freeze', { status: 'active' }, { status: 'frozen', bank_side_pending: true }, /^Lantern Foods: Frozen here, but Fairsure hasn't confirmed yet/],
+  ['Frozen', 'Unfreeze', { status: 'frozen' }, { status: 'active', restricted: true }, /^Lantern Foods: Fairsure still stops payments/],
+] as const)('says what is unfinished when the wallet leaves the %s list', async (filter, action, from, to, message) => {
+  const told = vi.spyOn(notify, 'info'); wallets = [wallet(from)]; show();
+  fireEvent.click(within(await screen.findByRole('group', { name: 'Show wallets' })).getByRole('button', { name: filter }));
+  fireEvent.click(await screen.findByRole('button', { name: `${action} Lantern Foods's wallet` })); const dialog = await screen.findByRole('alertdialog');
+  answer = request => request.method === 'post' ? (wallets = [wallet(to)])[0] : undefined;
+  fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Fraud report' } }); fireEvent.click(within(dialog).getByRole('button', { name: `${action} wallet` }));
+  expect(await screen.findByText('No wallets here.')).toBeInTheDocument(); expect(told).toHaveBeenCalledWith(expect.stringMatching(message));
 });
 it('unfreezes with a reason and keeps the dialog when Fairsure cannot be reached', async () => {
   wallets = [wallet({ status: 'frozen', frozen_at: '2026-12-26T09:00:00Z', freeze_reason: 'Fraud report' })]; show();
