@@ -93,12 +93,12 @@ export function DirectorStep(props: PartProps) {
     // Typed once. After saving only the last four digits come back, so a stored number can be replaced but not read.
     const number = (key: "bvn" | "nin") => {
       const id = `wallet-${key}`, value = form[key], name = key.toUpperCase(), { set: stored, last4 } = director[key];
-      if (value === null) return <div className="min-w-0 space-y-1.5"><p className="text-sm font-medium">{name}</p><div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1"><p className="text-sm">Saved, ends in <span className="font-mono">{last4}</span></p><Button type="button" size="sm" variant="outline" onClick={() => { set({ [key]: "" }); setTimeout(() => document.getElementById(id)?.focus()); }}>Replace<span className="sr-only"> the {name}</span></Button></div></div>;
+      if (value === null) return <div className="min-w-0 space-y-1.5"><span className="text-sm font-medium leading-none">{name}</span><div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1"><p className="text-sm">Saved, ends in <span className="font-mono">{last4}</span></p><Button type="button" size="sm" variant="outline" onClick={() => { set({ [key]: "" }); setTimeout(() => document.getElementById(id)?.focus()); }}>Replace<span className="sr-only"> the {name}</span></Button></div></div>;
       return <div className="min-w-0 space-y-1.5"><TextField id={id} label={name} inputMode="numeric" autoComplete="off" className="font-mono tabular-nums" value={value} error={errors[id]} hint={`${value.length} of 11 digits`} onChange={event => set({ [key]: event.target.value.replace(/\D/g, "").slice(0, 11) })} />
         {stored && <Button type="button" size="sm" variant="outline" onClick={() => set({ [key]: null })}>Keep the saved {name}</Button>}</div>;
     };
     return <>
-      <p className="text-sm text-muted-foreground">The wallet is opened in the name of one company director. Give their names as they are on their BVN and NIN.</p>
+      <p className="text-sm text-muted-foreground">FairsurePay opens the wallet with the details of one company director. Give their names as they are on their BVN and NIN.</p>
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField label="First name" maxLength={100} {...line("wallet-first-name", "first_name")} /><TextField label="Last name" maxLength={100} {...line("wallet-last-name", "last_name")} />
         <TextField label="Phone number" type="tel" maxLength={20} hint="11 digits, like 08030000000." {...line("wallet-phone", "phone")} /><TextField label="Email" type="email" maxLength={254} {...line("wallet-email", "email")} />

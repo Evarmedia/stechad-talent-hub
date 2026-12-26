@@ -77,7 +77,7 @@ function ApplicationForm({ application, onApplication, onRefused }: Shared) {
       <Steps application={application} step={step} unsaved={unsaved} onGo={go} />
       {/* Every step stays on the page, hidden, so nothing typed or uploading is lost by looking at another one. */}
       <div className="min-w-0">{steps.map(([key, label], index) => <section key={key} hidden={key !== step} aria-labelledby={`wallet-step-${key}`} className="space-y-4">
-        <div><p className="text-xs text-muted-foreground md:hidden">Step {index + 1} of {steps.length}</p><h3 id={`wallet-step-${key}`} tabIndex={-1} className={titleClass}>{label}</h3></div>{content[key]}
+        <div><p className="text-xs text-muted-foreground md:hidden">Step {index + 1} of {steps.length}{missingIn(application, key).length > 0 && `, ${missingIn(application, key).length} missing`}</p><h3 id={`wallet-step-${key}`} tabIndex={-1} className={titleClass}>{label}</h3></div>{content[key]}
       </section>)}</div>
     </CardContent></Card>
   </section>;
