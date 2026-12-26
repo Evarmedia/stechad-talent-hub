@@ -40,7 +40,7 @@ export default function BankChanges() {
         {change.can_decide ? <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => setDeciding({ change, action: "approve" })}>Approve<span className="sr-only"> the change for {change.name}</span></Button><Button size="sm" variant="outline" onClick={() => setDeciding({ change, action: "reject" })}>Reject<span className="sr-only"> the change for {change.name}</span></Button></div>
           : <p className="text-sm text-muted-foreground">This is your own change, so someone else has to decide it.</p>}
       </li>)}</ul>}
-    {deciding && <ReasonDialog key={deciding.change.id} title={deciding.action === "approve" ? "Approve bank change" : "Reject bank change"} requireReason={deciding.action === "reject"}
+    {deciding && <ReasonDialog key={deciding.change.id} title={deciding.action === "approve" ? "Approve bank change" : "Reject bank change"} requireReason={deciding.action === "reject"} missing={`Enter a reason. We email it to ${deciding.change.name}.`} maxLength={500}
       description={deciding.action === "approve" ? `${deciding.change.name}'s pay will go to ${deciding.change.new.account_name} at ${deciding.change.new.bank_name}, account ${deciding.change.new.account_number}. We email them to say so.` : `${deciding.change.name} keeps being paid into the current account. We email them your reason, so write it for them.`}
       action={deciding.action === "approve" ? "Approve change" : "Reject change"} onConfirm={decide} onClose={() => setDeciding(null)} />}
   </section>;

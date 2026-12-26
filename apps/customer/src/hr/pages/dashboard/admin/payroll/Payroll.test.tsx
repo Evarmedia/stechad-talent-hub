@@ -236,7 +236,8 @@ it("needs a reason to reject, and refreshes when the change is already closed", 
   fireEvent.click(await screen.findByRole("button", { name: "Reject the change for Ada Obi" }));
   const dialog = await screen.findByRole("alertdialog");
   fireEvent.click(within(dialog).getByRole("button", { name: "Reject change" }));
-  expect(within(dialog).getByRole("alert")).toHaveTextContent("Enter a reason"); expect(calls.some(call => call.method === "post")).toBe(false);
+  expect(within(dialog).getByRole("alert")).toHaveTextContent("Enter a reason. We email it to Ada Obi."); expect(calls.some(call => call.method === "post")).toBe(false);
+  expect(within(dialog).getByLabelText("Reason")).toHaveAttribute("maxlength", "500");
   fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Not confirmed by phone" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Reject change" }));
   expect(await within(dialog).findByText("Already decided")).toBeInTheDocument();
