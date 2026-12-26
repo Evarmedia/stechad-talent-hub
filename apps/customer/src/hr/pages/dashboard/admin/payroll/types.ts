@@ -26,7 +26,7 @@ export type PayrollRun = {
   totals: { people: number; gross_minor: number; paye_minor: number; pension_employee_minor: number; pension_employer_minor: number; nhf_minor: number; net_minor: number; wallet_people: number; wallet_net_minor: number };
   created_at: string; created_by: Who; preparer: Who; submitted_at: string | null; returned: { by: Who; at: string; reason: string | null } | null;
   approver: Who; approved_at: string | null; // the latest approval
-  hold: { code: string; reason: string; since: string } | null; // why nothing is being sent right now
+  hold: { code: string; reason: string; since: string } | null; // why paying is not getting on; `reason` is shown as it is
   payments: { total: number; paid: number; failed: number; unfinished: number; fees_minor: number } | null; // people, each by their latest payment
   pay_again: { by: Who; at: string; payslip_ids: string[] } | null; // failed payments to make again, waiting for approval
 };

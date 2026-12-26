@@ -49,7 +49,7 @@ export default function PayAgain({ run, onSend, onClose }: Props) {
         <ul className="divide-y rounded-md border">{listed.map(({ id, name, net_minor, bank, payment }) => <li key={id} className="flex items-start gap-3 p-3">
           <Checkbox id={`again-${id}`} className="mt-0.5" checked={chosen.includes(id)} aria-describedby={`again-${id}-why`} onCheckedChange={checked => pick(checked === true ? [...chosen, id] : chosen.filter(one => one !== id))} />
           <div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-x-4"><Label htmlFor={`again-${id}`} className="min-w-0 break-words leading-5">{name}</Label><span className="tabular-nums">{money(net_minor)}</span></div>
-            <div id={`again-${id}-why`} className="mt-1 space-y-1 text-muted-foreground"><p className="break-words">{bank && <>{bank.bank_name} <span className="whitespace-nowrap tabular-nums">•••• {bank.last4}</span>. </>}{payment?.failure_reason}</p>
+            <div id={`again-${id}-why`} className="mt-1 space-y-1 text-muted-foreground"><p className="break-words">{bank && <>On this payroll: {bank.bank_name} <span className="whitespace-nowrap tabular-nums">•••• {bank.last4}</span>. </>}{payment?.failure_reason}</p>
               {missing.some(problem => problem.payslip_id === id) && <Badge variant="outline" className="border-amber-600/40 text-amber-700">Bank details missing</Badge>}</div></div>
         </li>)}</ul>
         <p role="status" className="tabular-nums">{people(chosen.length)} chosen, {money(listed.filter(item => chosen.includes(item.id)).reduce((sum, item) => sum + item.net_minor, 0))} before transfer fees.</p>

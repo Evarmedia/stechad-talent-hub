@@ -30,7 +30,7 @@ import PayslipSheet from "./PayslipSheet";
 import RunBadge from "./RunBadge";
 import RunProblems from "./RunProblems";
 import RunProgress from "./RunProgress";
-import { amberBox, isPayingOrPaid, people, whoName } from "./runText";
+import { amberBox, holdTitle, isPayingOrPaid, people, whoName } from "./runText";
 import RunTotals from "./RunTotals";
 import type { OrganizationPay, PayrollRun, Payslip, PeoplePage, RunPage } from "./types";
 
@@ -115,7 +115,7 @@ function RunDetails({ id }: { id: string }) {
   const openButton = (payslip: Payslip) => <Button size="sm" variant="outline" onClick={event => open({ kind: "payslip", id: payslip.id, name: payslip.name, payslip }, event.currentTarget)}>Open payslip<span className="sr-only"> for {payslip.name}</span></Button>;
   const payslip = wanted?.payslip;
   // Said once to screen readers when it happens, not every time a number moves.
-  const news = run.status === "paying" ? run.hold ? `Paying is on hold. ${run.hold.reason}` : "This payroll is approved. Its payments are sent by themselves." : run.status === "paid" ? "This payroll is paid." : run.status === "part_paid" && !again ? `${people(failures)} could not be paid.` : "";
+  const news = run.status === "paying" ? run.hold ? `${holdTitle(run.hold)}. ${run.hold.reason}` : "This payroll is approved. Its payments are sent by themselves." : run.status === "paid" ? "This payroll is paid." : run.status === "part_paid" && !again ? `${people(failures)} could not be paid.` : "";
   const latest = listed ? remote : { ...elsewhere, reload: () => { elsewhere.reload(); reload(); } };
 
   return <div className="space-y-6">

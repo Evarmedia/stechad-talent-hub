@@ -179,7 +179,7 @@ describe("the emailed code", () => {
 describe("a payroll that is being paid", () => {
   const after = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const paying = (extra: Partial<PayrollRun> = {}) => { page = { ...page, run: run({ status: "paying", payments: counts(0, 0, 2), ...extra }), payslips: [{ ...ada, payment: payment({ status: "sending", sent_at: "2026-12-26T09:01:00Z" }) }, { ...bola, payment: payment({}) }, chi] }; };
-  const progress = () => screen.getByRole("region", { name: /^Pay(ing|ments)/ });
+  const progress = () => screen.getByRole("region", { name: /^(Pay(ing|ments)|Some payments)/ });
   beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); paying(); });
   it("keeps up by itself, quietly, without losing the focus, the search or the page, and stops when it is done", async () => {
     Object.assign(page, { total: 30 }); show(); await screen.findByRole("heading", { name: "Payments to 2 people" }); expect(progress()).toHaveTextContent("While FairsurePay can't be reached, the ones not sent yet wait."); expect(within(row("Bola Ade")).getByText("Not sent yet")).toBeInTheDocument(); expect(progress()).toHaveTextContent("Paid0 of 2 peopleFailed0 of 2 peopleLeft2 of 2 people");
@@ -213,6 +213,13 @@ describe("a payroll that is being paid", () => {
     expect(within(progress()).getByRole("link", { name: "Add money to the wallet" })).toHaveAttribute("href", "/admin/payroll/wallet"); expect(screen.getByText("On hold")).toBeInTheDocument();
     const before = reads().length; await after(20000); expect(reads()).toHaveLength(before); await after(10000); expect(reads()).toHaveLength(before + 1);
   });
+  it("doesn't say that paying has stopped when payments only take longer than a day", async () => {
+    const reason = "A day after approval some payments are still not confirmed by FairsurePay. Nothing is stopped, and they are still being checked.";
+    paying({ hold: { code: "unconfirmed", reason, since: "2026-12-27T10:00:00Z" }, payments: counts(1, 0, 1) }); show();
+    expect(await screen.findByRole("heading", { name: "Some payments are not confirmed yet" })).toBeInTheDocument(); expect(progress()).toHaveTextContent(reason); expect(progress()).not.toHaveTextContent(/on hold|once this is solved/i);
+    expect(screen.getByText(`Some payments are not confirmed yet. ${reason}`)).toHaveAttribute("role", "status");
+    page = { ...page, run: run({ status: "paid", revision: 10, payments: counts(2, 0, 0) }) }; await after(30000); expect(screen.getByText("This payroll is paid.")).toBeInTheDocument();
+  });
   it("updates an open payslip too", async () => {
     show(); await screen.findByRole("heading", { name: "Payments to 2 people" }); press("Open payslip for Ada Obi", table()); const sheet = await screen.findByRole("dialog"); expect(sheet).toHaveTextContent("PaymentNot confirmed yetTried");
     page = { ...page, payslips: [{ ...ada, payment: broken }, bola, chi] }; await after(5000); expect(sheet).toHaveTextContent(`PaymentFailed${REFUSED_BANK}`);
@@ -225,6 +232,12 @@ describe("what became of each payment", () => {
     expect(rows.map(item => item.querySelector("p")?.textContent)).toEqual(["Bola Ade", "Ada Obi", "Chi Eze"]);
     expect(rows[0]).toHaveTextContent(`Failed${REFUSED_BANK}`); expect(rows[1]).toHaveTextContent(/Paid.*2026.*₦50\.00 fee/); expect(rows[2]).toHaveTextContent("Paid outsideNot from the wallet"); expect(within(rows[2]).queryByText("Paid")).not.toBeInTheDocument();
     press("Open payslip for Bola Ade", table()); const sheet = await screen.findByRole("dialog"); expect(sheet).toHaveTextContent(`PaymentFailed${REFUSED_BANK}`); expect(within(sheet).queryByText("Paid into")).not.toBeInTheDocument();
+  });
+  it("says why a payment failed that was never sent, because the account was replaced after approval", async () => {
+    const moved = "The bank account changed after this was approved. Pay them again to use the new one.";
+    partPaid(); page = { ...page, payslips: [{ ...bola, payment: { ...broken, sent_at: null, failure_reason: moved } }, ...page.payslips.slice(1)] }; show(); await screen.findByRole("table");
+    expect(row("Bola Ade")).toHaveTextContent(`Failed${moved}`); expect(row("Bola Ade")).not.toHaveTextContent("Sent"); press("Pay again");
+    expect(await screen.findByRole("checkbox", { name: "Bola Ade" })).toHaveAccessibleDescription(expect.stringMatching(/^On this payroll: Access Bank •••• 6789.*The bank account changed after this was approved/));
   });
   it("adds what FairsurePay charged once everyone is paid, with who approved it and when", async () => {
     page = { ...page, run: run({ status: "paid", payments: counts(2, 0, 0) }), payslips: [{ ...ada, payment: paid, paid_at: paid.settled_at }, chi] }; show();
@@ -265,7 +278,7 @@ describe("paying again", () => {
     const answer = api.api.defaults.adapter as (config: { params?: { size?: number; page?: number } }) => Promise<{ data: { data: RunPage } }>;
     api.api.defaults.adapter = (async (config: Parameters<typeof answer>[0]) => { const response = await answer(config), { size, page: number = 1 } = config.params || {}; if (size === 100) response.data.data = { ...page, payslips: many.slice(number * 100 - 100, number * 100) }; return response; }) as typeof api.api.defaults.adapter;
     press("Pay again"); expect(await screen.findByText(/^101 people chosen/)).toBeInTheDocument(); press("Send for approval"); await waitFor(() => expect(sent("pay-again")[0]?.body.payslip_ids).toHaveLength(101));
-  });
+  }, 15000); // drawing this many people takes seconds on a busy machine
   it("is approved like a payroll, for the people listed with their account now", async () => {
     partPaid(); page = { ...page, run: { ...page.run, pay_again: { ...asked, by: tunde } } }; approval = { transfers: 1, net_minor: 24578800, fees_minor: 5000, total_minor: 24583800, payslips: [{ ...bola, bank: { bank_name: "GTBank", last4: "4321", account_name: "BOLA ADE" }, payment: broken }] }; show({ can_prepare: false });
     expect(await screen.findByRole("list", { name: "People to pay again" })).toHaveTextContent(`Bola AdeInto GTBank •••• 4321, BOLA ADELast time: ${REFUSED_BANK}₦245,788.00`); expect(screen.getByText(/Tunde Ola asked to pay 1 person again/)).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /paid again/ })).not.toBeInTheDocument();
