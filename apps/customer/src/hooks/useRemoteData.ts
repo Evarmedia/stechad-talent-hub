@@ -19,5 +19,12 @@ export function useRemoteData<T>(endpoint: string | null, params: Record<string,
       .finally(() => { if (version.current === current) setLoading(false); });
     return () => { ++version.current; };
   }, [endpoint, key, revision]);
-  return { data, loading, error, reload };
+  // Reads the same thing again without a loading state, to follow something that changes by itself. What is shown stays when it fails.
+  const refresh = useCallback(async () => {
+    if (!endpoint) return;
+    const current = version.current;
+    try { const response = await apiService.get(endpoint, JSON.parse(key)); if (version.current === current) { setData(response.data); setError(""); } }
+    catch (cause) { if (version.current === current) setError(getErrorMessage(cause)); }
+  }, [endpoint, key]);
+  return { data, loading, error, reload, refresh };
 }

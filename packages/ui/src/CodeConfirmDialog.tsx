@@ -9,6 +9,8 @@ const RESEND_SECONDS = 60;
 const time = (value: string) => new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const retryAt = (cause: unknown) => {
   const value = (cause as { code?: string; retry_at?: string } | null);
+  // The email failed, but the server counts the code as sent, so it refuses another one for a minute.
+  if (value?.code === 'EMAIL_UNAVAILABLE') return Date.now() + RESEND_SECONDS * 1000;
   return value?.code === 'CONFIRMATION_CODE_RECENT' && value.retry_at ? Date.parse(value.retry_at) : NaN;
 };
 
@@ -17,10 +19,11 @@ const retryAt = (cause: unknown) => {
 // inline, clearing a wrong code so the next try starts clean. A new code can be sent once a minute;
 // when the server says when (`retry_at`), the countdown follows it. `expiresAt` is the server's
 // expiry of the current code; `returnFocus` is where focus goes on close (the button that started it).
-export default function CodeConfirmDialog({ title, description, action, busyAction, resendAt: initialResendAt, expiresAt, returnFocus, onConfirm, onResend, onClose }: {
+export default function CodeConfirmDialog({ title, description, action, busyAction, resendAt: initialResendAt, expiresAt, returnFocus, onConfirm, onResend, onClose, variant = 'destructive' }: {
   title: string; description: string; action: string; busyAction?: string; resendAt?: number; expiresAt?: string;
   returnFocus?: RefObject<HTMLElement | null>;
   onConfirm: (code: string) => Promise<void>; onResend: () => Promise<void>; onClose: () => void;
+  variant?: 'default' | 'destructive';
 }) {
   const id = useId(), inputId = `${id}-code`, errorId = `${id}-error`, hintId = `${id}-hint`;
   const trigger = useRef(document.activeElement as HTMLElement | null);
@@ -73,7 +76,7 @@ export default function CodeConfirmDialog({ title, description, action, busyActi
             {resending ? 'Sending…' : wait ? `Send a new code in ${wait}s` : 'Send a new code'}
           </Button>
         </div>
-        <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><Button variant="destructive" disabled={busy || !complete} aria-busy={busy}>{busy ? busyAction || 'Working…' : action}</Button></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><Button variant={variant} className="h-auto min-h-10 whitespace-normal" disabled={busy || !complete} aria-busy={busy}>{busy ? busyAction || 'Working…' : action}</Button></AlertDialogFooter>
       </form>
     </AlertDialogContent>
   </AlertDialog>;

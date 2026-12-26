@@ -142,8 +142,16 @@ _Avoid_: Net pay (on screen)
 Paid by the organization itself, not from the payroll wallet. The person still gets a payslip.
 _Avoid_: Manual payment, excluded (someone left out of payroll gets no payslip)
 
+**Pay again**:
+A preparer's request to repeat payments that failed. It makes new payments, once someone other than the asker approves them.
+_Avoid_: Retry
+
+**On hold**:
+A payroll being paid that is sending nothing for now, for a reason it names. It goes on by itself.
+_Avoid_: Failed, paused
+
 **Preparer / approver**:
-The person who submits a payroll, and the different person who approves it.
+The person who submits a payroll, and the different person who approves it. An owner may be both only while nobody else in the organization can approve.
 _Avoid_: HR admin (that alone gives no access to pay)
 
 **Bank change**:

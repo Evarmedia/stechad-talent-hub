@@ -5,7 +5,7 @@ export type PayrollStatus = {
   // enabled: STECHAD's master switch. included: the organization's plan has payroll.
   enabled: boolean; included: boolean; can_prepare: boolean; can_approve: boolean; is_payee: boolean; wallet: null | { status: string };
 };
-type State = ReturnType<typeof useRemoteData<PayrollStatus>>;
+type State = Omit<ReturnType<typeof useRemoteData<PayrollStatus>>, "refresh">;
 // One status request for the menu, the payroll pages and the bank details card. PayrollProvider fills it in;
 // without one (isolated tests) payroll simply stays hidden.
 export const PayrollContext = createContext<State>({ data: null, loading: false, error: "", reload: () => {} });

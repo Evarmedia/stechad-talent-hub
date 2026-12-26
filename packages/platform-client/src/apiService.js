@@ -144,6 +144,7 @@ class ApiService {
           code: error.response.data?.code,
           errors: error.response.data?.errors,
           blockers: error.response.data?.blockers,
+          problems: error.response.data?.problems,
           message:
             (error.response.data?.errors && Object.values(error.response.data.errors).join(". ")) ||
             error.response.data?.message ||
