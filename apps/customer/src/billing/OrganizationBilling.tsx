@@ -9,7 +9,7 @@ import { Label } from '@stechad/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@stechad/ui/dialog';
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
-import { type BillingSummary, type Invoice, type Line, type Plan, type Quote, type Payment, type Subscription, featureNames, money, trialLeft } from '@stechad/platform-client/contracts/billing';
+import { type BillingSummary, type Feature, type Invoice, type Line, type Plan, type Quote, type Payment, type Subscription, featureNames, money, trialLeft } from '@stechad/platform-client/contracts/billing';
 import { notify } from '@stechad/ui/sonner';
 import { redirect } from './redirect';
 const selectClass = 'min-h-10 w-full rounded-md border bg-background px-3 py-2 text-sm';
@@ -96,7 +96,12 @@ const monthly = (subscription: Subscription) => subscription.plan.base_amount_mi
 const featureName = (key: string) => featureNames[key] || sentence(key.replace(/^hr\./, ''));
 // AI requests are capped, not billed; they show under Organization settings › AI features.
 const billedUsage = (quantities: Record<string, number>) => Object.entries(quantities).filter(([feature]) => feature !== 'hr.ai');
-const usageName = (key: string) => key === 'hr.projects' ? 'HR projects created' : 'Job postings created';
+const usageNames: Record<string, string> = { 'hr.projects': 'HR projects created', 'hr.recruitment': 'Job postings created', 'hr.payroll': 'People paid through Payroll' };
+const usageName = (key: string) => usageNames[key] || featureName(key);
+// What a feature includes and what more of it costs. Payroll is priced for each person paid, often from the first one.
+const featureTerms = (key: string, { included_units: included, hard_limit, unit_amount_minor }: Feature, currency: string) => key === 'hr.payroll'
+  ? unit_amount_minor > 0 ? ` · ${money(unit_amount_minor, currency)} for each person paid${included ? `, after the first ${included} each month` : ''}` : ''
+  : `${included !== null ? ` · ${included} included per period` : ''}${unit_amount_minor > 0 ? ` · ${money(unit_amount_minor, currency)} per additional` : ''}${hard_limit !== null ? ` · limit ${hard_limit}` : ''}`;
 // tooSmall: more people use HR than the plan's maximum seats, so it can't be chosen.
 function PlanCard({ plan, checked, current, trialUsed, disabled, tooSmall, onChoose }: { plan: Plan; checked: boolean; current: boolean; trialUsed: boolean; disabled: boolean; tooSmall?: number; onChoose: () => void }) {
   return <label className={`relative flex cursor-pointer flex-col gap-3 rounded-lg border bg-background p-4 transition-colors focus-within:ring-2 focus-within:ring-primary/40 hover:border-primary/50 ${checked ? 'border-primary ring-1 ring-primary' : ''} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
@@ -269,10 +274,10 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
             {subscription.pending_plan && subscription.plan_move && <Notice><p className="font-medium">Your plan moves to the current {subscription.pending_plan.name} on {day(subscription.pending_effective_at ?? subscription.period_end)}{paidPlan(subscription.pending_plan) ? `: ${money(monthly({ ...subscription, plan: subscription.pending_plan, seat_quantity: subscription.pending_seat_quantity }), subscription.pending_plan.currency)} a month for ${subscription.pending_seat_quantity} seats` : ''}.</p><p className="mt-0.5 text-muted-foreground">STECHAD is retiring your current version of {subscription.plan.name}. You can choose another plan below or cancel before then.{paidPlan(subscription.pending_plan) && monthly({ ...subscription, plan: subscription.pending_plan, seat_quantity: subscription.pending_seat_quantity }) > monthly(subscription) ? ' The higher price is charged automatically only if you turn automatic renewal on.' : ''}</p></Notice>}
             {subscription.pending_plan && !subscription.plan_move && <Notice><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">Scheduled: {subscription.pending_plan.name}, {subscription.pending_seat_quantity} seats, from {day(subscription.period_end)}.</p><p className="mt-0.5 text-muted-foreground">{subscription.plan.plan_key === 'legacy' ? 'STECHAD support scheduled the end of Preserved legacy HR. Contact them to change it, or choose a paid plan before then.' : 'New and restored assignments must fit this pending capacity.'}</p></div>{subscription.plan.plan_key !== 'legacy' && <Button variant="outline" size="sm" disabled={busy} onClick={() => void action('products/hr/changes', { clear: true }, 'Scheduled change removed.')}>Remove scheduled change</Button>}</div></Notice>}
             {billedUsage(subscription.usage.quantities).length > 0 && <div>
-              <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-semibold">Usage this period</h3><p className="text-xs text-muted-foreground">Only successfully created records count.</p></div>
-              <ul className="mt-2 divide-y rounded-lg border">{billedUsage(subscription.usage.quantities).map(([feature, quantity]) => { const included = subscription.plan.features[feature]?.included_units ?? null; return <li className="px-4 py-3 text-sm" key={feature}>
-                <div className="flex items-center justify-between gap-3"><span>{usageName(feature)}</span><span className="tabular-nums text-muted-foreground">{included !== null ? `${quantity} of ${included} included` : `${quantity} · unlimited`}</span></div>
-                {included !== null && <Meter used={quantity} total={included} />}
+              <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-semibold">Usage this period</h3><p className="text-xs text-muted-foreground">{subscription.usage.quantities['hr.payroll'] === undefined ? 'Only successfully created records count.' : 'Only successfully created records, and people the wallet has paid, count.'}</p></div>
+              <ul className="mt-2 divide-y rounded-lg border">{billedUsage(subscription.usage.quantities).map(([feature, quantity]) => { const { included_units = null, unit_amount_minor: price = 0 } = subscription.plan.features[feature] || {}, included = feature === 'hr.payroll' && !price ? null : included_units; return <li className="px-4 py-3 text-sm" key={feature}>
+                <div className="flex items-center justify-between gap-3"><span>{usageName(feature)}</span><span className="tabular-nums text-muted-foreground">{included === 0 && price > 0 ? `${quantity} · ${money(price, subscription.plan.currency)} each` : included !== null ? `${quantity} of ${included} included` : `${quantity} · unlimited`}</span></div>
+                {Boolean(included) && <Meter used={quantity} total={included!} />}
               </li>; })}</ul>
             </div>}
             <div className="flex flex-wrap items-center gap-2 border-t pt-4">
@@ -296,7 +301,7 @@ export default function OrganizationBilling({ embedded = false }: { embedded?: b
             <div className="space-y-2"><Label htmlFor="billing-seats">Total seats</Label><Input id="billing-seats" type="number" inputMode="numeric" min={Math.max(1, selected?.included_seats || 1)} max={selected?.max_seats || undefined} value={seats} disabled={busy} onChange={event => { setSeats(event.target.value); setQuote(null); }} /></div>
             <p className="pb-2 text-sm text-muted-foreground">{seatBreakdown(selected, Number(seats))}</p>
           </div>
-          {Object.entries(selected.features).some(([, value]) => value.enabled) && <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">{Object.entries(selected.features).filter(([, value]) => value.enabled).map(([key, value]) => <li className="flex gap-2" key={key}><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /><span>{featureName(key)}{value.included_units !== null ? ` · ${value.included_units} included per period` : ''}{value.unit_amount_minor > 0 ? ` · ${money(value.unit_amount_minor, selected.currency)} per additional` : ''}{value.hard_limit !== null ? ` · limit ${value.hard_limit}` : ''}</span></li>)}</ul>}</>}
+          {Object.entries(selected.features).some(([, value]) => value.enabled) && <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">{Object.entries(selected.features).filter(([, value]) => value.enabled).map(([key, value]) => <li className="flex gap-2" key={key}><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /><span>{featureName(key)}{featureTerms(key, value, selected.currency)}</span></li>)}</ul>}</>}
           <div className="flex justify-end border-t pt-4"><Button disabled={busy || !data.plans.length} onClick={() => void review()}>Review plan and price</Button></div>
         </Section>
 

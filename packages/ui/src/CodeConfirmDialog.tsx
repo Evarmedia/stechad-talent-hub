@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from './components/button';
 import { Input } from './components/input';
 import { Label } from './components/label';
@@ -16,12 +16,12 @@ const retryAt = (cause: unknown) => {
 
 // The second step of an irreversible action: the six-digit confirmation code STECHAD emailed. The
 // action stays disabled until six digits are in; the dialog waits for the server and keeps errors
-// inline, clearing a wrong code so the next try starts clean. A new code can be sent once a minute;
+// inline, clearing a wrong code so the next try starts clean. `children` follows the error, for a way out of it. A new code can be sent once a minute;
 // when the server says when (`retry_at`), the countdown follows it. `expiresAt` is the server's
 // expiry of the current code; `returnFocus` is where focus goes on close (the button that started it).
-export default function CodeConfirmDialog({ title, description, action, busyAction, resendAt: initialResendAt, expiresAt, returnFocus, onConfirm, onResend, onClose, variant = 'destructive' }: {
+export default function CodeConfirmDialog({ title, description, action, busyAction, resendAt: initialResendAt, expiresAt, returnFocus, children, onConfirm, onResend, onClose, variant = 'destructive' }: {
   title: string; description: string; action: string; busyAction?: string; resendAt?: number; expiresAt?: string;
-  returnFocus?: RefObject<HTMLElement | null>;
+  returnFocus?: RefObject<HTMLElement | null>; children?: ReactNode;
   onConfirm: (code: string) => Promise<void>; onResend: () => Promise<void>; onClose: () => void;
   variant?: 'default' | 'destructive';
 }) {
@@ -43,7 +43,12 @@ export default function CodeConfirmDialog({ title, description, action, busyActi
     event.preventDefault(); if (busy || !complete) return;
     setBusy(true); setError(''); setNotice('');
     try { await onConfirm(code); onClose(); }
-    catch (cause) { setError(getErrorMessage(cause)); setCode(''); setTimeout(() => input.current?.focus()); }
+    catch (cause) {
+      setError(getErrorMessage(cause));
+      // Payroll refuses before the code is checked, so the same code still works.
+      if (!(cause as { code?: string } | null)?.code?.startsWith('PAYROLL_')) setCode('');
+      setTimeout(() => input.current?.focus());
+    }
     finally { setBusy(false); }
   };
   const resend = async () => {
@@ -70,6 +75,7 @@ export default function CodeConfirmDialog({ title, description, action, busyActi
           <p id={hintId} className="text-xs text-text-muted">{expiresAt ? `Six digits. The code expires at ${time(expiresAt)} and allows five tries.` : 'Six digits. The code expires 10 minutes after it was sent and allows five tries.'}</p>
         </div>
         {error && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
+        {children}
         {notice && <p role="status" className="text-sm">{notice}</p>}
         <div className="text-sm">
           <Button type="button" variant="link" className="h-auto p-0" disabled={busy || resending || wait > 0} onClick={() => void resend()}>

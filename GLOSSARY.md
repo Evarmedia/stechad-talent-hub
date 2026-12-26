@@ -167,8 +167,16 @@ The company, director, documents and company bank account that STECHAD checks be
 _Avoid_: KYC (on screen), onboarding, registration
 
 **Company bank account**:
-The one account that money left in the wallet can be sent back to. The API calls it `withdrawal_account`.
+The one account that money left in the wallet can be sent back to. Only STECHAD changes it. The API calls it `withdrawal_account`.
 _Avoid_: Withdrawal account (on screen)
+
+**Withdrawal**:
+Money sent from the payroll wallet back to the company bank account. One person asks for it and another approves it, in Payroll or, as an owner, in Organization settings. An owner may do both only while nobody else could approve it.
+_Avoid_: Refund, payout
+
+**Payroll fee**:
+What an organization pays STECHAD for each person paid from its payroll wallet, on its next subscription invoice. FairsurePay's charge for each transfer is a transfer fee, and comes out of the wallet.
+_Avoid_: Commission, transfer fee
 
 **Frozen wallet**:
 A payroll wallet STECHAD has stopped payments from. Money sent to it still arrives.

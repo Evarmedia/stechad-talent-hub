@@ -20,7 +20,8 @@ import { useRemoteData } from "../../../../../hooks/useRemoteData";
 import { useKeepFresh } from "../../../../hooks/useKeepFresh";
 import { usePayroll } from "../../../../hooks/usePayroll";
 import { monthName } from "../../../../lib/payMonths";
-import Approval, { type LastCode } from "./Approval";
+import Approval from "./Approval";
+import type { LastCode } from "./ApprovalPanel";
 import Ledger from "./Ledger";
 import TakeHomeLedger from "./TakeHomeLedger";
 import PayAgain from "./PayAgain";
@@ -31,6 +32,7 @@ import RunBadge from "./RunBadge";
 import RunProblems from "./RunProblems";
 import RunProgress from "./RunProgress";
 import { amberBox, holdTitle, isPayingOrPaid, people, whoName } from "./runText";
+import RunReports from "./RunReports";
 import RunTotals from "./RunTotals";
 import type { OrganizationPay, PayrollRun, Payslip, PeoplePage, RunPage } from "./types";
 
@@ -152,6 +154,7 @@ function RunDetails({ id }: { id: string }) {
       {prepares && <Button size="sm" variant="outline" disabled={refreshing || remote.loading} aria-busy={refreshing} onClick={() => void refresh()}>{refreshing ? "Refreshing…" : "Refresh payroll"}</Button>}{failed && <p role="alert" className="text-destructive">{failed}</p>}</section>}
     {problems.length > 0 && <RunProblems problems={problems} onFix={prepares ? (fix, problem, button) => open(fix === "pay" ? { kind: "pay", userId: problem.user_id, name: problem.name } : { kind: "payslip", id: problem.payslip_id, name: problem.name }, button) : undefined} />}
     <RunTotals run={run} />
+    {isPayingOrPaid(run) && <RunReports period={run.period} />}
 
     <Card className="min-w-0"><CardContent className="space-y-4 p-4 md:p-6">
       <div className="max-w-md space-y-2"><Label htmlFor="payslip-search">Search people in this payroll</Label><Input id="payslip-search" type="search" maxLength={100} placeholder="Name or employee ID" value={typed} onChange={event => setTyped(event.target.value)} /></div>

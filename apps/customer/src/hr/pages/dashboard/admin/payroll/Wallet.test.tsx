@@ -24,6 +24,7 @@ const complete: WalletApplication = {
 const opened: Wallet = {
   status: "active", opened_at: "2026-12-22T09:00:00Z", frozen_at: null, account: { bank_name: "Fairmoney MFB", account_number: "5012344471" }, tier: "TIER_3", live: true, balance_minor: 12050000,
   spending: { restricted: false, limit_minor: 30000000, explanation: "Keep no more than ₦300,000 in this wallet. Above that, FairsurePay stops payments from it." }, deposit_charge: { rate_bp: 100, cap_minor: 30000 },
+  withdrawal_account: { bank_name: "GTBank", account_number: "0123456789", account_name: "LANTERN FOODS LTD" },
   transactions: [{ id: "t1", type: "deposit", status: "successful", amount_minor: 10000000, charge_minor: 30000, balance_after_minor: 9970000, narration: "December pay", created_at: "2026-12-22T09:00:00Z" }], total: 1,
 };
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown>; file?: FormData; progress?: (event: object) => void };
@@ -40,7 +41,7 @@ beforeEach(() => {
     if (refused) throw { config, response: { status: refused.status, data: { success: false, code: refused.code, message: refused.message } } };
     const next = (change: Partial<WalletApplication>) => (application = { ...application, ...change, revision: application.revision + 1 });
     const digits = (sent: unknown, now: { set: boolean; last4: string | null }) => typeof sent === "string" ? { set: Boolean(sent), last4: sent.slice(-4) || null } : now;
-    const data = call.url === "payroll/wallet" ? wallet : call.url === "payroll/banks" ? [{ code: "058", name: "GTBank" }] : call.url === "payroll/bank-lookup" ? { account_name: "LANTERN FOODS LTD" }
+    const data = call.url === "payroll/wallet" ? wallet : call.url === "payroll/withdrawals" ? { withdrawals: [], total: 0 } : call.url === "payroll/banks" ? [{ code: "058", name: "GTBank" }] : call.url === "payroll/bank-lookup" ? { account_name: "LANTERN FOODS LTD" }
       : call.url === "payroll/application/withdrawal-account" ? next({ withdrawal_account: complete.withdrawal_account }) : call.url === "payroll/application/submit" ? next({ status: "submitted", submitted_at: "2026-12-24T09:00:00Z", submitted_by: "Ada Obi" })
         : call.url === "payroll/application/reopen" ? next({ status: "draft" }) : form ? next({ documents: [...application.documents.filter(item => item.kind !== form.get("kind")), { ...documents[0], kind: form.get("kind") as "cac_certificate", id: `n${application.revision}`, size_bytes: (form.get("file") as File).size }] })
           : call.method === "delete" ? next({ documents: application.documents.filter(item => !call.url.endsWith(item.id)) })
@@ -265,7 +266,7 @@ const open = (status: Partial<PayrollStatus> = {}) => show({ wallet: { status: "
 it("shows the balance, the account, the charge with an example and the limit in the server's words", async () => {
   open(); expect(await screen.findByText("₦120,500.00")).toBeInTheDocument(); expect(screen.getByText(opened.spending.explanation!)).toBeInTheDocument(); expect(screen.getByText("5012344471")).toBeInTheDocument();
   expect(screen.getByText(/If you send/)).toHaveTextContent("FairsurePay keeps about 1% of what you send, at most ₦300 each time. If you send ₦20,000, about ₦19,800 arrives. If you send ₦250,000, about ₦249,700 arrives.");
-  expect(within(screen.getByRole("table", { name: "Money in and out" })).getByText("+₦100,000.00")).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /withdraw/i })).not.toBeInTheDocument(); expect(calls.map(call => call.url)).toEqual(["payroll/wallet"]);
+  expect(within(screen.getByRole("table", { name: "Money in and out" })).getByText("+₦100,000.00")).toBeInTheDocument();
 });
 it("copies the account number, and says so when the browser won't", async () => {
   const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("denied")); vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
@@ -286,5 +287,5 @@ it("shows what it last knew when the bank can't be reached", async () => {
 });
 it("steps back when the last page of money in and out empties", async () => {
   wallet = { ...opened, total: 26 }; open(); await screen.findByText("₦120,500.00"); wallet = { ...opened, total: 25 }; fireEvent.click(screen.getByRole("button", { name: /next/i }));
-  await waitFor(() => expect(calls.map(call => call.params.page)).toEqual([1, 2, 1])); expect(await screen.findByRole("table", { name: "Money in and out" })).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /next/i })).not.toBeInTheDocument();
+  await waitFor(() => expect(calls.filter(call => call.url === "payroll/wallet").map(call => call.params.page)).toEqual([1, 2, 1])); expect(await screen.findByRole("table", { name: "Money in and out" })).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /next/i })).not.toBeInTheDocument();
 });

@@ -32,7 +32,7 @@ function ProductSurface({ children }: { children: ReactNode }) {
   const { user } = useAuthContext();
   if (isWorkspacePath(pathname)) {
     if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
-    return <TooltipProvider><Toaster /><Sonner /><WorkspaceHeader /><OrganizationConsole /></TooltipProvider>;
+    return <TooltipProvider><Toaster /><WorkspaceHeader /><OrganizationConsole /></TooltipProvider>;
   }
   return <>{children}</>;
 }
@@ -43,7 +43,7 @@ const TalentPageScreen = lazy(() => import('./talentPage/TalentPageRoutes').then
 const TalentJobScreen = lazy(() => import('./talentPage/TalentPageRoutes').then((module) => ({ default: module.TalentJobScreen })));
 const App = () => (
   <BrowserRouter><QueryClientProvider client={queryClient}><AuthProvider><OrganizationBoundary><ProductSurface>
-    <TooltipProvider><Toaster /><Sonner /><Suspense fallback={<LoadingScreen label="Loading" detail="Getting your workspace ready…" />}>
+    <TooltipProvider><Toaster /><Suspense fallback={<LoadingScreen label="Loading" detail="Getting your workspace ready…" />}>
 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/talent/:slug" element={<TalentPageScreen />} />
@@ -62,6 +62,6 @@ const App = () => (
 
 <Route path="*" element={<HRApplication />} /></Routes>
     </Suspense></TooltipProvider>
-  </ProductSurface></OrganizationBoundary><InstallPrompt /></AuthProvider></QueryClientProvider></BrowserRouter>
+  </ProductSurface></OrganizationBoundary><Sonner /><InstallPrompt /></AuthProvider></QueryClientProvider></BrowserRouter>
 );
 export default App;

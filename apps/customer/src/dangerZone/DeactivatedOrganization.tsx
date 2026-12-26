@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@stechad/ui/button';
 import { notify } from '@stechad/ui/sonner';
@@ -8,6 +8,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import api from '@stechad/platform-client/apiService';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import DataExport from '../components/DataExport';
+import WalletDetails from '../hr/pages/dashboard/admin/payroll/WalletDetails';
+import { useWalletRefusal } from './useWalletRefusal';
 
 export type DeactivatedOrg = { organization_id: string; name: string; slug: string; deactivated_at?: string | null };
 type Reactivated = { plan: 'continues' | 'moved_to_free' | 'payment_required' };
@@ -27,11 +29,10 @@ export default function DeactivatedOrganization({ organization, others, onSelect
   // Deleting: type "delete <slug>", which emails a code, then enter the code.
   const [deleting, setDeleting] = useState<null | 'phrase' | 'code'>(null);
   const [sent, setSent] = useState<{ confirmation: string; email?: string; expiresAt?: string; resendAt?: number } | null>(null);
-  const deleteButton = useRef<HTMLButtonElement>(null);
+  const wallet = useWalletRefusal(() => setDeleting(null));
   const base = `organizations/${encodeURIComponent(organization.organization_id)}`;
   const requestCode = async (confirmation: string) => {
-    const result = await api.post(`${base}/deletion-code`, { confirmation });
-    const data = result.data as CodeSent;
+    const { data } = await wallet.watch(api.post(`${base}/deletion-code`, { confirmation })) as { data: CodeSent };
     setSent({ confirmation, email: data.email, expiresAt: data.expires_at });
   };
   // From the phrase step: a code sent less than a minute ago still works, so go on to enter it.
@@ -46,7 +47,7 @@ export default function DeactivatedOrganization({ organization, others, onSelect
   };
   const remove = async (code: string) => {
     if (!sent) return;
-    const result = await api.post(`${base}/delete`, { confirmation: sent.confirmation, code });
+    const result = await wallet.watch(api.post(`${base}/delete`, { confirmation: sent.confirmation, code })) as { data: unknown };
     const purgeAfter = (result.data as { organization: { purge_after?: string | null } }).organization.purge_after;
     notify.success(`${organization.name} is deleted.${purgeAfter ? ` Its data will be erased on ${longDate(purgeAfter)}; until then STECHAD support can restore it.` : ''}`);
     // It is gone from the session: go back to choosing an organization. The deletion already
@@ -72,7 +73,7 @@ export default function DeactivatedOrganization({ organization, others, onSelect
     finally { setBusy(false); }
   };
   return <main id="workspace-main" tabIndex={-1} className="flex min-h-screen items-start justify-center bg-muted p-4 md:items-center">
-    <section className="w-full max-w-2xl space-y-6 rounded-xl border border-border bg-background p-6 shadow-smooth" aria-labelledby="deactivated-title">
+    <section className="w-full max-w-3xl space-y-6 rounded-xl border border-border bg-background p-6 shadow-smooth" aria-labelledby="deactivated-title">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Deactivated{since ? ` on ${since}` : ''}</p>
         <h1 id="deactivated-title" className="mt-1 text-xl font-semibold">{organization.name} is deactivated</h1>
@@ -81,11 +82,12 @@ export default function DeactivatedOrganization({ organization, others, onSelect
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" onClick={() => { setError(''); setConfirming(true); }}>Reactivate {organization.name}</Button>
       </div>
+      <div className="border-t border-border pt-5 empty:hidden"><WalletDetails organizationId={organization.organization_id} /></div>
       <div className="space-y-2 border-t border-border pt-5"><h2 className="font-semibold">Export organization data</h2><DataExport path={`organizations/${encodeURIComponent(organization.organization_id)}/exports`} scope="organization" /></div>
       <section className="space-y-3 rounded-lg border border-destructive/40 p-4" aria-labelledby="delete-organization-title">
         <h2 id="delete-organization-title" className="font-semibold text-destructive">Delete organization</h2>
         <p className="text-sm text-text-muted">Deleting removes {organization.name} for everyone at once, talent pool included. Its data is erased 30 days later. Export anything you need first.</p>
-        <Button ref={deleteButton} type="button" variant="outline" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={() => setDeleting('phrase')}>Delete organization</Button>
+        <Button type="button" variant="outline" className="border-destructive/60 text-destructive hover:bg-destructive/5" onClick={event => { wallet.open(event.currentTarget); setDeleting('phrase'); }}>Delete organization</Button>
       </section>
       {others.length > 0 && <div className="space-y-2 border-t border-border pt-5"><h2 className="font-semibold">Your other organizations</h2><div className="flex flex-col gap-2">{others.map((org) => <Button key={org.organization_id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal text-left" onClick={() => void onSelect(org.organization_id)}>{org.name}</Button>)}</div></div>}
       <div className="flex flex-wrap gap-2 border-t border-border pt-5"><Button variant="ghost" onClick={() => navigate('/settings')}>My settings</Button><Button variant="ghost" onClick={onSignOut}>Sign out</Button></div>
@@ -99,16 +101,16 @@ export default function DeactivatedOrganization({ organization, others, onSelect
         'Until then, only STECHAD support can restore it. Its address and join code are never reused.',
       ]}
       phrase={`delete ${organization.slug}`}
-      action="Email me a code" busyAction="Sending code…"
+      action="Email me a code" busyAction="Sending code…" returnFocus={wallet.returnFocus}
       onConfirm={startCode}
-      onClose={() => setDeleting((step) => (step === 'phrase' ? null : step))} />}
+      onClose={() => setDeleting((step) => (step === 'phrase' ? null : step))}>{wallet.way}</TypedConfirmDialog>}
     {deleting === 'code' && sent && <CodeConfirmDialog
       title={`Delete ${organization.name}`}
       description={`We emailed a six-digit code to ${sent.email || 'your email address'}. Enter it to delete ${organization.name}.`}
-      action="Delete organization" busyAction="Deleting…" resendAt={sent.resendAt} expiresAt={sent.expiresAt} returnFocus={deleteButton}
+      action="Delete organization" busyAction="Deleting…" resendAt={sent.resendAt} expiresAt={sent.expiresAt} returnFocus={wallet.returnFocus}
       onConfirm={remove}
       onResend={() => requestCode(sent.confirmation)}
-      onClose={() => setDeleting(null)} />}
+      onClose={() => setDeleting(null)}>{wallet.way}</CodeConfirmDialog>}
     <AlertDialog open={confirming} onOpenChange={(open) => { if (!busy) setConfirming(open); }}>
       <AlertDialogContent>
         <AlertDialogHeader>

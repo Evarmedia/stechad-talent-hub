@@ -11,12 +11,14 @@ import type { PayrollWallet as Wallet } from "./WalletDetails";
 import { approvalOf, draft, exampleA, me, someone, submitted, tunde } from "./runFixtures";
 import type { Payment, PayrollRun, RunApproval, RunPage } from "./types";
 
+const saveFile = vi.hoisted(() => vi.fn());
+vi.mock("../../../../lib/saveFile", () => ({ saveFile }));
 vi.mock("../../../../../hooks/useAuthContext", () => ({ useAuthContext: () => ({ user: { user_id: "me" } }) }));
 
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown> };
 type Refusal = { status?: number; code?: string; message: string; [extra: string]: unknown } | undefined;
 let calls: Call[], page: RunPage, approval: Partial<RunApproval>, reply: (call: Call) => unknown, fail: (call: Call) => Refusal, wait: (call: Call) => Promise<void> | undefined;
-const short: Wallet = { status: "active", opened_at: null, frozen_at: null, account: { bank_name: "Test Bank", account_number: "0123456789" }, tier: null, live: false, balance_minor: 30000000, spending: { restricted: false, limit_minor: null, explanation: null }, deposit_charge: { rate_bp: 50, cap_minor: 50000 }, transactions: [], total: 0 };
+const short: Wallet = { status: "active", opened_at: null, frozen_at: null, account: { bank_name: "Test Bank", account_number: "0123456789" }, tier: null, live: false, balance_minor: 30000000, spending: { restricted: false, limit_minor: null, explanation: null }, deposit_charge: { rate_bp: 50, cap_minor: 50000 }, transactions: [], total: 0, withdrawal_account: { bank_name: "GTBank", account_number: "0987654321", account_name: "KORA STUDIO LTD" } };
 const status: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: { status: "active" } };
 const waiting = submitted(tunde), code = { email: "samira@example.test", expires_at: new Date(Date.now() + 600000).toISOString() };
 const counts = (paid: number, failed: number, unfinished: number) => ({ total: paid + failed + unfinished, paid, failed, unfinished, fees_minor: paid * 5000 });
@@ -29,7 +31,7 @@ const partPaid = () => { page = { ...page, run: run({ status: "part_paid", payme
 
 beforeEach(() => {
   api.setToken("payroll"); api.setOrganization("a");
-  calls = []; fail = () => undefined; wait = () => undefined; approval = {};
+  calls = []; fail = () => undefined; wait = () => undefined; approval = {}; saveFile.mockClear();
   reply = call => { if (call.url.endsWith("/approval-code")) return code; page = { ...page, run: run({ status: "paying", payments: counts(0, 0, 2) }), payslips: [{ ...ada, payment: payment({}) }, { ...bola, payment: payment({}) }, chi] }; return page.run; };
   page = { run: waiting, payslips: [ada, bola, chi], total: 3, problems: [], out_of_date: false };
   api.api.defaults.adapter = async config => {
@@ -37,8 +39,9 @@ beforeEach(() => {
     calls.push(call); await wait(call);
     const refused = fail(call);
     if (refused) throw refused.status ? { config, response: { status: refused.status, data: { success: false, ...refused } } } : { config };
+    if (call.url.startsWith("payroll/reports/")) return { config, data: new Blob(["PK"]), status: 200, statusText: "OK", headers: {} };
     const search = String(call.params.search || "").toLowerCase();
-    const data = call.method !== "get" ? reply(call) : call.url.endsWith("/approval") ? approvalOf(page.run, approval) : call.url === "payroll/runs" ? { runs: [page.run], total: 1 } : call.url === "payroll/wallet" ? short
+    const data = call.method !== "get" ? reply(call) : call.url.endsWith("/approval") ? approvalOf(page.run, approval) : call.url === "payroll/runs" ? { runs: [page.run], total: 1 } : call.url === "payroll/wallet" ? short : call.url === "payroll/withdrawals" ? { withdrawals: [], total: 0 }
       : { ...page, payslips: page.payslips.filter(item => item.name.toLowerCase().includes(search)) };
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };
@@ -199,7 +202,7 @@ describe("the emailed code", () => {
     it("stops looking after two minutes, keeps saying so, and looks again when asked", async () => {
       show(); press("Cancel", await lose()); expect(box()).toBeInTheDocument(); expect(screen.getByText(/^This page looks every few seconds/)).toBeInTheDocument();
       for (let read = 0; read < 30; read++) await after(5000); // one at a time, so each answer is drawn before the next
-      const before = reads().length; expect(before).toBe(26); await after(60000); expect(reads()).toHaveLength(before); expect(box()).toBeInTheDocument(); expect(screen.getByText(/^It stopped looking by itself/)).toBeInTheDocument();
+      const before = reads().length; expect(before).toBe(26); await after(60000); expect(reads()).toHaveLength(before); expect(box()).toBeInTheDocument(); expect(screen.getByText(/^This page has stopped checking\. Check before you do anything else/)).toBeInTheDocument();
       const button = screen.getByRole("button", { name: "Check whether it was approved" }); button.focus(); fireEvent.click(button); await after(0); expect(reads()).toHaveLength(before + 1); fireEvent.click(button); await after(0); expect(reads()).toHaveLength(before + 1); expect(button).toHaveFocus();
       approved(); await after(5000); expect(screen.getByRole("heading", { name: "Payments to 2 people" })).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "December 2026" })).toHaveFocus();
     });
@@ -302,10 +305,30 @@ describe("what became of each payment", () => {
     expect(await screen.findByRole("region", { name: "Totals" })).toHaveTextContent("Paid from the wallet₦491,576.00To 2 people. FairsurePay charged ₦100.00, so ₦491,676.00 left the wallet. You pay ₦245,788.00 yourself, outside Stechad.");
     expect(screen.getByText(/^Approved by Samira Bello, .*2026/)).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /again|approve/i })).not.toBeInTheDocument();
   });
+  it("says what left the wallet when some could not be paid, not what would have", async () => {
+    partPaid(); page.run = { ...page.run, payments: { ...counts(1, 1, 0), paid_minor: 24578800 } }; const { unmount } = show();
+    expect(await screen.findByRole("region", { name: "Totals" })).toHaveTextContent("Paid from the wallet₦245,788.00To 1 of 2 people. FairsurePay charged ₦50.00, so ₦245,838.00 left the wallet. ₦245,788.00 could not be paid. You pay ₦245,788.00 yourself, outside Stechad.");
+    unmount(); page = { ...page, run: { ...page.run, payments: { ...counts(0, 2, 0), paid_minor: 0 } } }; show();
+    expect(await screen.findByRole("region", { name: "Totals" })).toHaveTextContent("Paid from the wallet₦0.00To 0 of 2 people. Nothing left the wallet. ₦491,576.00 could not be paid.");
+  });
   it("uses the same words in the list of payrolls", async () => {
     const hold = { code: "refused", reason: "Why", since: "2026-12-26T10:00:00Z" }; page.run = run({ status: "paying", hold }); const view = show({}, "runs"); expect(within(await screen.findByRole("table", { name: "Payrolls" })).getByText("On hold")).toBeInTheDocument(); view.unmount();
     page.run = run({ status: "paying", hold: { ...hold, code: "unconfirmed" } }); show({}, "runs"); expect(within(await screen.findByRole("table", { name: "Payrolls" })).getByText("Being paid")).toBeInTheDocument();
   });
+});
+
+describe("tax and pension reports", () => {
+  const reports = () => screen.findByRole("region", { name: "Tax and pension reports" });
+  it.each([["prepare", { can_approve: false }], ["approve", { can_prepare: false }]])("downloads both, for people who only %s", async (_, access) => {
+    partPaid(); show(access); const section = await reports(); press("Download the PAYE report for December 2026", section);
+    await waitFor(() => expect(saveFile).toHaveBeenCalledWith(expect.any(Blob), "PAYE December 2026.xlsx")); press("Download the Pension report for December 2026", section);
+    await waitFor(() => expect(saveFile).toHaveBeenLastCalledWith(expect.any(Blob), "Pension December 2026.xlsx")); expect(calls.map(call => call.url).filter(url => url.startsWith("payroll/reports"))).toEqual(["payroll/reports/paye?period=2026-12", "payroll/reports/pension?period=2026-12"]);
+  });
+  it("shows the server's sentence when one can't be made", async () => {
+    partPaid(); show(); const section = await reports(); fail = call => call.url.startsWith("payroll/reports/") ? { status: 404, code: "PAYROLL_REPORT_NOT_READY", message: "There is no approved payroll for December 2026 yet" } : undefined; press(/PAYE/, section);
+    expect(await within(section).findByRole("alert")).toHaveTextContent("There is no approved payroll for December 2026 yet"); expect(saveFile).not.toHaveBeenCalled();
+  });
+  it("offers none before approval", async () => { show(); await screen.findByRole("table"); expect(screen.queryByRole("region", { name: "Tax and pension reports" })).not.toBeInTheDocument(); });
 });
 
 describe("paying again", () => {

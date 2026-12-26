@@ -342,3 +342,23 @@ it('explains when a plan from the pricing page is no longer offered', async () =
   render(<App />);
   expect(await screen.findByText('That plan is no longer offered. Choose a plan below.')).toBeInTheDocument();
 });
+
+it('names people paid through payroll in the usage, the plan and an invoice', async () => {
+  const result = summary(), payroll = { enabled: true, included_units: 20, hard_limit: null, unit_amount_minor: 20000 };
+  result.subscriptions[0].plan = { ...paid, features: { ...features, 'hr.payroll': payroll } }; result.subscriptions[0].usage.quantities = { 'hr.projects': 2, 'hr.recruitment': 1, 'hr.payroll': 25 };
+  result.plans = [{ ...paid, features: { ...features, 'hr.payroll': payroll } }, { ...paid, plan_id: 'each', name: 'HR Each', features: { ...features, 'hr.payroll': { ...payroll, included_units: 0 } } }];
+  result.invoices = [{ ...openInvoice(), lines: [{ kind: 'usage', description: 'People paid through Payroll, after the first 20', quantity: 5, unit_amount_minor: 20000, amount_minor: 100000 }] }];
+  transport(() => result); render(<App />);
+  const row = async () => (await screen.findByText('People paid through Payroll')).closest('li')!;
+  expect(await row()).toHaveTextContent('25 of 20 included'); expect(screen.getByText('Job postings created').closest('li')).toHaveTextContent('1'); expect(screen.getByText(/people the wallet has paid/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: /HR Professional/ })); expect(screen.getByText('Payroll · ₦200.00 for each person paid, after the first 20 each month')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: /HR Each/ })); expect(screen.getByText('Payroll · ₦200.00 for each person paid')).toBeInTheDocument();
+  expect(screen.getByText(/People paid through Payroll, after the first 20 · 5 × ₦200\.00/)).toBeInTheDocument();
+});
+it.each([[0, 20000, '7 · ₦200.00 each'], [null, 0, '7 · unlimited'], [20, 0, '7 · unlimited']])('counts people paid with %s included at %i kobo', async (included_units, unit_amount_minor, text) => {
+  const result = summary(); result.subscriptions[0].plan = { ...paid, features: { ...features, 'hr.payroll': { enabled: true, included_units, hard_limit: null, unit_amount_minor } } }; result.subscriptions[0].usage.quantities = { 'hr.payroll': 7 };
+  transport(() => result); render(<App />); expect((await screen.findByText('People paid through Payroll')).closest('li')).toHaveTextContent(text);
+});
+it('says nothing about payroll while the platform has it switched off', async () => {
+  transport(() => summary()); render(<App />); await screen.findByText('HR projects created'); expect(screen.queryByText(/payroll|people the wallet/i)).not.toBeInTheDocument(); // the server leaves it out
+});

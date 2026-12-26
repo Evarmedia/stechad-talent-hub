@@ -144,6 +144,27 @@ it('leaves payroll off in a new version when the saved plan says so, and off a f
   expect(features['hr.payroll'].enabled).toBe(false); expect(features['hr.ai'].enabled).toBe(false); expect(features['hr.projects'].enabled).toBe(true);
 });
 
+it('prices payroll for each person paid, without a hard limit, and never on the free plan', async () => {
+  const requests: { method?: string; url?: string; data?: Record<string, unknown> }[] = []; editable(requests);
+  const publish = async () => { fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Payroll price' } }); fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' })); await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()); return (requests.at(-1)!.data as { features: Record<string, unknown> }).features['hr.payroll']; };
+  fireEvent.click(await screen.findByRole('button', { name: 'New version of Pro' }));
+  const payroll = screen.getByRole('group', { name: 'Payroll' });
+  expect(within(payroll).getAllByRole('spinbutton')).toHaveLength(2); expect(within(payroll).queryByLabelText(/limit/)).not.toBeInTheDocument();
+  fireEvent.change(within(payroll).getByLabelText('Price per person paid (kobo)'), { target: { value: '20000' } }); fireEvent.change(within(payroll).getByLabelText(/^People included each month/), { target: { value: '20' } });
+  expect(await publish()).toEqual({ enabled: true, included_units: 20, hard_limit: null, unit_amount_minor: 20000 });
+  fireEvent.click(await screen.findByRole('button', { name: 'New version of HR Free' })); expect(within(screen.getByRole('group', { name: 'Payroll' })).queryByRole('spinbutton')).not.toBeInTheDocument(); expect(await publish()).toMatchObject({ enabled: false, unit_amount_minor: 0 });
+});
+it('keeps the payroll price of the saved plan in a new version that never touched it, and drops one typed for a plan then named Free', async () => {
+  api.setToken('billing-operator'); let sent: { features: Record<string, unknown> } | undefined; const price = { enabled: true, included_units: 20, hard_limit: null, unit_amount_minor: 20000 };
+  const pro = { ...plan, plan_id: 'p-pro', plan_key: 'pro', name: 'Pro', base_amount_minor: 300000, features: { ...plan.features, 'hr.payroll': price } };
+  api.api.defaults.adapter = async config => { if (config.method === 'post') sent = JSON.parse(config.data); return { config, data: { success: true, data: { plans: [pro], providers: [] } }, status: 200, statusText: 'OK', headers: {} }; };
+  render(<PlatformBilling identity={identity(['platform.billing.read', 'platform.billing.manage'])} onAuthorizationChanged={() => {}} />);
+  const publish = async () => { sent = undefined; fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Reviewed' } }); fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' })); await waitFor(() => expect(sent).toBeDefined()); await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()); return sent!.features['hr.payroll']; };
+  fireEvent.click(await screen.findByRole('button', { name: 'New version of Pro' })); expect(await publish()).toEqual(price);
+  fireEvent.click(await screen.findByRole('button', { name: 'Publish a new plan' })); fireEvent.change(screen.getByLabelText('Price per person paid (kobo)'), { target: { value: '500' } }); fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Free' } });
+  expect(await publish()).toEqual({ enabled: false, included_units: null, hard_limit: null, unit_amount_minor: 0 });
+});
+
 it('previews a plan move, schedules it with a reason, and cancels it', async () => {
   api.setToken('billing-operator');
   const requests: { method?: string; url?: string; data?: Record<string, unknown> }[] = [];

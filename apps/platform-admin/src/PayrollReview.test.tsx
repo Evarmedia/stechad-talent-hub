@@ -11,7 +11,7 @@ import type { PlatformIdentity } from './PlatformApp';
 const id = '11111111-1111-4111-8111-111111111111', organization = { organization_id: '22222222-2222-4222-8222-222222222222', name: 'Lantern Foods', slug: 'lantern', status: 'active' };
 type Sent = { method: string; path: string; body?: Record<string, unknown>; params?: Record<string, unknown> };
 let detail: ApplicationDetail, wallets: WalletRow[], sent: Sent[], enabled: boolean, total: number, fail: (request: Sent) => { status: number; code: string; message: string } | undefined, answer: (request: Sent) => unknown;
-const wallet = (changes: Partial<WalletRow> = {}): WalletRow => ({ organization, status: 'active', external_ref: 'stechad-22222222', bank_name: 'Fairmoney MFB', account_last4: '4471', tier: 'TIER_3', restricted: false, opened_at: '2026-12-22T09:00:00Z', frozen_at: null, freeze_reason: null, bank_side_pending: false, ...changes });
+const wallet = (changes: Partial<WalletRow> = {}): WalletRow => ({ organization, status: 'active', external_ref: 'stechad-22222222', bank_name: 'Fairmoney MFB', account_last4: '4471', tier: 'TIER_3', restricted: false, opened_at: '2026-12-22T09:00:00Z', frozen_at: null, freeze_reason: null, bank_side_pending: false, legal_name: 'Lantern Foods Limited', withdrawal_account: { bank_name: 'GTBank', account_number: '0123456789', account_name: 'LANTERN FOODS LTD', name_differs: false }, ...changes });
 const row = () => { const { id, organization, status, legal_name, expected_payroll_minor, submitted_at, decided_at, approval_unfinished } = detail; return { id, organization, status, legal_name, expected_payroll_minor, submitted_at, decided_at, approval_unfinished }; };
 
 beforeEach(() => {
@@ -305,4 +305,35 @@ it('offers to open an active wallet Fairsure still holds, and shows viewers no a
   page.unmount(); wallets = [wallet({ status: 'frozen', bank_side_pending: true, frozen_at: '2026-12-26T09:00:00Z' })]; show(['platform.payroll.read']);
   expect(await screen.findByText('Bank side still to do.')).toBeInTheDocument();
   await act(async () => {}); expect(screen.queryByRole('button', { name: /unfreeze|fairsure again/i })).not.toBeInTheDocument();
+});
+
+// ---- The account withdrawals go to ----
+const pickAccount = (dialog: HTMLElement, number = '0099887766') => { fireEvent.change(within(dialog).getByLabelText('Bank'), { target: { value: '044' } }); fireEvent.change(within(dialog).getByLabelText('Account number'), { target: { value: number } }); };
+const bank = (request: Sent) => request.path === 'banks' ? [{ code: '044', name: 'Access Bank' }, { code: '058', name: 'GTBank' }] : request.path === 'bank-lookup' ? { account_name: 'ADA OBI', name_differs: true } : undefined;
+it("changes the company bank account with the bank's name for it, a warning when that isn't the legal name, and a reason", async () => {
+  wallets = [wallet()]; answer = request => bank(request) ?? (request.method === 'put' ? (wallets = [wallet({ withdrawal_account: { bank_name: 'Access Bank', account_number: '0099887766', account_name: 'ADA OBI', name_differs: true } })])[0] : undefined); show();
+  const button = await screen.findByRole('button', { name: 'Change bank account of Lantern Foods' }); press(button); const dialog = await screen.findByRole('alertdialog');
+  expect(dialog).toHaveTextContent('Now: GTBank 0123456789, LANTERN FOODS LTDLegal name: Lantern Foods Limited'); await within(dialog).findByRole('option', { name: 'Access Bank' });
+  const save = () => fireEvent.click(within(dialog).getByRole('button', { name: 'Change bank account' }));
+  save(); expect(within(dialog).getByRole('alert')).toHaveTextContent('wait for the account name'); pickAccount(dialog);
+  expect(await within(dialog).findByText('ADA OBI')).toBeInTheDocument(); expect(within(dialog).getByRole('alert')).toHaveTextContent("This name isn't the legal name, Lantern Foods Limited."); expect(posts()).toEqual([{ path: 'bank-lookup', body: { bank_code: '044', account_number: '0099887766', organization_id: organization.organization_id } }]);
+  save(); expect(within(dialog).getByText('Enter a reason for the audit log.')).toBeInTheDocument(); fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Letter from the director' } }); save();
+  expect(await screen.findByText('Not the legal name, Lantern Foods Limited.')).toBeInTheDocument(); expect(sent.filter(request => request.method === 'put').map(({ path, body }) => ({ path, body }))).toEqual([{ path: `wallets/${organization.organization_id}/withdrawal-account`, body: { bank_code: '044', account_number: '0099887766', reason: 'Letter from the director' } }]);
+});
+it('keeps the account while a withdrawal is unfinished, and hands over when the platform sign-in has expired', async () => {
+  const changed = vi.fn(); wallets = [wallet()]; answer = bank; show(manage, changed); fireEvent.click(await screen.findByRole('button', { name: 'Change bank account of Lantern Foods' })); const dialog = await screen.findByRole('alertdialog'); await within(dialog).findByRole('option', { name: 'Access Bank' });
+  pickAccount(dialog); await within(dialog).findByText('ADA OBI'); fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Letter' } });
+  fail = request => request.method === 'put' ? { status: 409, code: 'PAYROLL_WITHDRAWAL_UNFINISHED', message: 'A withdrawal is waiting for approval.' } : undefined; fireEvent.click(within(dialog).getByRole('button', { name: 'Change bank account' }));
+  expect(await within(dialog).findByText('A withdrawal is waiting for approval.')).toBeInTheDocument(); expect(within(dialog).getByLabelText('Account number')).toHaveValue('0099887766'); expect(changed).not.toHaveBeenCalled();
+  fail = request => request.method === 'put' ? { status: 403, code: 'MFA_EXPIRED', message: 'x' } : undefined; fireEvent.click(within(dialog).getByRole('button', { name: 'Change bank account' })); await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+});
+it.each(['banks', 'bank-lookup'])('hands over when the platform sign-in has expired during %s', async path => {
+  const changed = vi.fn(); wallets = [wallet()]; answer = bank; fail = request => request.path === path ? { status: 403, code: 'MFA_EXPIRED', message: 'x' } : undefined; show(manage, changed);
+  fireEvent.click(await screen.findByRole('button', { name: 'Change bank account of Lantern Foods' })); const dialog = await screen.findByRole('alertdialog');
+  if (path === 'bank-lookup') { await within(dialog).findByRole('option', { name: 'Access Bank' }); pickAccount(dialog); }
+  await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+});
+it('shows viewers the account without a way to change it, and none for a closed wallet', async () => {
+  wallets = [wallet()]; const page = show(['platform.payroll.read']); expect(await screen.findByText(/LANTERN FOODS LTD/)).toBeInTheDocument(); expect(screen.queryByRole('button', { name: /Change bank account/ })).not.toBeInTheDocument();
+  page.unmount(); wallets = [wallet({ status: 'closed' })]; show(); await list('Wallets'); expect(screen.queryByRole('button', { name: /Change bank account/ })).not.toBeInTheDocument();
 });

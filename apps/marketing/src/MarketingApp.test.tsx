@@ -96,6 +96,17 @@ it('pricing names payroll and the talent page instead of showing their keys', as
   expect(screen.getAllByText('Public talent page').length).toBeGreaterThan(0);
   expect(screen.queryByText(/hr\./)).not.toBeInTheDocument();
 });
+it.each([[20, '₦200 for each person paid, after the first 20 each month'], [0, '₦200 for each person paid']])('pricing says what payroll costs with %i people included', async (included, price) => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ success: true, data: { plans: [{ ...standard, features: { ...standard.features, 'hr.payroll': feature(true, included, null, 20000) } }] } })));
+  render(<MarketingApp pathname="/hr/pricing" config={hosted} />);
+  expect(await screen.findByRole('article', { name: 'Standard' })).toHaveTextContent(`Payroll · ${price}`);
+  expect(within(screen.getByRole('table')).getByRole('row', { name: /^Payroll/ })).toHaveTextContent(price);
+});
+it('pricing says nothing about payroll while the platform has it switched off', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ success: true, data: { plans: [standard, free] } }))); // the server leaves the feature out
+  render(<MarketingApp pathname="/hr/pricing" config={hosted} />);
+  await screen.findByRole('article', { name: 'Standard' }); expect(screen.queryByText(/payroll/i)).not.toBeInTheDocument();
+});
 it('pricing explains when plans cannot load and still offers the free start', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => json({ success: false }, 503)));
   render(<MarketingApp pathname="/pricing" config={paths} />);
