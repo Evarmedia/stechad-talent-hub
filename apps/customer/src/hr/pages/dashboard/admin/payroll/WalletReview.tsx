@@ -12,18 +12,19 @@ import { fields, steps, type StepKey } from "./walletApplication";
 import type { StepProps } from "./WalletFields";
 import WalletSummary from "./WalletSummary";
 
-type Props = Omit<StepProps, "onNext"> & { unsaved: StepKey[]; onGo: (step: StepKey, field?: string) => void; onSubmitted: () => void };
+type Props = Omit<StepProps, "onNext" | "onUnsaved"> & { unsaved: StepKey[]; onGo: (step: StepKey, field?: string) => void; onSubmitted: () => void };
 // The last step: everything together, what is still missing, the terms, and submitting for people who may.
 export default function WalletReview({ application, unsaved, onApplication, onRefused, onGo, onSubmitted, onBack }: Props) {
   const [accepted, setAccepted] = useState(false), [unticked, setUnticked] = useState(false), [failed, setFailed] = useState(""), [busy, setBusy] = useState(false);
   const { missing, can_submit, paid_plan, status } = application, again = status === "rejected";
-  const names = unsaved.map(key => steps.find(([step]) => step === key)![1]);
+  const names = steps.filter(([key]) => key !== "documents" && unsaved.includes(key)).map(([, label]) => label);
   const billing = <Link className="text-primary underline" to="/organization/billing">Billing</Link>;
   // Why it can't be submitted now, most fundamental first. The server checks all of this again.
   const blocked: ReactNode = application.terms_version !== PAYROLL_TERMS_VERSION ? "The payroll terms have changed since this page was loaded. Reload the page to read the new ones."
     : !paid_plan ? <>A wallet needs a paid plan that includes payroll. On a trial or the Free plan you can fill everything in, and submit it once the organization has a paid plan. Choose one in {billing}.</>
-      : unsaved.length ? `${names.join(" and ")} ${names.length === 1 ? "has" : "have"} changes that aren't saved. Go back and save them first.`
-        : missing.length ? "Fill in what is missing first." : null;
+      : names.length ? `${names.join(" and ")} ${names.length === 1 ? "has" : "have"} changes that aren't saved. Go back and save them first.`
+        : unsaved.length ? "A document is still uploading. You can submit once it is done."
+          : missing.length ? "Fill in what is missing first." : null;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy || blocked) return;
     setFailed("");

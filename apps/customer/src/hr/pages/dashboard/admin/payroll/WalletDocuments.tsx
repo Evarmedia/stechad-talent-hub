@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileCheck2, Upload } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { Progress } from "@stechad/ui/progress";
@@ -6,6 +6,7 @@ import api from "@stechad/platform-client/apiService";
 import { date } from "@stechad/platform-client/contracts/billing";
 import { documentFacts, documentNames, fileSize, type DocumentKind } from "@stechad/platform-client/contracts/payroll";
 import { getErrorMessage } from "@stechad/platform-client/errors";
+import { notify } from "@stechad/ui/sonner";
 import type { StepProps } from "./WalletFields";
 import { documentKinds } from "./walletApplication";
 
@@ -18,7 +19,7 @@ const hints: Record<DocumentKind, string> = {
 // The server decides by the file's content. This only saves people from waiting for an upload that can't work.
 const problemWith = (file: File) => file.type && !TYPES.includes(file.type) ? "Use a PDF, JPG or PNG file." : !file.size ? "This file is empty." : file.size > MAX_BYTES ? `This file is ${fileSize(file.size)}. The most is 5 MB.` : "";
 
-function DocumentRow({ kind, application, onApplication, onRefused }: { kind: DocumentKind } & Pick<StepProps, "application" | "onApplication" | "onRefused">) {
+function DocumentRow({ kind, application, onApplication, onRefused, onUploading }: { kind: DocumentKind; onUploading: (change: 1 | -1) => void } & Pick<StepProps, "application" | "onApplication" | "onRefused">) {
   const [progress, setProgress] = useState<number | null>(null), [removing, setRemoving] = useState(false), [failed, setFailed] = useState(""), [retry, setRetry] = useState<File | null>(null);
   const [over, setOver] = useState(false), [said, setSaid] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -27,12 +28,15 @@ function DocumentRow({ kind, application, onApplication, onRefused }: { kind: Do
     if (!file || busy) return;
     const problem = problemWith(file); setFailed(problem); setRetry(null); if (problem) return;
     const body = new FormData(); body.append("kind", kind); body.append("file", file);
-    setProgress(0); setSaid(`Uploading ${name}…`);
+    setProgress(0); setSaid(`Uploading ${name}…`); onUploading(1);
     try {
       const response = await api.request("payroll/application/documents", { method: "POST", data: body, onUploadProgress: ({ loaded, total }: { loaded: number; total?: number }) => setProgress(total ? Math.min(100, Math.round((loaded / total) * 100)) : 0) });
       onApplication(response.data); setSaid(`${name} added.`);
-    } catch (cause) { setFailed(getErrorMessage(cause)); setRetry(file); setSaid(""); onRefused(cause); }
-    finally { setProgress(null); }
+    } catch (cause) {
+      setFailed(getErrorMessage(cause)); setRetry(file); setSaid(""); onRefused(cause);
+      // Someone waiting on another step would otherwise submit without the new file.
+      if (input.current?.closest("[hidden]")) notify.error(`${name} was not uploaded. Go back to Documents to try again.`);
+    } finally { setProgress(null); onUploading(-1); }
   };
   const remove = async () => {
     if (!document || busy) return;
@@ -61,11 +65,13 @@ function DocumentRow({ kind, application, onApplication, onRefused }: { kind: Do
 }
 
 // Uploads go on while someone works on another step: every step stays on the page, hidden.
-export default function WalletDocuments({ application, onApplication, onRefused, onNext, onBack }: StepProps) {
+export default function WalletDocuments({ application, onApplication, onRefused, onUnsaved, onNext, onBack }: StepProps) {
+  const [uploading, setUploading] = useState(0);
+  useEffect(() => { onUnsaved("documents", uploading > 0); }, [onUnsaved, uploading]);
   // A file dropped beside a box would otherwise open in this tab and take what was typed with it.
   return <div className="space-y-5" onDragOver={event => event.preventDefault()} onDrop={event => event.preventDefault()}>
     <p className="text-sm text-muted-foreground">PDF, JPG or PNG, up to 5 MB each. Every document is saved as soon as you add it. STECHAD checks them; you can replace one, but not open it again here.</p>
-    <ul className="space-y-3">{documentKinds.map(kind => <DocumentRow key={kind} kind={kind} application={application} onApplication={onApplication} onRefused={onRefused} />)}</ul>
+    <ul className="space-y-3">{documentKinds.map(kind => <DocumentRow key={kind} kind={kind} application={application} onApplication={onApplication} onRefused={onRefused} onUploading={change => setUploading(count => count + change)} />)}</ul>
     <div className="flex flex-wrap justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={onBack}>Back</Button><Button type="button" onClick={onNext}>Continue</Button></div>
   </div>;
 }

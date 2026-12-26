@@ -23,9 +23,10 @@ const focus = (...ids: string[]) => setTimeout(() => ids.map(id => document.getE
 // Refusals that mean the application, or what it depends on, is not what this page last read.
 const OUT_OF_DATE = ["PAYROLL_APPLICATION_LOCKED", "PAYROLL_CHANGED", "PAYROLL_APPLICATION_INCOMPLETE", "PAYROLL_PAID_PLAN_REQUIRED", "PAYROLL_SUBMIT_FORBIDDEN", "PAYROLL_DOCUMENT_NOT_FOUND"];
 
-function AccountStep({ application, onApplication, onRefused, onNext, onBack }: StepProps) {
+function AccountStep({ application, onApplication, onRefused, onUnsaved, onNext, onBack }: StepProps) {
   const [editing, setEditing] = useState(false), [closed, setClosed] = useState(false);
   const account = application.withdrawal_account, close = () => { setEditing(false); setClosed(true); };
+  const onTyped = useCallback((typed: boolean) => onUnsaved("account", typed), [onUnsaved]);
   const save = async (chosen: { bank_code: string; account_number: string }) => {
     try { const response = await api.putNoId("payroll/application/withdrawal-account", chosen); onApplication(response.data); notify.success("Company bank account saved."); close(); }
     catch (cause) { onRefused(cause); throw cause; }
@@ -33,7 +34,7 @@ function AccountStep({ application, onApplication, onRefused, onNext, onBack }: 
   return <div className="space-y-5">
     <p className="max-w-prose text-sm text-muted-foreground">Money in the wallet can only ever be sent back to this account, whoever asks. Use one in the company's own name: STECHAD compares the bank's name for it with your legal name.</p>
     {account && <div className="rounded-lg border p-4"><p className="font-medium">{account.bank_name}</p><p className="font-mono text-sm tabular-nums">{account.account_number}</p><p className="break-words text-sm">{account.account_name}</p></div>}
-    {!account || editing ? <BankAccountForm choose="Choose the bank" action="Save bank account" autoFocus={editing} note="Save only if this is the company's account." onSave={save} onCancel={account ? close : undefined} />
+    {!account || editing ? <BankAccountForm choose="Choose the bank" action="Save bank account" autoFocus={editing} note="Save only if this is the company's account." onSave={save} onCancel={account ? close : undefined} onTyped={onTyped} />
       : <Button type="button" variant="outline" autoFocus={closed} onClick={() => setEditing(true)}>Use a different account</Button>}
     <div className="flex flex-wrap justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={onBack}>Back</Button><Button type="button" onClick={onNext}>Continue</Button></div>
   </div>;
@@ -42,7 +43,7 @@ function AccountStep({ application, onApplication, onRefused, onNext, onBack }: 
 function Steps({ application, step, unsaved, onGo }: { application: WalletApplication; step: StepKey; unsaved: StepKey[]; onGo: (step: StepKey) => void }) {
   return <nav aria-label="Application steps"><ol className="flex justify-between gap-1 md:flex-col md:justify-start">{steps.map(([key, label], index) => {
     const missing = missingIn(application, key).length, here = key === step, review = key === "review", done = !missing && !review && !unsaved.includes(key);
-    const note = unsaved.includes(key) ? "Not saved" : review ? "" : missing ? `${missing} missing` : "Done";
+    const note = unsaved.includes(key) ? key === "documents" ? "Uploading" : "Not saved" : review ? "" : missing ? `${missing} missing` : "Done";
     return <li key={key}><button type="button" aria-current={here ? "step" : undefined} onClick={() => onGo(key)} className={`flex min-h-11 w-full min-w-11 items-center justify-center gap-3 border-0 p-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:justify-start md:px-2 ${here ? "bg-muted" : "bg-transparent"}`}>
       <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${done ? "bg-primary text-white" : here ? "border-2 border-primary text-primary" : "border border-border bg-background text-muted-foreground"}`}>{done ? <Check size={14} /> : index + 1}</span>
       <span className="sr-only md:not-sr-only"><span className={`block text-sm ${here ? "font-semibold" : "font-medium"}`}>{label}</span>{note && <span className={`block text-xs ${unsaved.includes(key) ? "text-amber-700" : "text-muted-foreground"}`}><span className="sr-only">: </span>{note}</span>}</span>
@@ -61,11 +62,11 @@ function ApplicationForm({ application, onApplication, onRefused }: Shared) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
   const go = (next: StepKey, field?: string) => { setStep(next); focus(...(field ? [field] : []), `wallet-step-${next}`); };
-  const at = steps.findIndex(([key]) => key === step), shared = { application, onApplication, onRefused };
+  const at = steps.findIndex(([key]) => key === step), shared = { application, onApplication, onRefused, onUnsaved: markUnsaved };
   const move = { onNext: () => go(steps[at + 1][0]), onBack: () => go(steps[at - 1][0]) };
   const rejected = application.status === "rejected";
   const content: Record<StepKey, React.ReactNode> = {
-    company: <CompanyStep {...shared} onNext={move.onNext} onUnsaved={markUnsaved} />, director: <DirectorStep {...shared} {...move} onUnsaved={markUnsaved} />,
+    company: <CompanyStep {...shared} onNext={move.onNext} />, director: <DirectorStep {...shared} {...move} />,
     documents: <WalletDocuments {...shared} {...move} />, account: <AccountStep {...shared} {...move} />,
     review: <WalletReview {...shared} unsaved={unsaved} onGo={go} onBack={move.onBack} onSubmitted={() => focus("wallet-title")} />,
   };
@@ -87,8 +88,11 @@ function Submitted({ application, onApplication, onRefused }: Shared) {
   const { data: status } = usePayroll();
   const [confirming, setConfirming] = useState(false), opening = status?.wallet?.status === "creating";
   const pullBack = async () => {
-    try { const response = await api.post("payroll/application/reopen", {}); onApplication(response.data); notify.success("The application is a draft again."); }
-    catch (cause) { onRefused(cause); throw cause; }
+    try {
+      const response = await api.post("payroll/application/reopen", {}); onApplication(response.data);
+      if (response.data.status === "draft") notify.success("The application is a draft again.");
+      else notify.info("STECHAD had already turned this application down, so there was nothing to pull back. The reason is on this page.");
+    } catch (cause) { onRefused(cause); throw cause; }
   };
   return <section aria-labelledby="wallet-title" className="max-w-3xl space-y-6">
     <div className="space-y-4 rounded-lg border p-4 text-sm md:p-6">

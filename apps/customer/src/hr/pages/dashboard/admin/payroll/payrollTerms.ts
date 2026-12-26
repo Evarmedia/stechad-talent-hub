@@ -9,7 +9,7 @@ export const payrollTerms: { title: string; text: string[] }[] = [
   ] },
   { title: 'Your wallet', text: [
     'The wallet is opened with the details of the director you name. You confirm that they have agreed to this and that everything you give us is true.',
-    'We may refuse an application, and we may freeze a wallet if something looks wrong or the law or FairsurePay requires it. We will tell the owners and say why where we are allowed to.',
+    'We may refuse an application, and we may freeze a wallet if something looks wrong or the law or FairsurePay requires it. We tell the owners that the wallet is frozen, but we may not be able to say why.',
     'Money in the wallet is yours. You can use it to pay your team or send it back to the company bank account you gave us.',
   ] },
   { title: 'Fees', text: [

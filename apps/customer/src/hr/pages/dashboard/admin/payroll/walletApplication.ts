@@ -27,7 +27,8 @@ export const missingIn = (application: WalletApplication, step: StepKey) => appl
 // Where someone who comes back carries on: the first step with something missing, or the review.
 export const firstOpenStep = (application: WalletApplication): StepKey => steps.find(([key]) => missingIn(application, key).length)?.[0] || "review";
 
-// What is typed. A BVN or NIN of null keeps the stored one, which is never sent back to the browser.
+// What is typed. A BVN or NIN of null keeps the stored one, which is never sent back to the browser, and REMOVE erases it.
+export const REMOVE = "remove";
 export type CompanyForm = { legal_name: string; rc_number: string; tin: string; address: string; expected: string };
 export type DirectorForm = { first_name: string; last_name: string; phone: string; email: string; date_of_birth: string; bvn: string | null; nin: string | null; consent: boolean };
 export const companyForm = (company: WalletCompany): CompanyForm => ({
@@ -43,7 +44,9 @@ export const expectedMinor = (text: string) => toMinor(text, MAX_EXPECTED);
 export const phoneDigits = (text: string) => text.replace(/\D/g, "").replace(/^234(?=\d{10}$)/, "0");
 const text = (value: string) => value.trim() || null;
 export const companyValues = (form: CompanyForm) => ({ legal_name: text(form.legal_name), rc_number: text(form.rc_number), tin: text(form.tin), address: text(form.address), expected_payroll_minor: text(form.expected) && expectedMinor(form.expected) });
-export const directorValues = (form: DirectorForm) => ({ first_name: text(form.first_name), last_name: text(form.last_name), phone: text(phoneDigits(form.phone)), email: text(form.email), date_of_birth: form.date_of_birth || null, bvn: form.bvn || null, nin: form.nin || null, consent: form.consent });
+// For the server null keeps a stored number and "" erases it.
+const number = (value: string | null) => value === REMOVE ? "" : value || null;
+export const directorValues = (form: DirectorForm) => ({ first_name: text(form.first_name), last_name: text(form.last_name), phone: text(phoneDigits(form.phone)), email: text(form.email), date_of_birth: form.date_of_birth || null, bvn: number(form.bvn), nin: number(form.nin), consent: form.consent });
 
 // Problems by input id, in the order the inputs appear, so focus goes to the first one. Empty is fine in a draft.
 export type Problem = [string, string];
@@ -63,6 +66,6 @@ export const checkDirector = (form: DirectorForm) => {
   if ((document.getElementById("wallet-birth") as HTMLInputElement | null)?.validity.badInput) problems.push(["wallet-birth", "This isn't a real date. Correct it, or clear it."]);
   else if (form.date_of_birth && form.date_of_birth < "1900-01-01") problems.push(["wallet-birth", "Check the year."]);
   else if (form.date_of_birth > eighteen) problems.push(["wallet-birth", "The director must be at least 18."]);
-  for (const key of ["bvn", "nin"] as const) if (form[key] && form[key]?.length !== 11) problems.push([`wallet-${key}`, `A ${key.toUpperCase()} has 11 digits.`]);
+  for (const key of ["bvn", "nin"] as const) if (form[key] && form[key] !== REMOVE && form[key]?.length !== 11) problems.push([`wallet-${key}`, `A ${key.toUpperCase()} has 11 digits.`]);
   return problems;
 };

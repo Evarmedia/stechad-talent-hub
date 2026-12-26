@@ -6,15 +6,18 @@ import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import TextField from "./TextField";
 
-type Props = { choose: string; note: string; action: string; autoFocus?: boolean; onSave: (account: { bank_code: string; account_number: string }) => Promise<void>; onCancel?: () => void };
+type Props = { choose: string; note: string; action: string; autoFocus?: boolean; onSave: (account: { bank_code: string; account_number: string }) => Promise<void>; onCancel?: () => void;
+  // Whether something is filled in that isn't saved. Also false once this form goes.
+  onTyped?: (typed: boolean) => void };
 // A Nigerian bank account: a bank, ten digits, and the bank's own name for it before anything can be saved.
 // The server looks the name up again when it saves. onSave throws to keep the form open with its message.
-export default function BankAccountForm({ choose, note, action, autoFocus, onSave, onCancel }: Props) {
+export default function BankAccountForm({ choose, note, action, autoFocus, onSave, onCancel, onTyped }: Props) {
   const banks = useRemoteData<{ code: string; name: string }[]>("payroll/banks");
   const [bank, setBank] = useState(""), [number, setNumber] = useState("");
   const [found, setFound] = useState(""), [lookup, setLookup] = useState(""), [again, setAgain] = useState(0);
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState("");
-  const complete = Boolean(bank) && number.length === 10;
+  const complete = Boolean(bank) && number.length === 10, typed = Boolean(bank || number);
+  useEffect(() => { onTyped?.(typed); return () => onTyped?.(false); }, [onTyped, typed]);
   // The name appears as soon as the bank and ten digits are in, so a wrong digit is caught before saving.
   useEffect(() => {
     setFound(""); setLookup(""); setFailed("");

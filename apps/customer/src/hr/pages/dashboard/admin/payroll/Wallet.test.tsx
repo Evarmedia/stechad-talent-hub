@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import api from "@stechad/platform-client/apiService";
+import { notify } from "@stechad/ui/sonner";
 import { PayrollContext, type PayrollStatus } from "../../../../hooks/usePayroll";
 import Payroll from "./Payroll";
 import PayrollWallet from "./Wallet";
@@ -38,7 +39,7 @@ beforeEach(() => {
     const refused = fail(call);
     if (refused) throw { config, response: { status: refused.status, data: { success: false, code: refused.code, message: refused.message } } };
     const next = (change: Partial<WalletApplication>) => (application = { ...application, ...change, revision: application.revision + 1 });
-    const digits = (sent: unknown, now: { set: boolean; last4: string | null }) => typeof sent === "string" && sent ? { set: true, last4: sent.slice(-4) } : now;
+    const digits = (sent: unknown, now: { set: boolean; last4: string | null }) => typeof sent === "string" ? { set: Boolean(sent), last4: sent.slice(-4) || null } : now;
     const data = call.url === "payroll/wallet" ? wallet : call.url === "payroll/banks" ? [{ code: "058", name: "GTBank" }] : call.url === "payroll/bank-lookup" ? { account_name: "LANTERN FOODS LTD" }
       : call.url === "payroll/application/withdrawal-account" ? next({ withdrawal_account: complete.withdrawal_account }) : call.url === "payroll/application/submit" ? next({ status: "submitted", submitted_at: "2026-12-24T09:00:00Z", submitted_by: "Ada Obi" })
         : call.url === "payroll/application/reopen" ? next({ status: "draft" }) : form ? next({ documents: [...application.documents.filter(item => item.kind !== form.get("kind")), { ...documents[0], kind: form.get("kind") as "cac_certificate", id: `n${application.revision}`, size_bytes: (form.get("file") as File).size }] })
@@ -55,6 +56,9 @@ const type = (label: string | RegExp, value: string) => fireEvent.change(screen.
 const press = (name: string | RegExp) => { const button = screen.getByRole("button", { name }); button.focus(); fireEvent.click(button); };
 const heading = (name: string | RegExp) => screen.findByRole("heading", { name });
 const step = (name: RegExp) => within(screen.getByRole("navigation", { name: "Application steps" })).getByRole("button", { name });
+// Whether the browser would ask before closing the tab.
+const warnsOnClose = () => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+const upload = (label: RegExp, name = "new.pdf") => fireEvent.change(screen.getByLabelText(label), { target: { files: [new File(["new"], name, { type: "application/pdf" })] } });
 const sent = (method: string, url = "") => calls.filter(call => call.method === method && call.url.includes(url));
 
 // ---- Who gets in ----
@@ -71,9 +75,10 @@ it("points the closed pages to what still works", () => {
   show({ enabled: false, wallet: { status: "active" } }, "people");
   expect(screen.getByRole("link", { name: "Open your wallet" })).toHaveAttribute("href", "/admin/payroll/wallet"); expect(calls).toEqual([]);
 });
-it("asks for nothing when someone may only approve", () => {
-  show({ can_prepare: false });
-  expect(screen.getByRole("heading", { name: "No wallet yet" })).toBeInTheDocument(); expect(calls).toEqual([]);
+it("asks people who only approve for no application, but checks again whether the wallet is open", () => {
+  const view = show({ can_prepare: false });
+  expect(screen.getByRole("heading", { name: "No wallet yet" })).toBeInTheDocument(); expect(calls).toEqual([]); expect(reloadStatus).toHaveBeenCalledTimes(1);
+  view.rerender(page({ can_prepare: false })); expect(reloadStatus).toHaveBeenCalledTimes(1);
 });
 it("retries when the application can't be loaded", async () => {
   fail = () => ({ status: 500, code: "SERVER_ERROR", message: "Server unavailable" }); show();
@@ -113,6 +118,26 @@ it("never shows a saved BVN or NIN again, and keeps them unless they are replace
   await waitFor(() => expect(view.container.innerHTML).toContain("2109")); expect(view.container.innerHTML).not.toContain("98765432109"); expect(document.querySelector('input[value="98765432109"]')).toBeNull();
   expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("98765432109"); expect(document.body.textContent).not.toContain("98765432109");
 });
+it.each(["BVN", "NIN"])("asks for the director's agreement again when the %s is replaced", async name => {
+  application = { ...structuredClone(complete), missing: ["phone"] }; show(); await heading("Director");
+  const agreed = () => screen.getByRole("checkbox", { name: /The director agrees/ }); expect(agreed()).toBeChecked();
+  press(`Replace the ${name}`); expect(agreed()).not.toBeChecked(); await waitFor(() => expect(screen.getByLabelText(name)).toHaveFocus());
+  type(name, "11122233344"); press("Save and continue"); await waitFor(() => expect(sent("put")).toHaveLength(1));
+  expect(sent("put")[0].body.director).toMatchObject({ [name.toLowerCase()]: "11122233344", consent: false });
+});
+it("erases a saved number, and only when it is saved", async () => {
+  application = { ...structuredClone(complete), missing: ["phone"] }; show(); await heading("Director");
+  press("Remove the BVN"); await waitFor(() => expect(screen.getByRole("button", { name: "Keep the saved BVN" })).toHaveFocus()); expect(screen.getByText("Removed when you save")).toBeInTheDocument();
+  press("Keep the saved BVN"); await waitFor(() => expect(screen.getByRole("button", { name: "Replace the BVN" })).toHaveFocus());
+  press("Remove the BVN"); expect(step(/^Director/)).toHaveAccessibleName(/Not saved/); expect(screen.getByRole("checkbox", { name: /The director agrees/ })).not.toBeChecked(); expect(sent("put")).toEqual([]);
+  press("Save and continue"); await waitFor(() => expect(sent("put")).toHaveLength(1)); expect(sent("put")[0].body.director).toMatchObject({ bvn: "", nin: null });
+  fireEvent.click(step(/^Director/)); expect(await screen.findByLabelText("BVN")).toHaveValue(""); expect(screen.queryByRole("button", { name: "Keep the saved BVN" })).not.toBeInTheDocument();
+});
+it("warns before the tab closes with something typed, and not otherwise", async () => {
+  application = { ...structuredClone(complete), missing: ["tin"] }; show(); await heading("Company"); expect(warnsOnClose()).toBe(false);
+  type("RC number", "RC999"); expect(warnsOnClose()).toBe(true);
+  press("Save and continue"); await waitFor(() => expect(sent("put")).toHaveLength(1)); await waitFor(() => expect(warnsOnClose()).toBe(false));
+});
 it("keeps what was typed when a save fails or someone else changed the same step", async () => {
   application = { ...structuredClone(complete), missing: ["tin"] }; show(); await heading("Company");
   fail = call => call.method === "put" ? { status: 500, code: "SERVER_ERROR", message: "Server unavailable" } : undefined;
@@ -150,6 +175,17 @@ it("takes a dropped file", async () => {
   await waitFor(() => expect(sent("post", "documents")[0]?.file?.get("kind")).toBe("proof_of_address"));
 });
 
+it("shows the newest answer when an older one arrives late", async () => {
+  application = structuredClone(complete); show(); await heading("Review and submit"); fireEvent.click(step(/^Documents/));
+  // The certificate is stored first, but its answer comes after the one for the ID.
+  const answer = api.api.defaults.adapter as (config: object) => Promise<never>; let release = () => {}; const held = new Promise<void>(done => { release = done; });
+  api.api.defaults.adapter = async config => { const response = await answer(config); if (config.data instanceof FormData && config.data.get("kind") === "cac_certificate") await held; return response; };
+  upload(/^Replace: CAC certificate/); await waitFor(() => expect(application.revision).toBe(6));
+  press("Remove Director's ID"); await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Director's ID" })).not.toBeInTheDocument());
+  await act(async () => release()); await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+  expect(screen.queryByRole("button", { name: "Remove Director's ID" })).not.toBeInTheDocument(); expect(screen.getByRole("button", { name: "Remove CAC certificate" })).toBeInTheDocument();
+});
+
 // ---- Bank account ----
 it("shows the bank's name before saving the company's account and says where money can go", async () => {
   application = { ...structuredClone(complete), withdrawal_account: null, missing: ["withdrawal_account"] }; show(); await heading("Bank account");
@@ -168,6 +204,34 @@ it("lists what is missing and takes you to the field", async () => {
 it("won't submit while a step has unsaved changes", async () => {
   application = structuredClone(complete); show(); await heading("Review and submit"); fireEvent.click(step(/^Company/)); type("RC number", "RC999"); fireEvent.click(step(/^Review/));
   expect(screen.getByRole("button", { name: "Submit application" })).toHaveAccessibleDescription(/Company has changes that aren't saved/);
+});
+it("won't submit the old document while a new one is uploading, and says so when that fails", async () => {
+  const told = vi.spyOn(notify, "error"); application = structuredClone(complete); show(); await heading("Review and submit"); fireEvent.click(step(/^Documents/));
+  let release = () => {}; before = call => call.file ? new Promise<void>(done => { release = done; }) : undefined; fail = call => call.file ? { status: 502, code: "SERVER_ERROR", message: "Upload failed" } : undefined;
+  upload(/^Replace: CAC certificate/); await waitFor(() => expect(sent("post", "documents")).toHaveLength(1)); fireEvent.click(step(/^Review/));
+  const submit = screen.getByRole("button", { name: "Submit application" }); expect(submit).toBeDisabled(); expect(submit).toHaveAccessibleDescription(/still uploading/); expect(step(/^Documents/)).toHaveAccessibleName(/Uploading/); expect(warnsOnClose()).toBe(true);
+  await act(async () => release()); await waitFor(() => expect(submit).toBeEnabled()); expect(told).toHaveBeenCalledWith(expect.stringMatching(/^CAC certificate was not uploaded/)); expect(warnsOnClose()).toBe(false); told.mockRestore();
+});
+it("won't submit the old bank account while another one is typed", async () => {
+  application = structuredClone(complete); show(); await heading("Review and submit"); fireEvent.click(step(/^Bank account/)); press("Use a different account"); expect(warnsOnClose()).toBe(false);
+  type("Account number", "99"); fireEvent.click(step(/^Review/));
+  const submit = screen.getByRole("button", { name: "Submit application" }); expect(submit).toBeDisabled(); expect(submit).toHaveAccessibleDescription(/Bank account has changes that aren't saved/); expect(warnsOnClose()).toBe(true);
+  fireEvent.click(step(/^Bank account/)); press("Cancel"); fireEvent.click(step(/^Review/)); expect(submit).toBeEnabled(); expect(warnsOnClose()).toBe(false);
+});
+it("won't accept terms that are no longer the current ones", async () => {
+  application = { ...structuredClone(complete), terms_version: 2 }; show(); await heading("Review and submit");
+  expect(screen.getByRole("button", { name: "Submit application" })).toBeDisabled(); expect(screen.getByRole("button", { name: "Submit application" })).toHaveAccessibleDescription(/terms have changed.*Reload the page/);
+});
+it("says in the terms that owners hear about a freeze, but maybe not why", async () => {
+  application = structuredClone(complete); show(); await heading("Review and submit");
+  expect(screen.getByRole("region", { name: "Payroll terms" })).toHaveTextContent("We tell the owners that the wallet is frozen, but we may not be able to say why.");
+});
+it("doesn't call an application a draft when it was turned down before it was pulled back", async () => {
+  const done = vi.spyOn(notify, "success"), told = vi.spyOn(notify, "info"); application = { ...structuredClone(complete), status: "submitted" }; show(); await heading("Wallet application");
+  const answer = api.api.defaults.adapter as (config: object) => Promise<never>;
+  api.api.defaults.adapter = async config => { const response = await answer(config) as { data: { data: WalletApplication } }; if (config.url?.endsWith("reopen")) Object.assign(response.data.data, { status: "rejected", rejection_reason: "The RC number doesn't match." }); return response as never; };
+  press("Pull back to edit"); fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Pull back" }));
+  expect(await screen.findByText("The RC number doesn't match.")).toBeInTheDocument(); expect(done).not.toHaveBeenCalled(); expect(told).toHaveBeenCalledWith(expect.stringMatching(/already turned this application down/)); done.mockRestore(); told.mockRestore();
 });
 it("submits only with the terms accepted, then can be pulled back", async () => {
   application = structuredClone(complete); show(); await heading("Review and submit"); expect(screen.getByRole("region", { name: "Payroll terms" })).toHaveTextContent(/wallet/i);
