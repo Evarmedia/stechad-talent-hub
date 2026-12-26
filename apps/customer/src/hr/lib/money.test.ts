@@ -5,6 +5,10 @@ it.each([["350,000", 35000000], ["₦350,000.50", 35000050], ["0.29", 29], ["1.1
   expect(toMinor(text)).toBe(minor);
 });
 it.each(["", "abc", "-5", "1.234", "1.2.3", "1e5", "1,000,000,000.01", "9999999999"])("refuses %s", (text) => expect(toMinor(text)).toBeNull());
+it("takes a higher limit where one is given, such as a company's expected pay", () => {
+  expect(toMinor("10,000,000,000", 1_000_000_000_000)).toBe(1_000_000_000_000);
+  expect(toMinor("10,000,000,000.01", 1_000_000_000_000)).toBeNull();
+});
 it("writes kobo back as input text without losing any", () => {
   expect(fromMinor(35000000)).toBe("350,000");
   expect(fromMinor(35000050)).toBe("350,000.50");
