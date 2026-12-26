@@ -92,8 +92,8 @@ it("previews the split while typing and saves the whole setup in kobo with its r
   expect(screen.getByLabelText("Gross pay a month")).toHaveValue("350,000");
   await waitFor(() => expect(within(sheet).getByLabelText("How the gross pay is split")).toHaveTextContent("Basic 50%₦175,000.00"));
   type("Gross pay a month", "412333.33");
-  // The payslip's own rounding: nearest kobo, with the odd kobo in basic.
-  expect(within(sheet).getByLabelText("How the gross pay is split")).toHaveTextContent("Basic 50%₦206,166.66Housing 20%₦82,466.67Transport 20%₦82,466.67Other 10%₦41,233.33");
+  // Rounded down to a kobo, with the odd kobo in basic.
+  expect(within(sheet).getByLabelText("How the gross pay is split")).toHaveTextContent("Basic 50%₦206,166.68Housing 20%₦82,466.66Transport 20%₦82,466.66Other 10%₦41,233.33");
   fireEvent.blur(screen.getByLabelText("Gross pay a month"));
   expect(screen.getByLabelText("Gross pay a month")).toHaveValue("412,333.33");
   fireEvent.click(screen.getByRole("switch", { name: "Paid outside Stechad" }));

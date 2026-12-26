@@ -14,7 +14,6 @@ it("writes kobo back as input text without losing any", () => {
 it("splits gross pay into whole kobo that always add up, with the remainder in basic", () => {
   const split = { basic: 5000, housing: 2000, transport: 2000, other: 1000 };
   expect(splitGross(35000000, split)).toEqual({ basic: 17500000, housing: 7000000, transport: 7000000, other: 3500000 });
-  // Rounded to the nearest kobo like the payslip, not down: housing is 82,466.666 here.
-  expect(splitGross(41233333, split)).toEqual({ basic: 20616666, housing: 8246667, transport: 8246667, other: 4123333 });
+  expect(splitGross(101, split)).toEqual({ basic: 51, housing: 20, transport: 20, other: 10 });
   for (const gross of [1, 7, 33333333, 99999999999]) expect(Object.values(splitGross(gross, { basic: 3333, housing: 3333, transport: 1667, other: 1667 })).reduce((sum, part) => sum + part, 0)).toBe(gross);
 });

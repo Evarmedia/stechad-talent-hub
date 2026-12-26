@@ -855,7 +855,7 @@ The contract, amounts and error codes are in the backend's `docs/payroll.md`. Pa
 
 **Platform console → Payroll** (`apps/platform-admin/src/PlatformPayroll.tsx`, `?view=payroll`), beside AI and laid out like it. Shown with `platform.payroll.read`; only `platform.payroll.manage` can change it. It has the master switch, whether the Fairsure key is set, Live or Sandbox, who changed it last, and what stops while payroll is off. Every change needs a reason. Where Fairsure is live, turning it on is titled "Turn on payroll with real money", lists what must be done first, and needs "All of this is done" ticked as well.
 
-**Money** is whole kobo everywhere. `hr/lib/money.ts` reads typed text digit by digit (up to ₦1,000,000,000) and splits gross like the server: each part is rounded to the nearest kobo and basic takes the rest. `money()` shows it.
+**Money** is whole kobo everywhere. `hr/lib/money.ts` reads typed text digit by digit (up to ₦1,000,000,000) and splits gross like the server: each part is rounded down to a kobo and basic takes the rest. `money()` shows it.
 
 **Evidence, 2026-12-25** (mocked API, real apps, headless Chrome):
 - People and pay: [desktop](docs/payroll/people.png), [390 px](docs/payroll/people-mobile.png), [nobody matches](docs/payroll/people-search-empty.png), [can't load](docs/payroll/people-error.png), [not in the plan](docs/payroll/not-in-plan.png).
