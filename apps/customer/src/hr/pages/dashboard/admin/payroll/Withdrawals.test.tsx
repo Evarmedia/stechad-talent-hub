@@ -9,7 +9,7 @@ import type { Withdrawal, WithdrawalApproval } from "./types";
 import WalletDetails, { type PayrollWallet } from "./WalletDetails";
 
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown> };
-type Refusal = { status: number; code: string; message: string; [extra: string]: unknown } | undefined;
+type Refusal = { status?: number; code?: string; message: string; [extra: string]: unknown } | undefined;
 const account = { bank_name: "GTBank", account_number: "0123456789", account_name: "LANTERN FOODS LTD" };
 const opened: PayrollWallet = { status: "active", opened_at: null, frozen_at: null, account: { bank_name: "Fairmoney MFB", account_number: "5012344471" }, tier: null, live: true, balance_minor: 12050000, spending: { restricted: false, limit_minor: null, explanation: null }, deposit_charge: { rate_bp: 100, cap_minor: 30000 }, transactions: [], total: 0, withdrawal_account: account };
 const asked: Withdrawal = { id: "w1", status: "waiting", amount_minor: 5000000, fee_minor: null, account, asked_by: me, asked_at: "2026-12-26T09:00:00Z", approved_by: null, approved_at: null, settled_at: null, failure_reason: null, revision: 1 };
@@ -23,6 +23,7 @@ beforeEach(() => {
   api.api.defaults.adapter = async config => {
     const call = { url: (config.url || "").replace(/^\/+/, ""), method: config.method || "get", body: config.data ? JSON.parse(config.data) : {}, params: config.params || {} };
     calls.push(call); const refused = fail(call);
+    if (refused && !refused.status) throw { config, message: refused.message }; // lost on the way
     if (refused) throw { config, response: { status: refused.status, data: { success: false, ...refused } } };
     const waiting = rows[0], page = Number(call.params.page), size = Number(call.params.size);
     const data = call.method !== "get" ? reply(call) : call.url.endsWith("/withdrawals") ? { withdrawals: rows.slice((page - 1) * size, page * size), total: total ?? rows.length }
@@ -92,7 +93,45 @@ describe("approving", () => {
   it("cancels nothing that was approved meanwhile", async () => {
     rows = [asked]; show(); await screen.findByRole("heading", { name: "Approve this withdrawal" }); press("Cancel withdrawal");
     fail = call => { if (!call.url.endsWith("/cancel")) return undefined; rows = [sending]; return { status: 409, code: "PAYROLL_CHANGED", message: "x" }; }; press("Cancel withdrawal", await screen.findByRole("alertdialog"));
-    expect(await screen.findByText(/^Nothing was cancelled, because this withdrawal changed/)).toBeInTheDocument(); await waitFor(async () => expect(await list()).toHaveTextContent("Being sent"));
+    expect(await screen.findByText("This withdrawal changed while you had it open.")).toBeInTheDocument(); await waitFor(async () => expect(await list()).toHaveTextContent("Being sent"));
+  });
+});
+
+describe("when an answer is lost", () => {
+  const after = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const gone = (end: string) => (call: Call): Refusal => call.url.endsWith(end) && call.method === "post" ? { message: "lost" } : undefined;
+  const approve = async () => { const button = await screen.findByRole("button", { name: "Email me a code to approve" }); await waitFor(() => expect(button).toBeEnabled()); press("Email me a code to approve"); const dialog = await screen.findByRole("alertdialog"); fireEvent.change(within(dialog).getByLabelText("Confirmation code"), { target: { value: "123456" } }); press("Send ₦50,000.00", dialog); return dialog; };
+  const ask = async () => { const dialog = await askFor(); amount(dialog, "50000"); press("Ask for approval", dialog); expect(await within(dialog).findByRole("alert")).toHaveTextContent("No answer came back, so this may have been asked for."); return dialog; };
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+
+  it.each([["being sent", sending, 0], ["sent already", sent, 1]])("says a withdrawal may have been approved, and finds out by itself: %s", async (_, now, balance) => {
+    rows = [asked]; fail = gone("/approve"); show(); const dialog = await approve(); expect(await within(dialog).findByRole("alert")).toHaveTextContent("No answer came back, so this may have been approved.");
+    press("Cancel", dialog); expect(screen.getByText("No answer came back, so this may have been approved")).toBeInTheDocument(); const before = calls.filter(call => call.url === "payroll/wallet").length;
+    rows = [now]; await after(5000); expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument(); expect(screen.queryByRole("heading", { name: "Approve this withdrawal" })).not.toBeInTheDocument(); expect(posts().filter(({ url }) => url.endsWith("/approve"))).toHaveLength(1);
+    expect(calls.filter(call => call.url === "payroll/wallet")).toHaveLength(before + balance); expect(notify.success).toHaveBeenCalledTimes(balance);
+  });
+  it("shows a withdrawal that was asked for after all, so nobody asks twice", async () => {
+    show(); fail = gone("/withdrawals"); await ask(); await after(5000); expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    rows = [asked]; await after(5000); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(); expect(screen.getByRole("heading", { name: "Approve this withdrawal" })).toBeInTheDocument(); expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument();
+    expect(notify.success).toHaveBeenCalledTimes(1); expect(notify.success).toHaveBeenCalledWith("₦50,000.00 is waiting for approval."); expect(posts()).toHaveLength(1); await after(10); expect(await heading()).toHaveFocus();
+  });
+  it("keeps saying so after the dialog is closed and after two minutes, and looks again when asked", async () => {
+    rows = [sent]; show(); fail = gone("/withdrawals"); press("Cancel", await ask()); expect(screen.getByText("No answer came back, so your withdrawal may have been asked for")).toBeInTheDocument();
+    for (let read = 0; read < 26; read++) await after(5000); // one at a time, so each answer is drawn before the next
+    expect(screen.getByText("This page has stopped checking. Check before you do anything else.")).toBeInTheDocument(); const reads = calls.length; await after(60000); expect(calls).toHaveLength(reads);
+    rows = [{ ...asked, id: "w2" }, sent]; press("Check whether it was asked for"); await after(0); expect(screen.getByRole("heading", { name: "Approve this withdrawal" })).toBeInTheDocument(); expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument(); expect(await heading()).toHaveFocus();
+  });
+  it("stops saying so once the server has answered", async () => {
+    show(); fail = gone("/withdrawals"); const dialog = await ask(); fail = call => call.method === "post" ? { status: 409, code: "PAYROLL_WITHDRAWAL_BLOCKED", message: "x", blockers: [{ code: "wallet_short", message: "The wallet is short." }] } : undefined; press("Ask for approval", dialog);
+    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("The wallet is short.")); press("Cancel", dialog); expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument();
+  });
+  it("says it once when a second try works", async () => {
+    show(); fail = gone("/withdrawals"); const dialog = await ask(); fail = () => undefined; press("Ask for approval", dialog); expect(await screen.findByRole("heading", { name: "Approve this withdrawal" })).toBeInTheDocument(); await after(10000); expect(notify.success).toHaveBeenCalledTimes(1); expect(screen.queryByText(/^No answer came back/)).not.toBeInTheDocument();
+  });
+  it("doesn't say that nothing was cancelled when an earlier try had worked", async () => {
+    rows = [asked]; show(); await screen.findByRole("heading", { name: "Approve this withdrawal" }); press("Cancel withdrawal"); const dialog = await screen.findByRole("alertdialog"); fail = gone("/cancel"); press("Cancel withdrawal", dialog); await within(dialog).findByRole("alert");
+    rows = [{ ...asked, status: "cancelled", revision: 2 }]; fail = call => call.url.endsWith("/cancel") ? { status: 409, code: "PAYROLL_WRONG_STATUS", message: "x" } : undefined; press("Cancel withdrawal", dialog);
+    expect(await screen.findByText("This withdrawal changed while you had it open.")).toBeInTheDocument(); expect(await list()).toHaveTextContent("Cancelled");
   });
 });
 

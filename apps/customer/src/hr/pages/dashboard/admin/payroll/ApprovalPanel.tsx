@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { Button } from "@stechad/ui/button";
 import CodeConfirmDialog from "@stechad/ui/CodeConfirmDialog";
 import { Skeleton } from "@stechad/ui/skeleton";
@@ -9,7 +9,7 @@ import { useKeepFresh } from "../../../../hooks/useKeepFresh";
 import Ledger from "./Ledger";
 import LostAnswer from "./LostAnswer";
 import type { ApprovalAnswer, Blocker } from "./types";
-import { noAnswer, useLookAgain } from "./useLookAgain";
+import { noAnswer, useLeaveTo, useLookAgain } from "./useLookAgain";
 
 // The last code this person asked for. It works only for the version of the thing it was asked for, and only if the email went out.
 export type LastCode = { revision: number; emailed: boolean; email?: string; expiresAt?: string };
@@ -34,7 +34,7 @@ export default function ApprovalPanel<Answer extends ApprovalAnswer, Approved>({
   // Refused with new blockers: they are shown at once, until the wallet has been read again.
   const [refused, setRefused] = useState<{ blockers: Blocker[]; before: Answer | null } | null>(null);
   const [failedRead, setFailedRead] = useState(""), { checks, look, clear } = useLookAgain(onRefresh); // an approval without an answer may have gone through
-  const panel = useRef<HTMLElement>(null), title = useRef<HTMLHeadingElement>(null), back = useRef<HTMLElement | null>(null); // where focus goes when the dialog closes
+  const panel = useLeaveTo(heading), title = useRef<HTMLHeadingElement>(null), back = useRef<HTMLElement | null>(null); // where focus goes when the dialog closes
   // Money and accounts may have changed while the person was elsewhere. Coming back from their email to type the code is not that.
   useKeepFresh(!dialog && !asking, reload);
   const newer = Boolean(shown && shown.revision !== revision), page = useRef({ onMoved, onRefresh });
@@ -47,8 +47,6 @@ export default function ApprovalPanel<Answer extends ApprovalAnswer, Approved>({
     void page.current.onRefresh().then(() => { if (!gone) setFailedRead(error); });
     return () => { gone = true; };
   }, [error]);
-  // The panel goes away by itself once this moves on. Someone who was in it goes on from the heading of the page.
-  useLayoutEffect(() => { const box = panel.current, next = heading.current; return () => { if (box?.contains(document.activeElement)) next?.focus(); }; }, [heading]);
 
   const request = async () => {
     try {
@@ -101,7 +99,7 @@ export default function ApprovalPanel<Answer extends ApprovalAnswer, Approved>({
       <p className="max-w-prose">{meaning}</p>
       <p role="status" className={data ? "sr-only" : "pt-1 text-muted-foreground"}>{checking ? "Checking the wallet balance. This can take a few seconds…" : ""}</p></div>
     <div className="space-y-4 p-4 md:px-6">
-      {checks !== null && <LostAnswer what="this" done="approved" checks={checks} onCheck={look} />}
+      {checks !== null && <LostAnswer what="this" done="approved" checks={checks} heading={heading} onCheck={look} />}
       {!data && checking && <Skeleton className="h-32 w-full max-w-xl rounded-md" />}
       {error && failedRead && <div role="alert" className="space-y-2 text-sm"><p className="text-destructive">{data ? "The wallet could not be checked again" : "What approving would send could not be loaded"}. {error}</p><Button size="sm" variant="outline" onClick={() => { onMoved(); reload(); }}>Try again</Button></div>}
       {data && shown && <div aria-busy={loading} className={`max-w-xl space-y-4 ${loading || newer ? "opacity-60" : ""}`}>
