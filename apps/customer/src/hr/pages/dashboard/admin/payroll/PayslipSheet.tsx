@@ -27,10 +27,10 @@ export default function PayslipSheet({ run, payslip: newest, editable, latest, o
   const [payslip, setPayslip] = useState(newest), [form, setForm] = useState(() => formOf(newest));
   const [errors, setErrors] = useState<Record<string, string>>({}), [failed, setFailed] = useState(""), [stale, setStale] = useState(false), [replace, setReplace] = useState(false), [busy, setBusy] = useState(false);
   const summary = useRef<HTMLDivElement>(null);
-  const changed = JSON.stringify(form) !== JSON.stringify(formOf(payslip));
-  const show = (next: Payslip) => { setPayslip(next); setForm(formOf(next)); setErrors({}); setFailed(""); setStale(false); setReplace(false); };
-  // A newer payslip arrives when the page reloads. It replaces what was typed only when "Load the latest" asked for it.
-  if (newest.revision > payslip.revision && (!changed || replace)) show(newest);
+  const changed = editable && JSON.stringify(form) !== JSON.stringify(formOf(payslip));
+  const show = (next: Payslip) => { setPayslip(next); setForm(formOf(next)); setErrors({}); setStale(false); setReplace(false); };
+  // A newer payslip arrives when the page reloads. It replaces what was typed only when "Load the latest" asked for it, or when nothing can be changed any more: then only the real pay may show, with why nothing was saved.
+  if (newest.revision > payslip.revision && (!changed || replace)) { if (stale && !editable) setFailed("Nothing was saved, because this payroll is no longer a draft."); show(newest); }
   const set = (change: Partial<typeof form>) => setForm(current => ({ ...current, ...change }));
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (busy) return;
@@ -47,7 +47,8 @@ export default function PayslipSheet({ run, payslip: newest, editable, latest, o
       const code = (cause as { code?: string } | null)?.code;
       if (isStale(cause)) setStale(true);
       else setFailed(code === "PAYROLL_PAYSLIP_NOT_FOUND" ? `${payslip.name} is no longer in this payroll.` : getErrorMessage(cause));
-      if (code === "PAYROLL_WRONG_STATUS") latest.reload(); // no longer a draft: the sheet turns read-only behind the message
+      // What the page shows is out of date, whatever happens to the typed changes.
+      if (["PAYROLL_CHANGED", "PAYROLL_WRONG_STATUS", "PAYROLL_PAYSLIP_NOT_FOUND"].includes(code || "")) latest.reload();
     } finally { setBusy(false); }
   };
   const { days, bank } = payslip, month = monthName(run.period);
@@ -70,7 +71,8 @@ export default function PayslipSheet({ run, payslip: newest, editable, latest, o
           </section>
           <section aria-labelledby="payslip-lines" className={section}><h3 id="payslip-lines" className={heading}>This month's pay</h3>
             <Ledger label="Earnings" rows={[...payslip.earnings.map(line => ({ label: line.label, note: line.key === "one_off" ? line.taxable ? "One-off" : "One-off, not taxed" : line.taxable ? undefined : "Not taxed", amount: line.amount_minor })), { label: "Gross pay", amount: payslip.gross_minor, total: true }]} />
-            <Ledger label="Deductions" rows={[...payslip.deductions.map(line => ({ label: line.label, note: line.key === "one_off" ? "One-off" : undefined, amount: 0 - line.amount_minor })), { label: "Take-home pay", amount: payslip.net_minor, total: true }]} />
+            {/* The server words these for the person ("your 8%"); here HR reads them. */}
+            <Ledger label="Deductions" rows={[...payslip.deductions.map(line => ({ label: line.label.replace("(your ", "("), note: line.key === "one_off" ? "One-off" : undefined, amount: 0 - line.amount_minor })), { label: "Take-home pay", amount: payslip.net_minor, total: true }]} />
             {payslip.pension_employer_minor > 0 && <p className="text-xs text-muted-foreground">The organization also pays {money(payslip.pension_employer_minor)} into their pension, on top of gross pay.</p>}
           </section>
           {editable && <section aria-labelledby="payslip-edit"><fieldset disabled={busy} className={`min-w-0 ${section}`}>

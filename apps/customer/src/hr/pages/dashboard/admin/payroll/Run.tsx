@@ -61,6 +61,9 @@ function RunDetails({ id }: { id: string }) {
   const wanted = layer?.kind === "payslip" ? layer : null, listed = data?.payslips.find(item => item.id === wanted?.id);
   // Someone in the list of problems may be on another page of the table.
   const elsewhere = useRemoteData<RunPage>(wanted && data && !listed ? `payroll/runs/${id}` : null, byName(wanted?.name || ""));
+  // The open payslip is held here, so its sheet and what is typed in it stay while the person moves to another page or drops out of the payroll.
+  const found = wanted && (listed || elsewhere.data?.payslips.find(item => item.id === wanted.id));
+  if (wanted && found && !(wanted.payslip && wanted.payslip.revision >= found.revision)) setLayer({ ...wanted, payslip: found });
   const heading = useRef<HTMLHeadingElement>(null), opener = useRef<HTMLElement | null>(null);
   // One request after typing stops, not one per letter. Without a new search the page stays where it is.
   useEffect(() => { if (typed.trim() === search) return; const timer = setTimeout(() => { setSearch(typed.trim()); setPage(1); }, 300); return () => clearTimeout(timer); }, [typed, search]);
@@ -99,7 +102,7 @@ function RunDetails({ id }: { id: string }) {
   const paidInto = ({ paid_outside, bank }: Payslip) => paid_outside ? "Paid outside" : bank ? <>{bank.bank_name} <span className="whitespace-nowrap tabular-nums">•••• {bank.last4}</span></> : <span className="text-muted-foreground">Not added</span>;
   const net = (payslip: Payslip) => <span className={`font-medium tabular-nums ${payslip.net_minor < 0 ? "text-destructive" : ""}`}>{money(payslip.net_minor)}</span>;
   const openButton = (payslip: Payslip) => <Button size="sm" variant="outline" onClick={event => open({ kind: "payslip", id: payslip.id, name: payslip.name, payslip }, event.currentTarget)}>Open payslip<span className="sr-only"> for {payslip.name}</span></Button>;
-  const payslip = wanted && (listed || elsewhere.data?.payslips.find(item => item.id === wanted.id) || wanted.payslip);
+  const payslip = wanted?.payslip;
   const latest = listed ? remote : { ...elsewhere, reload: () => { elsewhere.reload(); reload(); } };
 
   return <div className="space-y-6">

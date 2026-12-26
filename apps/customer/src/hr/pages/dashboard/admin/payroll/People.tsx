@@ -25,7 +25,9 @@ const readiness = ({ setup, bank, left }: PayrollPerson): [string, string] =>
       // Back at work, perhaps, but the old last day keeps them out of every new payroll without a word.
       : !left && lastDayPassed(setup.pay_until) ? ["Last day has passed", amber]
       : setup.paid_outside ? ["Paid outside", "text-muted-foreground"]
-        : bank.status === "missing" ? ["Bank details missing", amber] : ["Ready", green];
+        : bank.status === "missing" ? ["Bank details missing", amber]
+          // Left before this month: last month's payroll may still pay them, but they are not in this one, so not "Ready".
+          : lastDayPassed(setup.pay_until) ? ["Last day has passed", "text-muted-foreground"] : ["Ready", green];
 const Person = ({ person }: { person: PayrollPerson }) => <div className="flex min-w-0 items-center gap-3">
   <Avatar className="h-9 w-9"><AvatarImage src={person.avatar || undefined} alt="" /><AvatarFallback className="text-xs">{person.name.split(" ").map(part => part[0]).slice(0, 2).join("").toUpperCase()}</AvatarFallback></Avatar>
   <div className="min-w-0"><p className="break-words font-medium">{person.name}{person.left && <Badge variant="outline" className="ml-2">Left</Badge>}</p><p className="break-words text-xs text-muted-foreground">{[person.job_title, person.department].filter(Boolean).join(" · ") || person.email}</p></div>

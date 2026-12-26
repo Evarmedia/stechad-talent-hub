@@ -16,11 +16,11 @@ const account = { bank_name: "Access Bank", account_number: "0123456789", accoun
 const change: BankChange = { id: "c1", user_id: "ada", name: "Ada Obi", email: "ada@example.test", requested_at: "2026-12-20T09:00:00Z", can_decide: true, old: account, new: { bank_name: "GTBank", account_number: "9876543210", account_name: "ADA N OBI" } };
 
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown> };
-let calls: Call[], people: PayrollPerson[], organization: OrganizationPay, changes: BankChange[], listing: (page: number) => Promise<{ people: PayrollPerson[]; total: number }>, fail: (call: Call) => { status: number; code: string; message: string } | undefined;
+let calls: Call[], people: PayrollPerson[], ready: number, organization: OrganizationPay, changes: BankChange[], listing: (page: number) => Promise<{ people: PayrollPerson[]; total: number }>, fail: (call: Call) => { status: number; code: string; message: string } | undefined;
 const status: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: null };
 beforeEach(() => {
   api.setToken("payroll"); api.setOrganization("a");
-  calls = []; organization = settings; changes = [change]; fail = () => undefined;
+  calls = []; ready = 2; organization = settings; changes = [change]; fail = () => undefined;
   listing = async () => ({ people, total: people.length });
   people = [person("ada", "Ada Obi"), person("bola", "Bola Ade", { setup: null, bank: { status: "missing", bank_name: null, last4: null, account_name: null } }), person("chi", "Chi Eze", { setup: { ...setup, paid_outside: true }, bank: { status: "missing", bank_name: null, last4: null, account_name: null } })];
   api.api.defaults.adapter = async config => {
@@ -28,7 +28,7 @@ beforeEach(() => {
     calls.push(call);
     const refused = fail(call);
     if (refused) throw { config, response: { status: refused.status, data: { success: false, code: refused.code, message: refused.message } } };
-    const data = call.url === "payroll/people" ? { ...await listing(Number(call.params.page)), summary: { people: 3, ready: 1, missing_pay: 1, missing_bank: 1, monthly_gross_minor: 70000000 } }
+    const data = call.url === "payroll/people" ? { ...await listing(Number(call.params.page)), summary: { people: people.length, ready, missing_pay: 1, missing_bank: 1, monthly_gross_minor: ready * 35000000 } }
       : call.url === "payroll/settings" ? (call.method === "put" ? { ...call.body, revision: 2 } : organization)
         : call.url === "payroll/bank-changes" ? changes : call.url.startsWith("payroll/people/") ? { ...call.body, revision: Number(call.body.revision) + 1 } : { id: "c1", status: "active" };
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
@@ -211,16 +211,16 @@ it("goes back to the last page that has people when the last one empties", async
   expect(calls.filter(call => call.url === "payroll/people").map(call => call.params.page)).toEqual([1, 2, 2, 1]);
 });
 it("marks people who left and makes the last day the thing to set", async () => {
-  people = [person("ada", "Ada Obi", { left: true }), person("dayo", "Dayo Eze", { left: true, setup: { ...setup, included: false } })]; show();
+  ready = 0; people = [person("ada", "Ada Obi", { left: true }), person("dayo", "Dayo Eze", { left: true, setup: { ...setup, included: false } })]; show();
   const table = await screen.findByRole("table"), row = (name: string) => within(within(table).getByText(name).closest("tr")!);
-  expect(row("Ada Obi").getByText("Left")).toBeInTheDocument(); expect(row("Ada Obi").getByText("Last day missing")).toBeInTheDocument(); expect(row("Dayo Eze").getByText("Left out")).toBeInTheDocument();
+  expect(row("Ada Obi").getByText("Left")).toBeInTheDocument(); expect(row("Ada Obi").getByText("Last day missing")).toBeInTheDocument(); expect(screen.getByText("Ready to pay").parentElement).toHaveTextContent("Ready to pay0"); expect(row("Dayo Eze").getByText("Left out")).toBeInTheDocument();
   await edit("Edit pay for Ada Obi");
   expect(screen.getByLabelText("Last day paid")).toHaveFocus(); expect(screen.getByLabelText("Last day paid")).toHaveAccessibleDescription(/Ada Obi has left/);
 });
 it("warns when the last day of someone who works here has passed, because new payrolls leave them out", async () => {
-  people = [person("ada", "Ada Obi", { setup: { ...setup, pay_until: "2026-01-31" } }), person("bola", "Bola Ade", { left: true, setup: { ...setup, pay_until: "2026-01-31" } })]; show();
+  ready = 0; people = [person("ada", "Ada Obi", { setup: { ...setup, pay_until: "2026-01-31" } }), person("bola", "Bola Ade", { left: true, setup: { ...setup, pay_until: "2026-01-31" } })]; show();
   const table = await screen.findByRole("table"), row = (name: string) => within(within(table).getByText(name).closest("tr")!);
-  expect(row("Ada Obi").getByText("Last day has passed")).toBeInTheDocument(); expect(row("Bola Ade").getByText("Ready")).toBeInTheDocument();
+  expect(row("Ada Obi").getByText("Last day has passed")).toBeInTheDocument(); expect(screen.getByText("Ready to pay").parentElement).toHaveTextContent("Ready to pay0"); expect(row("Bola Ade").getByText("Last day has passed")).toBeInTheDocument();
   await edit("Edit pay for Ada Obi");
   expect(screen.getByLabelText("Last day paid")).toHaveFocus(); expect(screen.getByRole("dialog")).toHaveTextContent("new payrolls leave them out");
 });
@@ -228,6 +228,14 @@ it("lets an approver read pay but not change it", async () => {
   show("people", { can_prepare: false }); await edit("View pay for Ada Obi");
   expect(screen.getByLabelText("Gross pay a month")).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Save pay" })).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Amount a month")).toBeDisabled(); expect(screen.queryByRole("button", { name: /^(Add|Remove) / })).not.toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]); await edit("View pay for Bola Ade"); expect(screen.getByText("None.")).toBeInTheDocument();
+});
+it("takes a monthly allowance away and leaves the keyboard on Add allowance", async () => {
+  show(); await edit("Edit pay for Ada Obi");
+  fireEvent.click(screen.getByRole("button", { name: `Remove ${setup.recurring_items[0].label}` }));
+  expect(screen.queryByLabelText("Amount a month")).not.toBeInTheDocument(); expect(screen.getByRole("button", { name: "Add allowance" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Save pay" })); await waitFor(() => expect(saves()[0]?.body.recurring_items).toEqual([]));
 });
 
 it("shows both accounts and approves without asking for a reason", async () => {

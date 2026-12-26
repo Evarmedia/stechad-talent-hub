@@ -36,17 +36,17 @@ const problem = (code: string, id: string, name: string): PayProblem => ({ user_
 
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown>; headers: Record<string, unknown> };
 type Refusal = { status: number; code: string; message: string } | undefined;
-let calls: Call[], page: RunPage, everyone: Payslip[], runs: PayrollRun[], reply: (call: Call) => unknown, fail: (call: Call) => Refusal;
+let calls: Call[], page: RunPage, everyone: Payslip[], runs: PayrollRun[], reply: (call: Call) => unknown, fail: (call: Call) => Refusal, wait: (call: Call) => Promise<void> | undefined;
 const status: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: null };
 const personOf = ({ user_id, name, left }: Payslip): PayrollPerson => ({ user_id, name, email: `${user_id}@example.test`, employee_id: null, job_title: null, department: null, avatar: null, left, setup: null, bank: { status: "missing", bank_name: null, last4: null, account_name: null } });
 beforeEach(() => {
   api.setToken("payroll"); api.setOrganization("a"); saveFile.mockClear();
-  calls = []; fail = () => undefined; reply = () => ({ ...page.run, revision: page.run.revision + 1 });
+  calls = []; fail = () => undefined; wait = () => undefined; reply = () => ({ ...page.run, revision: page.run.revision + 1 });
   everyone = [exampleA, someone("bola", "Bola Ade"), someone("chi", "Chi Eze", { paid_outside: true, bank: null })];
   page = { run: draft, payslips: everyone, total: 3, problems: [], out_of_date: false }; runs = [draft];
   api.api.defaults.adapter = async config => {
     const call = { url: (config.url || "").replace(/^\/+/, ""), method: config.method || "get", body: config.data ? JSON.parse(config.data) : {}, params: config.params || {}, headers: { ...config.headers } };
-    calls.push(call);
+    calls.push(call); await wait(call);
     const refused = fail(call);
     if (refused) throw { config, response: { status: refused.status, data: { success: false, code: refused.code, message: refused.message } } };
     if (call.url.endsWith("/pdf")) return { config, data: new Blob(["%PDF"]), status: 200, statusText: "OK", headers: {} };
@@ -210,7 +210,7 @@ it("cancels only after confirming, and a cancelled payroll can't be changed", as
   show(); await heading(); press("Cancel payroll"); const dialog = await screen.findByRole("alertdialog");
   expect(within(dialog).getByRole("button", { name: "Keep payroll" })).toBeInTheDocument(); expect(sent()).toEqual([]);
   reply = () => ({ ...draft, status: "cancelled", revision: 8 }); press("Cancel payroll", dialog);
-  expect(await screen.findByText(/This payroll was cancelled/)).toBeInTheDocument(); expect(screen.queryByText(/yourself, outside Stechad/)).not.toBeInTheDocument();
+  expect(await screen.findByText(/This payroll was cancelled/)).toBeInTheDocument(); expect(screen.getByRole("region", { name: "Totals" })).not.toHaveTextContent(/wallet|yourself/);
   for (const name of ["Cancel payroll", "Submit for approval"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
 });
 it("starts from nothing when a notice opens another payroll", async () => {
@@ -237,11 +237,15 @@ it("explains the tax step by step, with one-off pay on its own", async () => {
   expect(within(sheet).getByLabelText("Taxed for the year")).toHaveTextContent("12 months of ₦278,400.00₦3,340,800.00Taxed for the year₦3,340,800.00");
   expect(within(sheet).getByLabelText("Tax for the year")).toHaveTextContent("First ₦800,000.00 at 0%₦0.00Next ₦2,200,000.00 at 15%₦330,000.00Next ₦340,800.00 at 18%₦61,344.00Tax for the year₦391,344.00");
   expect(within(sheet).getByLabelText("PAYE this month")).toHaveTextContent("A twelfth of the year's tax₦32,612.00Extra tax on ₦300,000.00 of one-off payAll charged this month₦54,000.00PAYE this month₦86,612.00");
-  expect(within(sheet).getByLabelText("Deductions")).toHaveTextContent("PAYE tax-₦86,612.00Pension (your 8%)-₦21,600.00Take-home pay₦491,788.00");
+  expect(within(sheet).getByLabelText("Deductions")).toHaveTextContent("PAYE tax-₦86,612.00Pension (8%)-₦21,600.00Take-home pay₦491,788.00");
 });
 it("says why there is no PAYE at the minimum wage", async () => {
   page.payslips = [{ ...exampleA, tax: { ...exampleA.tax, taxable_minor: 7000000, minimum_wage_exempt: true } }]; show();
   expect(await openPayslip()).toHaveTextContent("No PAYE this month. Taxable pay of ₦70,000.00 is not above the national minimum wage.");
+});
+it("says the yearly amount stops at zero when rent relief is more than the pay", async () => {
+  page.payslips = [{ ...exampleA, tax: { ...exampleA.tax, rent_relief_minor: 350000000, annual_chargeable_minor: 0, annual_tax_minor: 0, monthly_tax_minor: 0, bands: [] } }]; show();
+  expect(within(await openPayslip()).getByLabelText("Taxed for the year")).toHaveTextContent("12 months of ₦278,400.00₦3,340,800.00Rent relief20% of yearly rent, up to a limit-₦3,500,000.00Taxed for the yearNever goes below zero₦0.00");
 });
 it("saves this month's changes with the payslip's own revision and shows the new take-home", async () => {
   show(); const sheet = await openPayslip();
@@ -267,8 +271,37 @@ it("keeps what was typed when someone else saved first, until the latest is aske
 });
 it("turns the payslip read-only when the payroll was submitted meanwhile", async () => {
   fail = call => call.method === "put" ? { status: 409, code: "PAYROLL_WRONG_STATUS", message: "This can't be done while the payroll is submitted. Reload to see the latest." } : undefined;
-  show(); const sheet = await openPayslip(); type("Days to pay", "20"); page = { ...page, run: { ...submitted(tunde), revision: 8 } }; press("Save payslip", sheet);
+  show(); const sheet = await openPayslip(); type("Days to pay", "20");
+  // A colleague added a bonus and submitted: only that pay may show now, not the figures this sheet was opened with.
+  page = { ...page, run: { ...submitted(tunde), revision: 8 }, payslips: [exampleE] }; press("Save payslip", sheet);
   await waitFor(() => expect(screen.queryByLabelText("Days to pay")).not.toBeInTheDocument()); expect(within(sheet).getByRole("alert")).toHaveTextContent("while the payroll is submitted");
+  expect(within(sheet).getAllByText("₦491,788.00")).toHaveLength(2); expect(within(sheet).queryByText("₦245,788.00")).not.toBeInTheDocument();
+});
+it("says nothing was saved when the payroll was submitted while the latest was loading", async () => {
+  fail = call => call.method === "put" ? { status: 409, code: "PAYROLL_CHANGED", message: "Changed" } : undefined;
+  show(); const sheet = await openPayslip(); type("Days to pay", "20"); page = { ...page, run: { ...submitted(tunde), revision: 8 }, payslips: [exampleE] }; press("Save payslip", sheet);
+  await waitFor(() => expect(screen.queryByLabelText("Days to pay")).not.toBeInTheDocument());
+  expect(within(sheet).getByRole("alert")).toHaveTextContent("Nothing was saved, because this payroll is no longer a draft."); expect(within(sheet).getAllByText("₦491,788.00")).toHaveLength(2);
+});
+it.each([["PAYROLL_CHANGED", "Someone else changed this payslip", [exampleE]], ["PAYROLL_PAYSLIP_NOT_FOUND", "Ada Obi is no longer in this payroll.", []]])("reads the payroll again on %s, keeping what was typed", async (code, message, payslips) => {
+  fail = call => call.method === "put" ? { status: 409, code, message: "Refused" } : undefined;
+  show(); const sheet = await openPayslip(); type("Days to pay", "20");
+  everyone = payslips; page = { ...page, run: { ...draft, revision: 8, totals: { ...draft.totals, net_minor: 98336400 } }, payslips, total: payslips.length }; press("Save payslip", sheet);
+  expect(await within(sheet).findByRole("alert")).toHaveTextContent(message);
+  await waitFor(() => expect(screen.getAllByText("₦983,364.00").length).toBeGreaterThan(0)); expect(sheet).toBeInTheDocument(); expect(screen.getByLabelText("Days to pay")).toHaveValue("20");
+  press("Cancel", sheet); await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  if (payslips.length) expect(within(screen.getByRole("table")).getByText("₦491,788.00")).toBeInTheDocument(); else expect(screen.queryByText("Ada Obi")).not.toBeInTheDocument();
+});
+it("keeps the sheet and what is typed when a save moves the person to another page", async () => {
+  const bola = someone("bola", "Bola Ade", { bank: null }), fixed = { ...bola, paid_outside: true, revision: 5 };
+  everyone = [bola]; Object.assign(page, { payslips: [bola], total: 26, problems: [problem("missing_bank", "bola", "Bola Ade")] }); show();
+  fireEvent.click(within(await screen.findByRole("region", { name: /1 thing/ })).getByRole("button", { name: "Open payslip for Bola Ade" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Paid outside Stechad" }));
+  let release: (() => void) | undefined; wait = call => call.params.search ? new Promise(resolve => { release = resolve; }) : undefined;
+  reply = () => { everyone = [fixed]; page = { ...page, payslips: [exampleA], problems: [], run: { ...draft, revision: 8 } }; return { payslip: fixed, run: page.run }; };
+  press("Save payslip"); await waitFor(() => expect(release).toBeDefined());
+  type("Days to pay", "20"); release!(); await screen.findByRole("switch", { name: "Paid outside Stechad", checked: true });
+  await waitFor(() => expect(within(screen.getByRole("dialog")).queryByText("Loading…")).not.toBeInTheDocument()); expect(screen.getByLabelText("Days to pay")).toHaveValue("20");
 });
 it("downloads a payslip with the sign-in and organization, and says when it can't", async () => {
   show(); const sheet = await openPayslip(); press(/^Download PDF/, sheet);

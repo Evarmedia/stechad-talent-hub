@@ -1,7 +1,5 @@
 import { useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@stechad/ui/button";
-import { Checkbox } from "@stechad/ui/checkbox";
 import { Label } from "@stechad/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@stechad/ui/sheet";
 import { Switch } from "@stechad/ui/switch";
@@ -13,17 +11,19 @@ import TextField from "../../../../components/TextField";
 import { isStale } from "../../../../hooks/usePayroll";
 import { fromMinor, splitGross, splitParts, toMinor } from "../../../../lib/money";
 import { lastDayPassed } from "../../../../lib/payMonths";
-import type { OrganizationPay, PayrollPerson, PaySetup, RecurringItem } from "./types";
+import PayItems from "./PayItems";
+import { itemForms, itemProblems, itemsToSend, type ItemForm } from "./payItems";
+import type { OrganizationPay, PayrollPerson, PaySetup } from "./types";
 
 // The exact values the server accepts.
 const STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT Abuja", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 const blank: PaySetup = { gross_minor: 0, included: true, paid_outside: false, annual_rent_minor: 0, nhf_enabled: false, tax_state: null, tax_id: null, pension_provider: null, pension_pin: null, recurring_items: [], pay_from: null, pay_until: null, revision: 0 };
 // Amounts are edited as text and become kobo only when saving.
-type Form = Omit<PaySetup, "gross_minor" | "annual_rent_minor" | "recurring_items"> & { gross: string; rent: string; items: (Omit<RecurringItem, "amount_minor"> & { amount: string })[] };
+type Form = Omit<PaySetup, "gross_minor" | "annual_rent_minor" | "recurring_items"> & { gross: string; rent: string; items: ItemForm[] };
 const text = (minor: number) => minor ? fromMinor(minor) : "";
 const formOf = (setup: PaySetup | null): Form => {
   const { gross_minor, annual_rent_minor, recurring_items, ...rest } = setup || blank;
-  return { ...rest, gross: text(gross_minor), rent: text(annual_rent_minor), items: recurring_items.map(({ amount_minor, ...item }) => ({ ...item, amount: text(amount_minor) })) };
+  return { ...rest, gross: text(gross_minor), rent: text(annual_rent_minor), items: itemForms(recurring_items) };
 };
 const amount = (value: string) => value.trim() ? toMinor(value) : 0;
 const wrong = "Enter an amount in naira, like 350,000.50, up to 1,000,000,000.";
@@ -34,10 +34,7 @@ const check = (form: Form) => {
   // The browser reports a half-typed or impossible date (31 February) as empty, which would clear the saved one unnoticed.
   for (const id of ["pay-from", "pay-until"]) if ((document.getElementById(id) as HTMLInputElement | null)?.validity.badInput) problems.push([id, "This isn't a real date. Correct it, or clear it."]);
   if (form.pay_from && form.pay_until && form.pay_until < form.pay_from) problems.push(["pay-until", "The last day is before the first day."]);
-  for (const item of form.items) {
-    if (!item.label.trim()) problems.push([`pay-item-${item.id}`, "Enter a name."]);
-    if (!amount(item.amount)) problems.push([`pay-item-${item.id}-amount`, "Enter an amount above 0, up to 1,000,000,000."]);
-  }
+  problems.push(...itemProblems(form.items));
   if (amount(form.rent) === null) problems.push(["pay-rent", wrong]);
   return problems;
 };
@@ -46,16 +43,10 @@ type Props = { person: PayrollPerson; organization: OrganizationPay | null; read
 export default function PayEditor({ person, organization, readOnly, list, onSaved, onClose }: Props) {
   const [loaded, setLoaded] = useState(person.setup), [form, setForm] = useState(() => formOf(person.setup));
   const [errors, setErrors] = useState<Record<string, string>>({}), [failed, setFailed] = useState(""), [stale, setStale] = useState(false), [busy, setBusy] = useState(false);
-  const addItem = useRef<HTMLButtonElement>(null), trigger = useRef(document.activeElement as HTMLElement | null);
+  const trigger = useRef(document.activeElement as HTMLElement | null);
   // "Load the latest" refreshes the list; a new revision of this person replaces what was typed.
   if (loaded?.revision !== person.setup?.revision) { setLoaded(person.setup); setForm(formOf(person.setup)); setErrors({}); setFailed(""); setStale(false); }
   const set = (change: Partial<Form>) => setForm(current => ({ ...current, ...change }));
-  const setItem = (id: string, change: Partial<Form["items"][number]>) => setForm(current => ({ ...current, items: current.items.map(item => item.id === id ? { ...item, ...change } : item) }));
-  const add = (kind: RecurringItem["kind"]) => {
-    const id = crypto.randomUUID();
-    set({ items: [...form.items, { id, kind, label: "", amount: "", taxable: kind === "allowance" }] });
-    setTimeout(() => document.getElementById(`pay-item-${id}`)?.focus());
-  };
   // Large amounts are easier to check with separators, so a valid one is tidied when the person leaves the field.
   const naira = (id: string, value: string, onChange: (value: string) => void) => ({ id, value, prefix: "₦", inputMode: "decimal" as const, autoComplete: "off", className: "tabular-nums", error: errors[id], onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value), onBlur: () => { const minor = toMinor(value); if (minor !== null) onChange(fromMinor(minor)); } });
   const line = (id: string, key: "tax_id" | "pension_provider" | "pension_pin" | "pay_from" | "pay_until") => ({ id, value: form[key] || "", error: errors[id], onChange: (event: React.ChangeEvent<HTMLInputElement>) => set({ [key]: event.target.value || null }) });
@@ -70,7 +61,7 @@ export default function PayEditor({ person, organization, readOnly, list, onSave
       const response = await api.put("payroll/people", person.user_id, {
         ...rest, gross_minor: amount(gross), annual_rent_minor: amount(rent),
         tax_id: rest.tax_id?.trim() || null, pension_provider: rest.pension_provider?.trim() || null, pension_pin: rest.pension_pin?.trim() || null,
-        recurring_items: items.map(({ amount: value, ...item }) => ({ ...item, label: item.label.trim(), amount_minor: amount(value) })),
+        recurring_items: itemsToSend(items),
       });
       notify.success(`Pay saved for ${person.name}.`); onSaved(response.data);
     } catch (cause) { if (isStale(cause)) setStale(true); else setFailed(getErrorMessage(cause)); }
@@ -99,15 +90,7 @@ export default function PayEditor({ person, organization, readOnly, list, onSave
             <p className="text-xs text-muted-foreground">Only for someone who joins or leaves during a month: that month is paid by calendar days. Otherwise leave both blank.</p>
           </section>
           <section aria-labelledby="pay-items"><div><h3 id="pay-items" className={heading}>Every month on top of gross</h3><p className="mt-1 text-xs text-muted-foreground">Allowances are added, deductions are taken from take-home pay. Part months don't reduce them.</p></div>
-            {form.items.length > 0 && <ul className="space-y-3">{form.items.map(item => { const id = `pay-item-${item.id}`, kind = item.kind === "allowance" ? "Allowance" : "Deduction"; return <li key={item.id} className="space-y-3 rounded-md border p-3">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
-                <TextField id={id} label={`${kind} name`} maxLength={80} value={item.label} error={errors[id]} onChange={event => setItem(item.id, { label: event.target.value })} />
-                <div className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto"><TextField label="Amount a month" {...naira(`${id}-amount`, item.amount, value => setItem(item.id, { amount: value }))} /></div>
-                {!readOnly && <Button type="button" size="icon" variant="ghost" className="mt-[1.875rem] sm:col-start-3" aria-label={`Remove ${item.label || kind.toLowerCase()}`} onClick={() => { set({ items: form.items.filter(other => other.id !== item.id) }); addItem.current?.focus(); }}><Trash2 aria-hidden="true" /></Button>}
-              </div>
-              {item.kind === "allowance" && <div className="flex items-center gap-2"><Checkbox id={`${id}-taxable`} checked={item.taxable} onCheckedChange={checked => setItem(item.id, { taxable: checked === true })} /><Label htmlFor={`${id}-taxable`} className="font-normal">Taxable</Label></div>}
-            </li>; })}</ul>}
-            {!readOnly ? <div className="flex flex-wrap gap-2"><Button ref={addItem} type="button" size="sm" variant="outline" disabled={form.items.length >= 20} onClick={() => add("allowance")}><Plus aria-hidden="true" />Add allowance</Button><Button type="button" size="sm" variant="outline" disabled={form.items.length >= 20} onClick={() => add("deduction")}><Plus aria-hidden="true" />Add deduction</Button></div> : !form.items.length && <p className="text-sm text-muted-foreground">None.</p>}
+            <PayItems items={form.items} errors={errors} amountLabel="Amount a month" readOnly={readOnly} onChange={items => set({ items })} />
           </section>
           <section aria-labelledby="pay-tax"><h3 id="pay-tax" className={heading}>Tax (PAYE)</h3>
             <div className="grid gap-4 sm:grid-cols-2">

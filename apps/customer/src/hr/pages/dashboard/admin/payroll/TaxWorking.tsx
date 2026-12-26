@@ -19,7 +19,7 @@ export default function TaxWorking({ payslip }: { payslip: Payslip }) {
     <li className={step}><h4 className={title}>2. Work out a whole year like this month</h4><Ledger label="Taxed for the year" rows={[
       { label: `12 months of ${money(taxed)}`, amount: 12 * taxed },
       ...(tax.rent_relief_minor ? [{ label: "Rent relief", note: "20% of yearly rent, up to a limit", amount: 0 - tax.rent_relief_minor }] : []),
-      { label: "Taxed for the year", amount: tax.annual_chargeable_minor, total: true },
+      { label: "Taxed for the year", note: 12 * taxed < tax.rent_relief_minor ? "Never goes below zero" : undefined, amount: tax.annual_chargeable_minor, total: true },
     ]} /></li>
     <li className={step}><h4 className={title}>3. Tax each part of it at its own rate</h4>{tax.bands.length ? <Ledger label="Tax for the year" rows={[
       ...tax.bands.map((band, index) => ({ label: `${index ? "Next" : "First"} ${money(band.amount_minor)} at ${band.rate}%`, amount: band.tax_minor })),
