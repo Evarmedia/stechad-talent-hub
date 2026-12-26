@@ -202,7 +202,7 @@ describe("the emailed code", () => {
     it("stops looking after two minutes, keeps saying so, and looks again when asked", async () => {
       show(); press("Cancel", await lose()); expect(box()).toBeInTheDocument(); expect(screen.getByText(/^This page looks every few seconds/)).toBeInTheDocument();
       for (let read = 0; read < 30; read++) await after(5000); // one at a time, so each answer is drawn before the next
-      const before = reads().length; expect(before).toBe(26); await after(60000); expect(reads()).toHaveLength(before); expect(box()).toBeInTheDocument(); expect(screen.getByText(/^It stopped looking by itself/)).toBeInTheDocument();
+      const before = reads().length; expect(before).toBe(26); await after(60000); expect(reads()).toHaveLength(before); expect(box()).toBeInTheDocument(); expect(screen.getByText(/^This page has stopped checking\. Check before you do anything else/)).toBeInTheDocument();
       const button = screen.getByRole("button", { name: "Check whether it was approved" }); button.focus(); fireEvent.click(button); await after(0); expect(reads()).toHaveLength(before + 1); fireEvent.click(button); await after(0); expect(reads()).toHaveLength(before + 1); expect(button).toHaveFocus();
       approved(); await after(5000); expect(screen.getByRole("heading", { name: "Payments to 2 people" })).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "December 2026" })).toHaveFocus();
     });

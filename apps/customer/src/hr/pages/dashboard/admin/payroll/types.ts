@@ -15,7 +15,7 @@ export type PayrollPerson = {
 };
 export type PeoplePage = { people: PayrollPerson[]; total: number; summary: { people: number; ready: number; missing_pay: number; missing_bank: number; monthly_gross_minor: number } };
 export type OrganizationPay = { split: Split; pension_enabled: boolean; payday: number; revision: number };
-type Account = { bank_name: string; account_number: string; account_name: string };
+export type Account = { bank_name: string; account_number: string; account_name: string };
 export type BankChange = { id: string; user_id: string; name: string; email: string; requested_at: string; can_decide: boolean; old: Account | null; new: Account };
 
 type Who = { user_id: string; name: string } | null;
@@ -45,10 +45,19 @@ export type Payslip = {
 };
 export type PayProblem = { user_id: string; payslip_id: string; name: string; code: string; message: string };
 // What approving would send, with the wallet as it is now.
-export type RunApproval = {
-  run: PayrollRun; payslips: Payslip[] | null; // only for a Pay again: the people to pay, with their account now
-  transfers: number; net_minor: number; fees_minor: number; total_minor: number; balance_minor: number | null; shortfall_minor: number | null;
+export type ApprovalAnswer = {
+  fees_minor: number; total_minor: number; balance_minor: number | null; shortfall_minor: number | null;
   blockers: Blocker[]; may_approve: boolean; why_not: { code: string; message: string } | null;
 };
+export type RunApproval = ApprovalAnswer & {
+  run: PayrollRun; payslips: Payslip[] | null; // only for a Pay again: the people to pay, with their account now
+  transfers: number; net_minor: number;
+};
+// Money from the wallet back to the company bank account.
+export type Withdrawal = {
+  id: string; status: "waiting" | "cancelled" | "sending" | "succeeded" | "failed"; amount_minor: number; fee_minor: number | null; account: Account;
+  asked_by: Who; asked_at: string; approved_by: Who; approved_at: string | null; settled_at: string | null; failure_reason: string | null; revision: number;
+};
+export type WithdrawalApproval = ApprovalAnswer & { withdrawal: Withdrawal };
 export type Blocker = { code: string; message: string; people: Pick<PayProblem, "user_id" | "payslip_id" | "name">[] };
 export type RunPage = { run: PayrollRun; payslips: Payslip[]; total: number; problems: PayProblem[]; out_of_date: boolean };
