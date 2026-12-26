@@ -12,28 +12,45 @@ import { date } from '@stechad/platform-client/contracts/billing';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 import { notify } from '@stechad/ui/sonner';
 import { isAuthorizationChange } from './authorizationChange';
+import PayrollApplication from './PayrollApplication';
+import PayrollApplications, { type ApplicationStatus } from './PayrollApplications';
+import type { ListState } from './PayrollList';
+import PayrollWallets, { type WalletStatus } from './PayrollWallets';
 import type { PlatformIdentity } from './PlatformApp';
 
 export type PayrollView = { enabled: boolean; updated_at: string | null; updated_by: string | null; provider: { configured: boolean; environment: 'live' | 'sandbox' } };
 
-// The master switch for HR Payroll. platform.payroll.read sees it; platform.payroll.manage can change it, with a reason.
+// The application being read lives in ?application=<id>, which the email about a new application links to.
+const PARAM = 'application';
+// The master switch for HR Payroll, the wallet applications and the wallets. platform.payroll.read sees them; platform.payroll.manage can change them.
 export default function PlatformPayroll({ identity, onAuthorizationChanged }: { identity: PlatformIdentity; onAuthorizationChanged: () => void }) {
   const canManage = identity.permissions.includes('platform.payroll.manage');
   const [data, setData] = useState<PayrollView | null>(null), [error, setError] = useState(''), [reload, setReload] = useState(0);
   const [confirming, setConfirming] = useState(false), [checked, setChecked] = useState(false), [unchecked, setUnchecked] = useState(false);
-  const sequence = useRef(0);
+  const [application, setApplication] = useState(() => new URLSearchParams(window.location.search).get(PARAM) || '');
+  // Kept here, so coming back from an application finds the same filter and page.
+  const [applications, setApplications] = useState<ListState<ApplicationStatus>>({ status: 'submitted', page: 1 }), [wallets, setWallets] = useState<ListState<WalletStatus | ''>>({ status: '', page: 1 });
+  const sequence = useRef(0), returning = useRef(false);
+  const show = (id: string) => {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set(PARAM, id); else url.searchParams.delete(PARAM);
+    window.history.replaceState({}, '', url); returning.current = !id; setApplication(id);
+  };
+  useEffect(() => { if (!application && returning.current) document.getElementById('payroll-applications')?.focus(); }, [application]);
   useEffect(() => {
     const request = ++sequence.current; setError('');
     document.title = 'Payroll | STECHAD internal administration';
     void api.get('platform/payroll').then(response => { if (request === sequence.current) setData(response.data); })
       .catch(cause => { if (request !== sequence.current) return; if (isAuthorizationChange(cause)) onAuthorizationChanged(); else setError(getErrorMessage(cause)); });
     return () => { sequence.current = request + 1; };
-  }, [reload, onAuthorizationChanged]);
+    // Read again on opening an application and on coming back: whether payroll is on decides if it can be approved.
+  }, [reload, application, onAuthorizationChanged]);
   const live = data?.provider.environment === 'live', configured = data?.provider.configured, turningOn = !data?.enabled, serious = turningOn && live;
   const close = () => { setConfirming(false); setChecked(false); setUnchecked(false); };
   const fact = (label: string, value: ReactNode, note: ReactNode) => <div className="p-4"><dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt><dd className="mt-2"><div className="font-medium">{value}</div><p className="mt-1 text-xs text-muted-foreground">{note}</p></dd></div>;
 
-  return <Card><CardContent className="space-y-6 pt-6">
+  if (application) return <PayrollApplication key={application} id={application} canManage={canManage} payroll={data} onBack={() => show('')} onAuthorizationChanged={onAuthorizationChanged} />;
+  return <div className="space-y-6"><Card><CardContent className="space-y-6 pt-6">
     <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
       <div className="space-y-1"><div className="flex flex-wrap items-center gap-3"><h1 tabIndex={-1} className="text-2xl font-semibold">Payroll</h1>{data && <Badge variant={data.enabled ? 'default' : 'outline'} className={data.enabled ? 'text-white' : 'border-destructive/40 text-destructive'}>{data.enabled ? 'On for every plan with payroll' : 'Off everywhere'}</Badge>}</div><p className="max-w-2xl text-sm text-muted-foreground">Organizations pay their staff from their own Fairsure wallet. This switch opens or closes payroll for all of them.</p></div>
       {data && <div className="flex items-center gap-3"><Switch id="payroll-enabled" checked={data.enabled} disabled={!canManage} onCheckedChange={() => setConfirming(true)} /><Label htmlFor="payroll-enabled" className="font-semibold">Payroll {data.enabled ? 'on' : 'off'}</Label></div>}
@@ -65,5 +82,8 @@ export default function PlatformPayroll({ identity, onAuthorizationChanged }: { 
         <div className="flex items-start gap-2 border-t border-destructive/20 pt-3"><Checkbox id="payroll-ready" checked={checked} aria-invalid={unchecked} aria-describedby={unchecked ? 'payroll-ready-error' : undefined} className="mt-0.5" onCheckedChange={value => { setChecked(value === true); setUnchecked(false); }} /><Label htmlFor="payroll-ready" className="leading-5">All of this is done</Label></div>
         {unchecked && <p id="payroll-ready-error" role="alert" className="text-destructive">Confirm that the list is done, or leave payroll off.</p>}</div>}
     </ReasonDialog>}
-  </CardContent></Card>;
+  </CardContent></Card>
+    <PayrollApplications state={applications} onState={setApplications} canManage={canManage} onOpen={show} onAuthorizationChanged={onAuthorizationChanged} />
+    <PayrollWallets state={wallets} onState={setWallets} canManage={canManage} onAuthorizationChanged={onAuthorizationChanged} />
+  </div>;
 }

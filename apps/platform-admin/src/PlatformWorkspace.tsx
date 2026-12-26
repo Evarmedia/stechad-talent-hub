@@ -95,7 +95,7 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
   const [error, setError] = useState('');
   const [action, setAction] = useState<(Confirmation & { resource: string; method: 'PATCH' | 'DELETE' }) | null>(null);
   const [grantOpen, setGrantOpen] = useState(false);
-  const [reload, setReload] = useState(0);
+  const [reload, setReload] = useState(0), [visit, setVisit] = useState(0);
   const sequence = useRef(0);
   const definition = allowed.find(item => item.view === view);
   const fail = useCallback((cause: unknown) => {
@@ -107,8 +107,9 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
     setItems([]); setLoading(true); setError('');
     if (view === "products" || view === 'billing' || view === 'support' || view === 'sales' || view === 'ai' || view === 'payroll') {
       // These tabs load their own data; the chosen organization (?organization=) carries across them.
-      const params = new URLSearchParams({ view }), organization = new URLSearchParams(window.location.search).get('organization');
+      const params = new URLSearchParams({ view }), current = new URLSearchParams(window.location.search), organization = current.get('organization'), application = current.get('application');
       if (organization && view !== 'sales' && view !== 'ai' && view !== 'payroll') params.set('organization', organization);
+      if (application && view === 'payroll') params.set('application', application);
       window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
       setLoading(false); return;
     }
@@ -140,7 +141,11 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
       notify.success(`${action.title} completed.${missed ? ` ${missed} organization${missed === 1 ? '' : 's'} could not be rejoined. Ask an owner there to invite the person again.` : ''}`); setReload(count => count + 1);
     } catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); throw cause; }
   };
-  const navigate = (next: View) => { setView(next); setPage(1); setSearch(''); setQuery(''); setStatus(''); };
+  const navigate = (next: View) => {
+    // The Payroll tab also leads back to its lists from an open application, which lives in the address.
+    const url = new URL(window.location.href); url.searchParams.delete('application'); window.history.replaceState({}, '', url); setVisit(count => count + 1);
+    setView(next); setPage(1); setSearch(''); setQuery(''); setStatus('');
+  };
   const value = (row: Row, key: string) => {
     const entry = row[key];
     if (key === 'purge_after' && row.purged_at) return `Erased ${longDate(row.purged_at)}`;
@@ -154,7 +159,7 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
     return String(entry);
   };
   return <div className="space-y-6"><nav aria-label="Platform administration" className="flex flex-wrap gap-2 border-b pb-4">{allowed.map(item => <a key={item.view} href={`?view=${item.view}`} aria-current={view === item.view ? 'page' : undefined} className={`rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${view === item.view ? 'bg-primary text-white hover:bg-primary/90' : 'text-foreground'}`} onClick={event => { event.preventDefault(); navigate(item.view); }}>{item.label}</a>)}</nav>
-    {view === "products" ? <PlatformProducts identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'billing' ? <PlatformBilling identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'support' ? <PlatformSupport identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'sales' ? <PlatformSales identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'ai' ? <PlatformAI identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'payroll' ? <PlatformPayroll identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">{definition?.label || 'Platform access'}</h1></CardHeader><CardContent className="space-y-4">
+    {view === "products" ? <PlatformProducts identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'billing' ? <PlatformBilling identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'support' ? <PlatformSupport identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'sales' ? <PlatformSales identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'ai' ? <PlatformAI identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'payroll' ? <PlatformPayroll key={visit} identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">{definition?.label || 'Platform access'}</h1></CardHeader><CardContent className="space-y-4">
       {definition?.view === 'organizations' && <AccountsToWatch onAuthorizationChanged={onAuthorizationChanged} onShow={slug => { setSearch(slug); setQuery(slug); setStatus(''); setPage(1); }} />}
       {definition?.createGrant && canManage && <Button onClick={() => setGrantOpen(true)}>Grant platform role</Button>}
       {!!definition?.filter && <form noValidate className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setPage(1); }}><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="platform-search">{definition.filter.label}</Label><div className="flex gap-2"><Input id="platform-search" value={search} onChange={event => setSearch(event.target.value)} />{search && <Button type="button" variant="ghost" onClick={() => { setSearch(''); setQuery(''); setPage(1); document.getElementById('platform-search')?.focus(); }}>Clear search</Button>}</div></div>{definition.filter.status && <div className="space-y-2"><Label htmlFor="platform-status">Status</Label><select id="platform-status" className="h-10 rounded-md border px-3 text-sm focus-visible:outline-primary" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>{definition.view === 'organizations' && <><option value="deactivated">Deactivated by owners</option><option value="archived">Deleted by owners</option></>}{definition.view === 'users' && <option value="deleted">Deleted by their owner</option>}</select></div>}<Button>Search</Button></form>}

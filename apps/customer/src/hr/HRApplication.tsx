@@ -25,6 +25,7 @@ import PayrollRunPage from "./pages/dashboard/admin/payroll/Run";
 import PayrollPeople from "./pages/dashboard/admin/payroll/People";
 import BankChanges from "./pages/dashboard/admin/payroll/BankChanges";
 import PayrollSettings from "./pages/dashboard/admin/payroll/PayrollSettings";
+import PayrollWallet from "./pages/dashboard/admin/payroll/Wallet";
 import AdminTalentVetting from "./pages/dashboard/admin/TalentVetting";
 import AdminTalents from "./pages/dashboard/admin/Talents";
 import AdminIndex from "./pages/dashboard/admin/Index";
@@ -295,6 +296,7 @@ export default function HRApplication() {
                       <Route path="runs/:id" element={<PayrollRunPage />} />
                       <Route path="people" element={<PayrollPeople />} />
                       <Route path="bank-changes" element={<BankChanges />} />
+                      <Route path="wallet" element={<PayrollWallet />} />
                       <Route path="settings" element={<PayrollSettings />} />
                     </Route>
                     <Route path="/admin/jobs" element={

@@ -4,7 +4,7 @@ import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGrou
 import { consoleLinks, useOptionalConsole } from "../../workspace/console";
 import { useChatContext } from "../hooks/contexts/ChatContext";
 import { useAuthContext } from "../../hooks/useAuthContext";
-import { canOpenPayroll, useHasPayslips, usePayroll } from "../hooks/usePayroll";
+import { canOpenPayroll, canOpenWallet, useHasPayslips, usePayroll } from "../hooks/usePayroll";
 import { Banknote, Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, ScrollText, Settings, ShieldCheck, Sparkles, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 type MenuItem = {
@@ -104,7 +104,8 @@ export function AppSidebar() {
   const personal: MenuItem[] = [];
   if (hasPersonalWorkforce(user) && !menu.some((item) => item.label === "Attendance")) personal.push({ icon: Clock3, label: "Attendance", to: "/attendance" });
   if (hasPersonalWorkforce(user) && can(user, "submit_expenses") && !menu.some((item) => item.label === "Expenses")) personal.push({ icon: ReceiptText, label: "Expenses", to: "/expenses" });
-  if (canOpenPayroll(payroll.data)) personal.push({ icon: Banknote, label: "Payroll", to: "/admin/payroll" });
+  // Sometimes only the wallet is open (see canOpenWallet), so the link goes straight there.
+  if (canOpenWallet(payroll.data)) personal.push({ icon: Banknote, label: "Payroll", to: canOpenPayroll(payroll.data) ? "/admin/payroll" : "/admin/payroll/wallet" });
   // Admins see their own attendance and expenses, and Payroll, next to Workforce rather than at the end of a long menu.
   const workforceAt = isAdmin(user) ? menu.findIndex((item) => item.to === "/admin/workforce") : -1;
   menu.splice(workforceAt >= 0 ? workforceAt + 1 : menu.length, 0, ...personal);

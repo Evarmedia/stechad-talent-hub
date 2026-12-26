@@ -75,7 +75,7 @@ it("lists each month with its status, people and take-home total", async () => {
   const table = await screen.findByRole("table", { name: "Payrolls" }), rows = within(table).getAllByRole("row").slice(1);
   expect(rows.map(row => row.textContent)).toEqual([expect.stringMatching(/^December 2026Started .* by Samira BelloDraft3₦737,364\.00$/), expect.stringContaining("Partly paid"), expect.stringContaining("Cancelled")]);
   expect(within(table).getByRole("link", { name: "December 2026" })).toHaveAttribute("href", "/admin/payroll/runs/r1");
-  expect(within(screen.getByRole("navigation", { name: "Payroll" })).getAllByRole("link").map(link => link.textContent)).toEqual(["Payrolls", "People and pay", "Bank changes", "Settings"]);
+  expect(within(screen.getByRole("navigation", { name: "Payroll" })).getAllByRole("link").map(link => link.textContent)).toEqual(["Payrolls", "People and pay", "Bank changes", "Wallet", "Settings"]);
 });
 it("offers the next free month, starts it and opens it", async () => {
   const [next, current] = payMonths(); runs = [{ ...draft, period: current }, { ...draft, id: "rx", period: next, status: "cancelled" }];

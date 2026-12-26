@@ -149,3 +149,19 @@ _Avoid_: HR admin (that alone gives no access to pay)
 **Bank change**:
 A person's request to be paid into a different bank account. It waits until someone else with payroll access decides; until then the old account is paid.
 _Avoid_: Profile edit
+
+**Payroll wallet**:
+An organization's own account at FairsurePay that its payrolls are paid from. The organization sends money to it by bank transfer; STECHAD never holds the money.
+_Avoid_: Balance, STECHAD account
+
+**Wallet application**:
+The company, director, documents and company bank account that STECHAD checks before a payroll wallet is opened. An organization owner or admin submits it.
+_Avoid_: KYC (on screen), onboarding, registration
+
+**Company bank account**:
+The one account that money left in the wallet can be sent back to. The API calls it `withdrawal_account`.
+_Avoid_: Withdrawal account (on screen)
+
+**Frozen wallet**:
+A payroll wallet STECHAD has stopped payments from. Money sent to it still arrives.
+_Avoid_: Suspended (that is an organization), closed (that is for good)
