@@ -55,6 +55,12 @@ it("sends a managed role on another persona's page to its own home instead of de
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+it.each([["admin", "/admin/payslips"], ["super_admin", "/admin/payslips"], ["project_manager", "/dashboard/pm/payslips"], ["talent", "/dashboard/talent"]])("sends %s from the payslips address in a notice to %s", (role, destination) => {
+  state.user = { role, effective_permissions: [], talent: undefined };
+  render(<MemoryRouter initialEntries={["/dashboard/staff/payslips"]}><Routes><Route path="/dashboard/staff/payslips" element={<ProtectedRoute requiredRole="staff" allowCustomEmployee><h1>Payslips</h1></ProtectedRoute>} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter>);
+  expect(screen.getByText(destination)).toBeInTheDocument();
+});
+
 it("opens payroll to staff with a payroll permission and to nobody else, admins included", () => {
   const show = () => render(<MemoryRouter initialEntries={["/admin/payroll/people"]}><Routes><Route path="/admin/payroll/people" element={<ProtectedRoute anyPermissions={payrollPermissions}><h1>Pay</h1></ProtectedRoute>} /></Routes></MemoryRouter>);
   const managed = { name: "Role", permissions_managed: true };

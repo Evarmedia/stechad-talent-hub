@@ -20,6 +20,8 @@ import NotFound from "../pages/NotFound";
 import Onboarding from "./pages/Onboarding";
 import AdminApplications from "./pages/dashboard/admin/Applications";
 import Payroll from "./pages/dashboard/admin/payroll/Payroll";
+import PayrollRuns from "./pages/dashboard/admin/payroll/Runs";
+import PayrollRunPage from "./pages/dashboard/admin/payroll/Run";
 import PayrollPeople from "./pages/dashboard/admin/payroll/People";
 import BankChanges from "./pages/dashboard/admin/payroll/BankChanges";
 import PayrollSettings from "./pages/dashboard/admin/payroll/PayrollSettings";
@@ -59,6 +61,7 @@ import StaffHolidays from "./pages/dashboard/staff/Holidays";
 import StaffDashboard from "./pages/dashboard/staff/Index";
 import StaffKpis from "./pages/dashboard/staff/KPIs";
 import StaffLeave from "./pages/dashboard/staff/Leave";
+import Payslips from "./pages/dashboard/Payslips";
 import StaffProfile from "./pages/dashboard/staff/Profile";
 import MessagesPage from "./pages/dashboard/Messages";
 
@@ -171,7 +174,10 @@ export default function HRApplication() {
                       </ProtectedRoute>
                     } />
 
+                    <Route path="/dashboard/staff/payslips" element={<ProtectedRoute requiredRole="staff" allowCustomEmployee><Payslips /></ProtectedRoute>} />
+
                     {/* Project Manager Dashboard routes */}
+                    <Route path="/dashboard/pm/payslips" element={<ProtectedRoute requiredRole="project_manager"><Payslips /></ProtectedRoute>} />
                     <Route path="/dashboard/pm" element={
                       <ProtectedRoute requiredRole="project_manager">
                         <PMIndex />
@@ -247,6 +253,7 @@ export default function HRApplication() {
                     } />
 
                     {/* Admin Dashboard routes */}
+                    <Route path="/admin/payslips" element={<ProtectedRoute requiredRole={["admin", "super_admin"]}><Payslips /></ProtectedRoute>} />
                     <Route path="/admin" element={
                       <ProtectedRoute requiredRole={["admin", "super_admin"]}>
                         <AdminIndex />
@@ -283,7 +290,9 @@ export default function HRApplication() {
                       </ProtectedRoute>
                     } />
                     <Route path="/admin/payroll" element={<ProtectedRoute anyPermissions={payrollPermissions}><Payroll /></ProtectedRoute>}>
-                      <Route index element={<Navigate to="people" replace />} />
+                      <Route index element={<Navigate to="runs" replace />} />
+                      <Route path="runs" element={<PayrollRuns />} />
+                      <Route path="runs/:id" element={<PayrollRunPage />} />
                       <Route path="people" element={<PayrollPeople />} />
                       <Route path="bank-changes" element={<BankChanges />} />
                       <Route path="settings" element={<PayrollSettings />} />

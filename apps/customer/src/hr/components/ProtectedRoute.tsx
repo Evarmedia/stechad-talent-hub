@@ -47,7 +47,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole,
   // because redirecting there would loop.
   const home = personalBasePath(user);
   const area = personaAreas.find(prefix => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));
-  if (requiredRole && !roleAllowed && area && area !== home) return <Navigate to={home} replace />;
+  // "You are paid" notices carry the staff address for everyone, so admins and project managers go on to their own payslips.
+  const ownPayslips = location.pathname === "/dashboard/staff/payslips" && home !== "/dashboard/talent";
+  if (requiredRole && !roleAllowed && area && area !== home) return <Navigate to={ownPayslips ? `${home}/payslips` : home} replace />;
   if (managedPermissions(user) && ((requiredRole && !roleAllowed) || !canVisitHRPath(user, location.pathname))) return <div role="alert" className="p-8"><h1 className="text-xl font-semibold">Access denied</h1><p className="mt-2 text-muted-foreground">Your role does not include the permissions for this feature.</p></div>;
   if (requiredRole && !roleAllowed) {
     return <Navigate to={personalBasePath(user)} replace />;

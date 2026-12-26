@@ -130,6 +130,18 @@ _Avoid_: PIN (that is a code), widget, saved report
 One organization's pay for one month, prepared, approved and paid together. It is the HR plan feature `hr.payroll`, behind a platform switch that starts off (see "Payroll" in `DESIGN.md`).
 _Avoid_: Pay run, salary batch
 
+**Payslip**:
+One person's pay in one payroll: what they earned, what was taken off and what they take home. HR works on it in a draft; the person sees theirs once they are paid.
+_Avoid_: Pay stub, salary statement
+
+**Take-home pay**:
+What a person is left with after PAYE, pension, housing fund and other deductions. The API calls it `net`.
+_Avoid_: Net pay (on screen)
+
+**Paid outside**:
+Paid by the organization itself, not from the payroll wallet. The person still gets a payslip.
+_Avoid_: Manual payment, excluded (someone left out of payroll gets no payslip)
+
 **Preparer / approver**:
 The person who submits a payroll, and the different person who approves it.
 _Avoid_: HR admin (that alone gives no access to pay)
