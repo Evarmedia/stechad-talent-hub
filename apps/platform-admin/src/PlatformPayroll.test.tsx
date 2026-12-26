@@ -10,6 +10,7 @@ beforeEach(() => {
   api.setToken('payroll-manager'); sent = [];
   view = { enabled: false, updated_at: null, updated_by: null, provider: { configured: true, environment: 'live' } };
   api.api.defaults.adapter = async config => {
+    if (config.url?.includes('payroll/')) return { config, data: { success: true, data: { applications: [], wallets: [], total: 0, counts: {} } }, status: 200, statusText: 'OK', headers: {} } as never;
     if (config.method === 'put') { const body = JSON.parse(config.data); sent.push(body); view = { ...view, enabled: body.enabled, updated_at: '2026-12-25T09:00:00Z', updated_by: 'Samira Bello' }; }
     return { config, data: { success: true, data: view }, status: 200, statusText: 'OK', headers: {} } as never;
   };
@@ -57,7 +58,7 @@ it('retries a failed load', async () => {
   const working = api.api.defaults.adapter;
   api.api.defaults.adapter = async config => { throw { config, response: { status: 500, data: { message: 'Server unavailable' } } }; };
   show();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
+  expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Server unavailable');
   api.api.defaults.adapter = working;
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('switch', { name: 'Payroll off' })).toBeInTheDocument();

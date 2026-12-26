@@ -107,8 +107,9 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
     setItems([]); setLoading(true); setError('');
     if (view === "products" || view === 'billing' || view === 'support' || view === 'sales' || view === 'ai' || view === 'payroll') {
       // These tabs load their own data; the chosen organization (?organization=) carries across them.
-      const params = new URLSearchParams({ view }), organization = new URLSearchParams(window.location.search).get('organization');
+      const params = new URLSearchParams({ view }), current = new URLSearchParams(window.location.search), organization = current.get('organization'), application = current.get('application');
       if (organization && view !== 'sales' && view !== 'ai' && view !== 'payroll') params.set('organization', organization);
+      if (application && view === 'payroll') params.set('application', application);
       window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
       setLoading(false); return;
     }
