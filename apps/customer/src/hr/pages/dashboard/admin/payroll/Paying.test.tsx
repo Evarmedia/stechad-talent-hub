@@ -267,10 +267,14 @@ describe("a payroll that is being paid", () => {
     expect(row("Ada Obi")).toHaveTextContent(/Not confirmed yetTried .*2026/); expect(row("Ada Obi")).not.toHaveTextContent("Not sent yet");
     press("Open payslip for Ada Obi", table()); const sheet = await screen.findByRole("dialog"); expect(within(sheet).getByText("Account")).toBeInTheDocument(); expect(within(sheet).queryByText("Paid into")).not.toBeInTheDocument();
   });
-  it("waits while the list is being loaded, and a late answer never replaces another page", async () => {
+  it("asks nothing more while another page is loading", async () => {
+    Object.assign(page, { total: 30 }); show(); await screen.findByRole("heading", { name: "Payments to 2 people" }); wait = () => new Promise(() => {}); press("Next"); await after(0);
+    const before = reads().length; expect(reads().at(-1)?.params.page).toBe(2); await after(15000); expect(reads()).toHaveLength(before);
+  });
+  it("never replaces another page with a late answer", async () => {
     Object.assign(page, { total: 30 }); show(); await screen.findByRole("heading", { name: "Payments to 2 people" }); const answers: (() => void)[] = [];
     wait = () => new Promise(resolve => { answers.push(resolve); }); await after(5000); expect(answers).toHaveLength(1); // following page 1
-    press("Next"); await after(0); expect(answers).toHaveLength(2); await after(15000); expect(answers).toHaveLength(2); // nothing is followed while page 2 loads
+    press("Next"); await after(0); expect(answers).toHaveLength(2);
     const first = page; page = { ...page, payslips: [someone("zed", "Zed Last")] }; await act(async () => answers[1]()); expect(within(table()).getByText("Zed Last")).toBeInTheDocument();
     page = first; await act(async () => answers[0]()); expect(within(table()).getByText("Zed Last")).toBeInTheDocument();
   });
