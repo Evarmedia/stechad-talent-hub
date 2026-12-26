@@ -127,7 +127,8 @@ it("opens the fix for each problem, even for someone on another page of the tabl
   press("Close", screen.getAllByRole("dialog")[0].querySelector("form")!); await waitFor(() => expect(opener).toHaveFocus());
   press("Set last day for Dayo Eze", list);
   expect(await screen.findByLabelText("Last day paid")).toHaveFocus(); expect(screen.getByRole("dialog")).toHaveTextContent("Dayo Eze has left.");
-  press("Cancel"); press("Set pay for Ada Obi", list);
+  press("Cancel"); await waitFor(() => expect(within(list).getByRole("button", { name: "Set last day for Dayo Eze" })).toHaveFocus());
+  press("Set pay for Ada Obi", list);
   await screen.findByLabelText("Gross pay a month"); expect(screen.getByRole("dialog", { name: "Pay for Ada Obi" })).toBeInTheDocument();
   type("Gross pay a month", "300000"); reply = call => call.body; press("Save pay");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

@@ -47,7 +47,7 @@ function PaySheet({ userId, name, onSaved, onClose }: { userId: string; name: st
   const found = useRemoteData<PeoplePage>("payroll/people", byName(name)), settings = useRemoteData<OrganizationPay>("payroll/settings");
   const person = found.data?.people.find(item => item.user_id === userId);
   if (!person) return <WaitingSheet title={`Pay for ${name}`} error={found.error || (found.data ? `${name} is no longer on People and pay. Refresh this payroll to take them out.` : "")} onRetry={found.reload} onClose={onClose} />;
-  return <PayEditor person={person} organization={settings.data} readOnly={false} list={{ ...found, reload: () => { found.reload(); onSaved(); } }} onClose={onClose} />;
+  return <PayEditor person={person} organization={settings.data} readOnly={false} list={found} onSaved={() => { onSaved(); onClose(); }} onClose={onClose} />;
 }
 
 type Layer = { kind: "submit" | "return" | "pull-back" | "cancel" } | { kind: "pay"; userId: string; name: string } | { kind: "payslip"; id: string; name: string; payslip?: Payslip };
