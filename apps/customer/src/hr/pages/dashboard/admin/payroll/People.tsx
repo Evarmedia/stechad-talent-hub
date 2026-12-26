@@ -12,7 +12,7 @@ import ServerDataState from "../../../../../components/ServerDataState";
 import { useRemoteData } from "../../../../../hooks/useRemoteData";
 import { usePayroll } from "../../../../hooks/usePayroll";
 import PayEditor from "./PayEditor";
-import type { OrganizationPay, PayrollPerson, PeoplePage } from "./types";
+import type { OrganizationPay, PayrollPerson, PaySetup, PeoplePage } from "./types";
 
 const PAGE_SIZE = 25;
 const amber = "border-amber-600/40 text-amber-700", green = "border-emerald-600/40 text-emerald-700";
@@ -34,16 +34,23 @@ const Pay = ({ person }: { person: PayrollPerson }) => person.setup?.gross_minor
 export default function PayrollPeople() {
   const { data: status } = usePayroll();
   const [typed, setTyped] = useState(""), [search, setSearch] = useState(""), [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null), [saved, setSaved] = useState<Record<string, PaySetup>>({});
   const list = useRemoteData<PeoplePage>("payroll/people", { search, page, size: PAGE_SIZE });
   const settings = useRemoteData<OrganizationPay>("payroll/settings");
-  // One request after typing stops, not one per letter.
-  useEffect(() => { const timer = setTimeout(() => { setSearch(typed.trim()); setPage(1); }, 300); return () => clearTimeout(timer); }, [typed]);
+  // One request after typing stops, not one per letter. Without a new search the page stays where it is.
+  useEffect(() => { if (typed.trim() === search) return; const timer = setTimeout(() => { setSearch(typed.trim()); setPage(1); }, 300); return () => clearTimeout(timer); }, [typed, search]);
+  // The last page can empty while someone is on it, so go to the page that is now last.
+  useEffect(() => { if (list.data && !list.data.people.length) setPage(Math.max(1, Math.ceil(list.data.total / PAGE_SIZE))); }, [list.data]);
   if (!list.data) return <ServerDataState embedded title="People and pay" error={list.error} onRetry={list.reload} />;
-  const { people, total, summary } = list.data;
+  const { total, summary } = list.data;
+  // A save shows at once, even when the list can't be read again after it.
+  const people = list.data.people.map(item => { const setup = saved[item.user_id]; return setup && setup.revision > (item.setup?.revision ?? 0) ? { ...item, setup } : item; });
   const person = people.find(item => item.user_id === editing);
-  const action = (item: PayrollPerson) => <Button size="sm" variant="outline" onClick={() => setEditing(item.user_id)}>{!status?.can_prepare ? "View pay" : item.setup?.gross_minor ? "Edit pay" : "Set pay"}<span className="sr-only"> for {item.name}</span></Button>;
-  const empty = search ? `Nobody matches “${search}”.` : "Nobody to pay yet. People appear here once they have a staff-side HR role.";
+  if (editing && !person) setEditing(null);
+  // Rows about to be replaced can't be opened: new rows would close the sheet or overwrite what was typed in it.
+  const waiting = list.loading || typed.trim() !== search;
+  const action = (item: PayrollPerson) => <Button size="sm" variant="outline" aria-disabled={waiting} onClick={() => { if (!waiting) setEditing(item.user_id); }}>{!status?.can_prepare ? "View pay" : item.setup?.gross_minor ? "Edit pay" : "Set pay"}<span className="sr-only"> for {item.name}</span></Button>;
+  const empty = waiting ? "Loading people…" : search ? `Nobody matches “${search}”.` : "Nobody to pay yet. People appear here once they have a staff-side HR role.";
   return <div className="space-y-6">
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4 xl:grid-cols-[repeat(4,1fr)_1.6fr]">
       {([["People", summary.people], ["Ready to pay", summary.ready], ["Missing pay", summary.missing_pay, true], ["Missing bank details", summary.missing_bank, true]] as const).map(([label, value, warn]) =>
@@ -53,9 +60,9 @@ export default function PayrollPeople() {
     <Card className="min-w-0"><CardContent className="space-y-4 p-4 md:p-6">
       <div className="max-w-md space-y-2"><Label htmlFor="payroll-search">Search people</Label><Input id="payroll-search" type="search" placeholder="Name, email or employee ID" value={typed} onChange={event => setTyped(event.target.value)} /></div>
       {list.error && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><p>{list.error}</p><Button size="sm" variant="outline" onClick={list.reload}>Try again</Button></div>}
-      <div aria-busy={list.loading} className={list.loading ? "opacity-60" : ""}>
+      <div aria-busy={waiting} className={waiting ? "opacity-60" : ""}>
         <span role="status" className="sr-only">{list.loading ? "Loading people…" : ""}</span>
-        {!people.length ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{empty}</p> : <>
+        {!people.length ? !list.error && <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{empty}</p> : <>
           <ul aria-label="People and pay" className="divide-y rounded-lg border md:hidden">{people.map(item => <li key={item.user_id} className="space-y-3 p-4">
             <Person person={item} />
             <dl className="grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Gross a month</dt><dd className="font-medium"><Pay person={item} /></dd></div><div><dt className="text-xs text-muted-foreground">Bank</dt><dd><Bank bank={item.bank} /></dd></div></dl>
@@ -67,6 +74,7 @@ export default function PayrollPeople() {
       </div>
       {total > PAGE_SIZE && <RecordPagination page={page} onChange={setPage} pagination={{ currentPage: page, totalPages: Math.ceil(total / PAGE_SIZE), totalItems: total }} />}
     </CardContent></Card>
-    {person && <PayEditor person={person} organization={settings.data} readOnly={!status?.can_prepare} onClose={() => setEditing(null)} list={list} />}
+    {person && <PayEditor person={person} organization={settings.data} readOnly={!status?.can_prepare} list={list} onClose={() => setEditing(null)}
+      onSaved={setup => { setSaved(current => ({ ...current, [person.user_id]: setup })); list.reload(); setEditing(null); }} />}
   </div>;
 }

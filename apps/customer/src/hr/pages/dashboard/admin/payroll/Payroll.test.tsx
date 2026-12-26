@@ -16,20 +16,21 @@ const account = { bank_name: "Access Bank", account_number: "0123456789", accoun
 const change: BankChange = { id: "c1", user_id: "ada", name: "Ada Obi", email: "ada@example.test", requested_at: "2026-12-20T09:00:00Z", can_decide: true, old: account, new: { bank_name: "GTBank", account_number: "9876543210", account_name: "ADA N OBI" } };
 
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown> };
-let calls: Call[], people: PayrollPerson[], organization: OrganizationPay, changes: BankChange[], fail: (call: Call) => { status: number; code: string; message: string } | undefined;
+let calls: Call[], people: PayrollPerson[], organization: OrganizationPay, changes: BankChange[], listing: (page: number) => Promise<{ people: PayrollPerson[]; total: number }>, fail: (call: Call) => { status: number; code: string; message: string } | undefined;
 const status: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: null };
 beforeEach(() => {
   api.setToken("payroll"); api.setOrganization("a");
   calls = []; organization = settings; changes = [change]; fail = () => undefined;
+  listing = async () => ({ people, total: people.length });
   people = [person("ada", "Ada Obi"), person("bola", "Bola Ade", { setup: null, bank: { status: "missing", bank_name: null, last4: null, account_name: null } }), person("chi", "Chi Eze", { setup: { ...setup, paid_outside: true }, bank: { status: "missing", bank_name: null, last4: null, account_name: null } })];
   api.api.defaults.adapter = async config => {
     const call = { url: (config.url || "").replace(/^\/+/, ""), method: config.method || "get", body: config.data ? JSON.parse(config.data) : {}, params: config.params || {} };
     calls.push(call);
     const refused = fail(call);
     if (refused) throw { config, response: { status: refused.status, data: { success: false, code: refused.code, message: refused.message } } };
-    const data = call.url === "payroll/people" ? { people, total: people.length, summary: { people: 3, ready: 1, missing_pay: 1, missing_bank: 1, monthly_gross_minor: 70000000 } }
+    const data = call.url === "payroll/people" ? { ...await listing(Number(call.params.page)), summary: { people: 3, ready: 1, missing_pay: 1, missing_bank: 1, monthly_gross_minor: 70000000 } }
       : call.url === "payroll/settings" ? (call.method === "put" ? { ...call.body, revision: 2 } : organization)
-        : call.url === "payroll/bank-changes" ? changes : call.url.startsWith("payroll/people/") ? call.body : { id: "c1", status: "active" };
+        : call.url === "payroll/bank-changes" ? changes : call.url.startsWith("payroll/people/") ? { ...call.body, revision: Number(call.body.revision) + 1 } : { id: "c1", status: "active" };
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };
 });
@@ -82,7 +83,8 @@ it("shows an error with a retry when the list can't be loaded", async () => {
   expect(await screen.findByRole("table")).toBeInTheDocument();
 });
 
-const edit = async (name: string) => { fireEvent.click(within(await screen.findByRole("table")).getByRole("button", { name })); return screen.findByRole("dialog"); };
+const row = (name: string) => within(screen.getByRole("table")).getByRole("button", { name });
+const edit = async (name: string) => { await waitFor(() => expect(row(name)).toHaveAttribute("aria-disabled", "false")); fireEvent.click(row(name)); return screen.findByRole("dialog"); };
 it("previews the split while typing and saves the whole setup in kobo with its revision", async () => {
   show();
   const sheet = await edit("Edit pay for Ada Obi");
@@ -147,6 +149,54 @@ it("keeps what was typed when someone else saved first, then loads the latest", 
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
   await waitFor(() => expect(saves().at(-1)?.body.revision).toBe(4));
+});
+it("opens no row that is about to be replaced, so typed pay is never lost", async () => {
+  const release: (() => void)[] = [];
+  listing = async () => { if (calls.some(call => call.params.search)) await new Promise<void>(resolve => release.push(resolve)); return { people, total: 30 }; };
+  const loaded = async (count: number) => { await waitFor(() => expect(release).toHaveLength(count)); fireEvent.click(row("Edit pay for Ada Obi")); expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); release[count - 1](); await waitFor(() => expect(row("Edit pay for Ada Obi")).toHaveAttribute("aria-disabled", "false")); };
+  show(); await screen.findByRole("table");
+  type("Search people", "a");
+  // The search hasn't been sent yet, but these rows are already out of date.
+  fireEvent.click(row("Edit pay for Ada Obi")); expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await loaded(1);
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await loaded(2);
+  await edit("Edit pay for Ada Obi"); type("Gross pay a month", "400000");
+  fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await loaded(3);
+});
+it("closes the sheet for good when the person has left the list", async () => {
+  fail = call => call.method === "put" ? { status: 409, code: "PAYROLL_CHANGED", message: "Changed" } : undefined;
+  const everyone = people;
+  show(); await edit("Edit pay for Ada Obi");
+  fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
+  people = everyone.slice(1); fireEvent.click(await screen.findByRole("button", { name: "Load the latest" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  people = everyone; type("Search people", "a");
+  await waitFor(() => expect(row("Edit pay for Ada Obi")).toHaveAttribute("aria-disabled", "false"));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+it("shows and builds on the saved pay even when the list can't be read again", async () => {
+  show(); await edit("Edit pay for Ada Obi");
+  fail = call => call.url === "payroll/people" ? { status: 500, code: "X", message: "Server unavailable" } : undefined;
+  type("Gross pay a month", "400000"); fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Server unavailable");
+  expect(within(screen.getByRole("table")).getByText("₦400,000.00")).toBeInTheDocument();
+  await edit("Edit pay for Ada Obi");
+  expect(screen.getByLabelText("Gross pay a month")).toHaveValue("400,000");
+  fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
+  await waitFor(() => expect(saves().map(call => call.body.revision)).toEqual([3, 4]));
+});
+it("goes back to the last page that has people when the last one empties", async () => {
+  let total = 26;
+  listing = async page => ({ people: page === 1 ? people : total > 25 ? [person("zed", "Zed Udo")] : [], total });
+  show(); await screen.findByRole("table");
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await waitFor(() => row("Edit pay for Zed Udo")); await edit("Edit pay for Zed Udo");
+  total = 25; fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
+  await waitFor(() => expect(row("Edit pay for Ada Obi")).toBeInTheDocument());
+  expect(calls.filter(call => call.url === "payroll/people").map(call => call.params.page)).toEqual([1, 2, 2, 1]);
 });
 it("lets an approver read pay but not change it", async () => {
   show("people", { can_prepare: false }); await edit("View pay for Ada Obi");

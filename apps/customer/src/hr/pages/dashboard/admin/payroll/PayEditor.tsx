@@ -41,8 +41,8 @@ const check = (form: Form) => {
   return problems;
 };
 
-type Props = { person: PayrollPerson; organization: OrganizationPay | null; readOnly: boolean; list: { loading: boolean; error: string; reload: () => void }; onClose: () => void };
-export default function PayEditor({ person, organization, readOnly, list, onClose }: Props) {
+type Props = { person: PayrollPerson; organization: OrganizationPay | null; readOnly: boolean; list: { loading: boolean; error: string; reload: () => void }; onSaved: (setup: PaySetup) => void; onClose: () => void };
+export default function PayEditor({ person, organization, readOnly, list, onSaved, onClose }: Props) {
   const [loaded, setLoaded] = useState(person.setup), [form, setForm] = useState(() => formOf(person.setup));
   const [errors, setErrors] = useState<Record<string, string>>({}), [failed, setFailed] = useState(""), [stale, setStale] = useState(false), [busy, setBusy] = useState(false);
   const addItem = useRef<HTMLButtonElement>(null);
@@ -66,12 +66,12 @@ export default function PayEditor({ person, organization, readOnly, list, onClos
     const { gross, rent, items, ...rest } = form;
     setBusy(true);
     try {
-      await api.put("payroll/people", person.user_id, {
+      const response = await api.put("payroll/people", person.user_id, {
         ...rest, gross_minor: amount(gross), annual_rent_minor: amount(rent),
         tax_id: rest.tax_id?.trim() || null, pension_provider: rest.pension_provider?.trim() || null, pension_pin: rest.pension_pin?.trim() || null,
         recurring_items: items.map(({ amount: value, ...item }) => ({ ...item, label: item.label.trim(), amount_minor: amount(value) })),
       });
-      notify.success(`Pay saved for ${person.name}.`); list.reload(); onClose();
+      notify.success(`Pay saved for ${person.name}.`); onSaved(response.data);
     } catch (cause) { if (isStale(cause)) setStale(true); else setFailed(getErrorMessage(cause)); }
     finally { setBusy(false); }
   };
