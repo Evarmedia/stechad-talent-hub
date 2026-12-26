@@ -27,7 +27,8 @@ export type PayrollRun = {
   created_at: string; created_by: Who; preparer: Who; submitted_at: string | null; returned: { by: Who; at: string; reason: string | null } | null;
   approver: Who; approved_at: string | null; // the latest approval
   hold: { code: string; reason: string; since: string } | null; // why paying is not getting on; `reason` is shown as it is
-  payments: { total: number; paid: number; failed: number; unfinished: number; fees_minor: number } | null; // people, each by their latest payment
+  // People, each by their latest payment. `paid_minor` is what reached them, without fees; an older server doesn't send it.
+  payments: { total: number; paid: number; failed: number; unfinished: number; fees_minor: number; paid_minor?: number } | null;
   pay_again: { by: Who; at: string; payslip_ids: string[] } | null; // failed payments to make again, waiting for approval
 };
 export type RunsPage = { runs: PayrollRun[]; total: number };

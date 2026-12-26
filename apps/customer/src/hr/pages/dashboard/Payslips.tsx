@@ -2,7 +2,7 @@ import { Button } from "@stechad/ui/button";
 import { date, money } from "@stechad/platform-client/contracts/billing";
 import ServerDataState from "../../../components/ServerDataState";
 import { useRemoteData } from "../../../hooks/useRemoteData";
-import PayslipPdf from "../../components/PayslipPdf";
+import FileDownload from "../../components/FileDownload";
 import { monthName } from "../../lib/payMonths";
 
 type OwnPayslip = { id: string; period: string; gross_minor: number; net_minor: number; paid_outside: boolean; paid_at: string | null };
@@ -17,7 +17,7 @@ export default function Payslips() {
       : <ul aria-label="Your payslips" className="max-w-4xl divide-y rounded-lg border">{data.map(payslip => { const month = monthName(payslip.period); return <li key={payslip.id} className="grid gap-x-6 gap-y-3 p-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-center md:px-6">
         <div className="min-w-0"><h2 className="font-semibold">{month}</h2><p className="text-sm text-muted-foreground">{payslip.paid_outside ? "Paid by your organization, outside Stechad" : payslip.paid_at ? `Paid into your bank account, ${date(payslip.paid_at)}` : ""}</p></div>
         <dl className="min-w-0 sm:text-right"><dt className="text-xs text-muted-foreground">Take-home pay</dt><dd className="break-words font-semibold tabular-nums">{money(payslip.net_minor)}</dd><dd className="break-words text-xs tabular-nums text-muted-foreground">From {money(payslip.gross_minor)} gross</dd></dl>
-        <PayslipPdf path={`payroll/me/payslips/${payslip.id}/pdf`} name={`Payslip ${month}`} of={`of your ${month} payslip`} />
+        <FileDownload path={`payroll/me/payslips/${payslip.id}/pdf`} name={`Payslip ${month}.pdf`} of={`of your ${month} payslip`} />
       </li>; })}</ul>}
   </div>;
 }

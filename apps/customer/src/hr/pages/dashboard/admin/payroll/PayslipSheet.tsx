@@ -8,7 +8,7 @@ import { notify } from "@stechad/ui/sonner";
 import api from "@stechad/platform-client/apiService";
 import { date, money } from "@stechad/platform-client/contracts/billing";
 import { getErrorMessage } from "@stechad/platform-client/errors";
-import PayslipPdf from "../../../../components/PayslipPdf";
+import FileDownload from "../../../../components/FileDownload";
 import TextField from "../../../../components/TextField";
 import { isStale } from "../../../../hooks/usePayroll";
 import { monthName } from "../../../../lib/payMonths";
@@ -65,7 +65,7 @@ export default function PayslipSheet({ run, payslip: newest, editable, again, la
           <section aria-label="Summary" className={section}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div ref={summary} tabIndex={-1} className="min-w-0 scroll-mt-5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><p className="text-sm text-muted-foreground">Take-home pay</p><p className={`break-words text-2xl font-semibold tabular-nums ${payslip.net_minor < 0 ? "text-destructive" : ""}`}>{money(payslip.net_minor)}</p></div>
-              <PayslipPdf path={`payroll/payslips/${payslip.id}/pdf`} name={`Payslip ${payslip.name} ${month}`} of={`of ${payslip.name}'s payslip`} />
+              <FileDownload path={`payroll/payslips/${payslip.id}/pdf`} name={`Payslip ${payslip.name} ${month}.pdf`} of={`of ${payslip.name}'s payslip`} />
             </div>
             <dl className="grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2">
               <div className={fact}><dt className={term}>Days paid</dt><dd className="text-sm font-medium tabular-nums">{days.employed} of {days.in_month}</dd></div>
