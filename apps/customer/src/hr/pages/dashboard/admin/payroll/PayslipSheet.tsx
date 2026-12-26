@@ -69,7 +69,7 @@ export default function PayslipSheet({ run, payslip: newest, editable, again, la
             </div>
             <dl className="grid gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-2">
               <div className={fact}><dt className={term}>Days paid</dt><dd className="text-sm font-medium tabular-nums">{days.employed} of {days.in_month}</dd></div>
-              <div className={fact}><dt className={term}>{payslip.paid_at ? `Paid ${date(payslip.paid_at)}` : payslip.payment?.status === "failed" ? "Account" : "Paid into"}</dt><dd className="break-words text-sm font-medium">{payslip.paid_outside ? "Paid outside Stechad" : bank ? <>{bank.bank_name} <span className="whitespace-nowrap tabular-nums">•••• {bank.last4}</span><span className="block text-xs font-normal">{bank.account_name}</span></> : <span className="text-amber-700">No bank account yet</span>}</dd></div>
+              <div className={fact}><dt className={term}>{payslip.paid_at ? `Paid ${date(payslip.paid_at)}` : payslip.payment ? "Account" : "Paid into"}</dt><dd className="break-words text-sm font-medium">{payslip.paid_outside ? "Paid outside Stechad" : bank ? <>{bank.bank_name} <span className="whitespace-nowrap tabular-nums">•••• {bank.last4}</span><span className="block text-xs font-normal">{bank.account_name}</span></> : <span className="text-amber-700">No bank account yet</span>}</dd></div>
               {payslip.payment && <div className={`${fact} sm:col-span-2`}><dt className={term}>Payment</dt><dd className="mt-1"><PaymentStatus payslip={payslip} again={again} /></dd></div>}
             </dl>
           </section>

@@ -58,6 +58,7 @@ const SEND = "Send ₦491,576.00 to 2 people";
 const table = () => screen.getByRole("table", { name: "People in this payroll" });
 const row = (name: string) => within(table()).getByText(name).closest("tr")!;
 const returnToTab = () => act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+const after = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 let release: () => void;
 const hold = (path: string) => { const held = new Promise<void>(resolve => { release = resolve; }); wait = call => call.url.endsWith(path) ? held : undefined; };
 
@@ -91,6 +92,13 @@ describe("approving", () => {
     fail = call => call.url.endsWith("/approval") ? { status: 500, message: "Payroll request failed. Try again." } : undefined; show();
     expect(await screen.findByRole("alert")).toHaveTextContent("What approving would send could not be loaded. Payroll request failed. Try again."); expect(table()).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /to approve$/ })).not.toBeInTheDocument();
     fail = () => undefined; press("Try again"); expect(await ready()).toBeInTheDocument();
+  });
+  it("shows the payroll as it is now, not an error, when the figures are refused because someone else approved it", async () => {
+    let answer: () => void = () => {}; const held = new Promise<void>(resolve => { answer = resolve; }); let first = true;
+    wait = call => { if (call.url !== "payroll/runs/r1") return; if (!first) return held; first = false; };
+    fail = call => { if (!call.url.endsWith("/approval")) return; page = { ...page, run: run({ status: "paying", approver: tunde, payments: counts(0, 0, 2) }) }; return { status: 409, code: "PAYROLL_WRONG_STATUS", message: "This payroll can't be changed any more." }; };
+    show(); await waitFor(() => expect(reads()).toHaveLength(2)); expect(screen.getByText(/^Checking the wallet balance/)).toBeInTheDocument(); expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await act(async () => answer()); expect(await screen.findByRole("heading", { name: "Payments to 2 people" })).toBeInTheDocument(); expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
   it("needs no wallet when nobody is paid from it", async () => {
     approval = { transfers: 0, net_minor: 0, fees_minor: 0, total_minor: 0, balance_minor: null, shortfall_minor: null }; show();
@@ -146,6 +154,11 @@ describe("the emailed code", () => {
     fail = call => call.url.endsWith("/approval-code") ? { status: 429, code: "CONFIRMATION_CODE_RECENT", message: "A code was just sent.", retry_at: new Date(Date.now() + 30000).toISOString() } : undefined;
     const dialog = await openCode(); expect(dialog).toHaveTextContent("samira@example.test"); expect(within(dialog).getByRole("button", { name: /Send a new code in (30|29)s/ })).toBeDisabled();
   });
+  it("doesn't say that a code was emailed when this page didn't ask for one", async () => {
+    fail = call => call.url.endsWith("/approval-code") ? { status: 429, code: "CONFIRMATION_CODE_RECENT", message: "A code was just sent.", retry_at: new Date(Date.now() + 1000).toISOString() } : undefined;
+    show(); const dialog = await openCode(); expect(dialog).toHaveTextContent("If you were sent a code for this payroll in the last minute, enter it."); expect(dialog).not.toHaveTextContent("We emailed");
+    fail = () => undefined; fireEvent.click(await within(dialog).findByRole("button", { name: "Send a new code" }, { timeout: 3000 })); await waitFor(() => expect(dialog).toHaveTextContent("We emailed a six-digit code to samira@example.test."));
+  });
   it("doesn't ask for a code that could not be emailed", async () => {
     fail = call => call.url.endsWith("/approval-code") ? { status: 502, code: "EMAIL_UNAVAILABLE", message: "We couldn't send the code. Try again in a minute." } : undefined;
     show(); fireEvent.click(await ready()); expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't send the code. Try again in a minute.");
@@ -173,14 +186,35 @@ describe("the emailed code", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "Approve December 2026" })).toHaveFocus());
     approval = { blockers }; await act(async () => release()); await waitFor(() => expect(screen.getByRole("button", { name: "Check the wallet again" })).toBeEnabled()); expect(await ask()).toBeDisabled();
   });
-  it("finds out by itself when the answer to an approval is lost", async () => {
-    show(); const dialog = await openCode(); enter(dialog); fail = call => call.url.endsWith("/approve") ? { message: "lost" } : undefined; page = { ...page, run: run({ status: "paying", payments: counts(0, 0, 2) }) }; press(SEND, dialog);
-    expect(await screen.findByRole("heading", { name: "Payments to 2 people" })).toBeInTheDocument(); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(); expect(sent("approve")).toHaveLength(1);
+  describe("when the answer to an approval is lost", () => {
+    const LOST = "No answer came back, so this may have been approved", box = () => screen.queryByText(LOST);
+    const lose = async () => { const dialog = await openCode(); enter(dialog); fail = call => call.url.endsWith("/approve") ? { message: "lost" } : undefined; press(SEND, dialog); expect(await within(dialog).findByRole("alert")).toHaveTextContent(`${LOST}. If it was, this closes by itself in a minute or two.`); return dialog; };
+    const approved = () => { page = { ...page, run: run({ status: "paying", payments: counts(0, 0, 2) }) }; };
+    beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+    it.each([["no answer", { message: "lost" }], ["a server error", { status: 502, message: "Bad gateway" }]])("says it may have been approved on %s, and finds out by itself", async (_, answer) => {
+      show(); await lose(); fail = call => call.url.endsWith("/approve") ? answer : undefined; await after(7000); expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+      approved(); await after(5000); expect(screen.getByRole("heading", { name: "Payments to 2 people" })).toBeInTheDocument(); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(); expect(sent("approve")).toHaveLength(1);
+      await after(10); expect(screen.getByRole("heading", { name: "December 2026" })).toHaveFocus();
+    });
+    it("stops looking after two minutes, keeps saying so, and looks again when asked", async () => {
+      show(); press("Cancel", await lose()); expect(box()).toBeInTheDocument(); expect(screen.getByText(/^This page looks every few seconds/)).toBeInTheDocument();
+      for (let read = 0; read < 30; read++) await after(5000); // one at a time, so each answer is drawn before the next
+      const before = reads().length; expect(before).toBe(26); await after(60000); expect(reads()).toHaveLength(before); expect(box()).toBeInTheDocument(); expect(screen.getByText(/^It stopped looking by itself/)).toBeInTheDocument();
+      const button = screen.getByRole("button", { name: "Check whether it was approved" }); button.focus(); fireEvent.click(button); await after(0); expect(reads()).toHaveLength(before + 1); fireEvent.click(button); await after(0); expect(reads()).toHaveLength(before + 1); expect(button).toHaveFocus();
+      approved(); await after(5000); expect(screen.getByRole("heading", { name: "Payments to 2 people" })).toBeInTheDocument(); expect(screen.getByRole("heading", { name: "December 2026" })).toHaveFocus();
+    });
+    it("stops saying so once the server has answered", async () => {
+      show(); const dialog = await lose(); fail = call => call.url.endsWith("/approve") ? { status: 400, code: "CONFIRMATION_CODE_INVALID", message: "Wrong code." } : undefined; enter(dialog); press(SEND, dialog);
+      await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Wrong code.")); press("Cancel", dialog); expect(box()).not.toBeInTheDocument(); expect(await ask()).toBeEnabled();
+    });
+    it("doesn't say that nothing was approved when the payroll has changed since", async () => {
+      show(); const dialog = await lose(); fail = call => call.url.endsWith("/approve") ? { status: 409, code: "PAYROLL_CHANGED", message: "Changed" } : undefined; enter(dialog); press(SEND, dialog);
+      expect(await screen.findByText("This payroll changed while you had it open.")).toBeInTheDocument();
+    });
   });
 });
 
 describe("a payroll that is being paid", () => {
-  const after = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const paying = (extra: Partial<PayrollRun> = {}) => { page = { ...page, run: run({ status: "paying", payments: counts(0, 0, 2), ...extra }), payslips: [{ ...ada, payment: payment({ status: "sending", sent_at: "2026-12-26T09:01:00Z" }) }, { ...bola, payment: payment({}) }, chi] }; };
   const progress = () => screen.getByRole("region", { name: /^(Pay(ing|ments)|Some payments)/ });
   beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); paying(); });
@@ -224,9 +258,21 @@ describe("a payroll that is being paid", () => {
   it("doesn't say that paying has stopped when payments only take longer than a day", async () => {
     const reason = "A day after approval some payments are still not confirmed by FairsurePay. Nothing is stopped, and they are still being checked.";
     paying({ hold: { code: "unconfirmed", reason, since: "2026-12-27T10:00:00Z" }, payments: counts(1, 0, 1) }); show();
-    expect(await screen.findByRole("heading", { name: "Some payments are not confirmed yet" })).toBeInTheDocument(); expect(progress()).toHaveTextContent(reason); expect(progress()).not.toHaveTextContent(/on hold|once this is solved/i);
+    expect(await screen.findByRole("heading", { name: "Some payments are not confirmed yet" })).toBeInTheDocument(); expect(progress()).toHaveTextContent(reason); expect(progress()).not.toHaveTextContent(/on hold|once this is solved/i); expect(screen.queryByText("On hold")).not.toBeInTheDocument(); expect(screen.getByRole("heading", { name: "December 2026" }).parentElement).toHaveTextContent("Being paid");
     expect(screen.getByText(`Some payments are not confirmed yet. ${reason}`)).toHaveAttribute("role", "status");
     page = { ...page, run: run({ status: "paid", revision: 10, payments: counts(2, 0, 0) }) }; await after(30000); expect(screen.getByText("This payroll is paid.")).toBeInTheDocument();
+  });
+  it("doesn't say that a payment waiting for another try was never sent, nor that anyone was paid into an account yet", async () => {
+    paying(); page = { ...page, payslips: [{ ...ada, payment: payment({ sent_at: "2026-12-26T09:01:00Z" }) }, bola, chi] }; show(); await screen.findByRole("heading", { name: "Payments to 2 people" });
+    expect(row("Ada Obi")).toHaveTextContent(/Not confirmed yetTried .*2026/); expect(row("Ada Obi")).not.toHaveTextContent("Not sent yet");
+    press("Open payslip for Ada Obi", table()); const sheet = await screen.findByRole("dialog"); expect(within(sheet).getByText("Account")).toBeInTheDocument(); expect(within(sheet).queryByText("Paid into")).not.toBeInTheDocument();
+  });
+  it("waits while the list is being loaded, and a late answer never replaces another page", async () => {
+    Object.assign(page, { total: 30 }); show(); await screen.findByRole("heading", { name: "Payments to 2 people" }); const answers: (() => void)[] = [];
+    wait = () => new Promise(resolve => { answers.push(resolve); }); await after(5000); expect(answers).toHaveLength(1); // following page 1
+    press("Next"); await after(0); expect(answers).toHaveLength(2); await after(15000); expect(answers).toHaveLength(2); // nothing is followed while page 2 loads
+    const first = page; page = { ...page, payslips: [someone("zed", "Zed Last")] }; await act(async () => answers[1]()); expect(within(table()).getByText("Zed Last")).toBeInTheDocument();
+    page = first; await act(async () => answers[0]()); expect(within(table()).getByText("Zed Last")).toBeInTheDocument();
   });
   it("updates an open payslip too", async () => {
     show(); await screen.findByRole("heading", { name: "Payments to 2 people" }); press("Open payslip for Ada Obi", table()); const sheet = await screen.findByRole("dialog"); expect(sheet).toHaveTextContent("PaymentNot confirmed yetTried");
@@ -253,7 +299,8 @@ describe("what became of each payment", () => {
     expect(screen.getByText(/^Approved by Samira Bello, .*2026/)).toBeInTheDocument(); expect(screen.queryByRole("button", { name: /again|approve/i })).not.toBeInTheDocument();
   });
   it("uses the same words in the list of payrolls", async () => {
-    page.run = run({ status: "paying", hold: { code: "refused", reason: "Why", since: "2026-12-26T10:00:00Z" } }); show({}, "runs"); expect(within(await screen.findByRole("table", { name: "Payrolls" })).getByText("On hold")).toBeInTheDocument();
+    const hold = { code: "refused", reason: "Why", since: "2026-12-26T10:00:00Z" }; page.run = run({ status: "paying", hold }); const view = show({}, "runs"); expect(within(await screen.findByRole("table", { name: "Payrolls" })).getByText("On hold")).toBeInTheDocument(); view.unmount();
+    page.run = run({ status: "paying", hold: { ...hold, code: "unconfirmed" } }); show({}, "runs"); expect(within(await screen.findByRole("table", { name: "Payrolls" })).getByText("Being paid")).toBeInTheDocument();
   });
 });
 
@@ -279,13 +326,19 @@ describe("paying again", () => {
   });
   it.each(["PAYROLL_CHANGED", "PAYROLL_PAYSLIP_NOT_FAILED"])("shows the latest on %s", async reason => {
     partPaid(); show(); const dialog = await openAgain(); fail = call => call.url.endsWith("/pay-again") ? { status: 409, code: reason, message: "x" } : undefined; press("Send for approval", dialog);
-    expect(await screen.findByText(/^Nothing was done, because this payroll changed/)).toBeInTheDocument(); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(await screen.findByText("This payroll changed while you had it open.")).toBeInTheDocument(); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+  it("doesn't say that nothing was done when an earlier try, whose answer was lost, had worked", async () => {
+    partPaid(); show(); const dialog = await openAgain(); fail = call => call.url.endsWith("/pay-again") ? { message: "lost" } : undefined; press("Send for approval", dialog); await within(dialog).findByRole("alert");
+    page = { ...page, run: { ...page.run, revision: 9, pay_again: asked } }; approval = { may_approve: false, why_not: { code: "PAYROLL_OWN_RUN", message: "Someone else must approve it" }, payslips: [] }; fail = call => call.url.endsWith("/pay-again") ? { status: 409, code: "PAYROLL_CHANGED", message: "x" } : undefined; press("Send for approval", dialog);
+    expect(await screen.findByText("This payroll changed while you had it open.")).toBeInTheDocument(); expect(screen.queryByText(/Nothing was done/)).not.toBeInTheDocument(); expect(await screen.findByText(/Samira Bello asked to pay 1 person again/)).toBeInTheDocument();
   });
   it("finds everyone who failed, however many pages they fill", async () => {
     const many = Array.from({ length: 101 }, (_, index) => someone(`p${index}`, `Person ${index}`, { payment: broken })); partPaid(); page = { ...page, run: { ...page.run, payments: counts(1, 101, 0) }, payslips: [{ ...bola, payment: broken }] }; show(); await screen.findByRole("table");
     const answer = api.api.defaults.adapter as (config: { params?: { size?: number; page?: number } }) => Promise<{ data: { data: RunPage } }>;
-    api.api.defaults.adapter = (async (config: Parameters<typeof answer>[0]) => { const response = await answer(config), { size, page: number = 1 } = config.params || {}; if (size === 100) response.data.data = { ...page, payslips: many.slice(number * 100 - 100, number * 100) }; return response; }) as typeof api.api.defaults.adapter;
-    press("Pay again"); expect(await screen.findByText(/^101 people chosen/)).toBeInTheDocument(); press("Send for approval"); await waitFor(() => expect(sent("pay-again")[0]?.body.payslip_ids).toHaveLength(101));
+    api.api.defaults.adapter = (async (config: Parameters<typeof answer>[0]) => { const response = await answer(config), { size, page: number = 1 } = config.params || {}; if (size === 100) response.data.data = { ...page, run: { ...page.run, revision: number === 1 ? 8 : 9 }, payslips: many.slice(number * 100 - 100, number * 100) }; return response; }) as typeof api.api.defaults.adapter;
+    press("Pay again"); expect(await screen.findByText(/^101 people chosen/)).toBeInTheDocument(); press("Send for approval"); await waitFor(() => expect(sent("pay-again")[0]?.body.payslip_ids).toHaveLength(101)); expect(sent("pay-again")[0].body.revision).toBe(8); // the older of the two versions read, so the server can refuse it
+ 
   }, 15000); // drawing this many people takes seconds on a busy machine
   it("is approved like a payroll, for the people listed with their account now", async () => {
     partPaid(); page = { ...page, run: { ...page.run, pay_again: { ...asked, by: tunde } } }; approval = { transfers: 1, net_minor: 24578800, fees_minor: 5000, total_minor: 24583800, payslips: [{ ...bola, bank: { bank_name: "GTBank", last4: "4321", account_name: "BOLA ADE" }, payment: broken }] }; show({ can_prepare: false });

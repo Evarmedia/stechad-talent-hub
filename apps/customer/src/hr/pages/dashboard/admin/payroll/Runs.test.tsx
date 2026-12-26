@@ -158,7 +158,7 @@ it.each(["PAYROLL_CHANGED", "PAYROLL_WRONG_STATUS", "PAYROLL_OUT_OF_DATE", "PAYR
   fail = call => call.method === "post" ? { status: 409, code, message: "Refused" } : undefined;
   show(); await heading(); press("Submit for approval"); const dialog = await screen.findByRole("alertdialog");
   page = { ...page, run: { ...draft, revision: 9 } }; press("Submit for approval", dialog);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was done, because this payroll changed while you had it open.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("This payroll changed while you had it open.");
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The latest is shown now")); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   fail = () => undefined; press("Submit for approval"); press("Submit for approval", await screen.findByRole("alertdialog"));
   await waitFor(() => expect(sent().at(-1)?.body.revision).toBe(9));

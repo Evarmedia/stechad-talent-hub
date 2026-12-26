@@ -10,7 +10,9 @@ const labels: Record<Payment["status"], [string, string]> = {
 // What became of one person's transfer from the wallet. `again`: they are in a Pay again that waits for approval.
 export default function PaymentStatus({ payslip: { payment, paid_outside }, again }: { payslip: Payslip; again?: boolean }) {
   if (!payment) return <span className="text-sm text-muted-foreground">{paid_outside ? "Not from the wallet" : "Nothing to send"}</span>;
-  const { status, attempt, fee_minor, failure_reason, sent_at, settled_at } = payment, [label, tone] = labels[status];
+  const { attempt, fee_minor, failure_reason, sent_at, settled_at } = payment;
+  // Back in the queue after a try without a clear answer: it may have gone out.
+  const status = payment.status === "queued" && sent_at ? "sending" : payment.status, [label, tone] = labels[status];
   const facts = [settled_at ? date(settled_at) : sent_at && `${status === "sending" ? "Tried" : "Sent"} ${date(sent_at)}`, status === "succeeded" && fee_minor !== null && `${money(fee_minor)} fee`, attempt > 1 && `Attempt ${attempt}`].filter(Boolean).join(" · ");
   return <div className="min-w-0 space-y-1 text-xs"><Badge variant="outline" className={`whitespace-nowrap ${tone}`}>{label}</Badge>
     {failure_reason && <p className="max-w-prose break-words text-sm">{failure_reason}</p>}

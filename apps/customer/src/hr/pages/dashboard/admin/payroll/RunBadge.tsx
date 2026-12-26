@@ -7,6 +7,6 @@ const labels: Record<RunStatus, [string, string]> = {
   paid: ["Paid", green], part_paid: ["Partly paid", amber], cancelled: ["Cancelled", quiet],
 };
 export default function RunBadge({ run: { status, hold } }: { run: Pick<PayrollRun, "status" | "hold"> }) {
-  const [label, tone] = hold ? ["On hold", amber] : labels[status];
+  const [label, tone] = hold && hold.code !== "unconfirmed" ? ["On hold", amber] : labels[status]; // `unconfirmed` stops nothing
   return <Badge variant="outline" className={`whitespace-nowrap ${tone}`}>{label}</Badge>;
 }

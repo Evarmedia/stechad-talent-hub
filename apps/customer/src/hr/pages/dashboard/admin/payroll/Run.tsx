@@ -99,7 +99,7 @@ function RunDetails({ id }: { id: string }) {
   const act = async (action: "refresh" | "submit" | "return" | "cancel" | "pay-again", done: string, body = {}, moved = MOVED_ON) => {
     setMovedOn("");
     try { const response = await api.post(`payroll/runs/${id}/${action}`, { revision: run.revision, ...body }); setSaved(response.data); notify.success(done); }
-    catch (cause) { if (!moved.includes((cause as { code?: string } | null)?.code || "")) throw cause; setMovedOn("Nothing was done, because this payroll changed while you had it open."); }
+    catch (cause) { if (!moved.includes((cause as { code?: string } | null)?.code || "")) throw cause; setMovedOn("This payroll changed while you had it open."); } // not that nothing was done: an earlier try may have worked without its answer reaching us
     reload();
   };
   const refresh = async () => {
@@ -146,7 +146,7 @@ function RunDetails({ id }: { id: string }) {
       ready={!remote.loading && !remote.error && data.run.revision === run.revision}
       onOpen={({ payslip_id, name }, button) => open({ kind: "payslip", id: payslip_id, name }, button)}
       onApproved={next => { setMovedOn(""); setSaved(next); notify.success(`${month} approved.`); reload(); }}
-      onMoved={(why = "") => { setMovedOn(why); reload(); }} onUnsure={() => void remote.refresh()} />}
+      onMoved={(why = "") => { setMovedOn(why); reload(); }} onRefresh={remote.refresh} />}
     {run.status === "cancelled" && <p className="rounded-lg border bg-muted/50 p-4 text-sm md:px-6">This payroll was cancelled. Nobody is paid from it.</p>}
     {outOfDate && <section aria-labelledby="out-of-date" className={amberBox}><h3 id="out-of-date" className="font-medium">This draft is out of date</h3><p className="max-w-prose">Salaries, people, settings or bank details have changed since it was last worked out.{prepares ? " Refresh to use the latest. One-off pay and days you entered are kept." : " Someone who prepares payroll has to refresh it."}</p>
       {prepares && <Button size="sm" variant="outline" disabled={refreshing || remote.loading} aria-busy={refreshing} onClick={() => void refresh()}>{refreshing ? "Refreshing…" : "Refresh payroll"}</Button>}{failed && <p role="alert" className="text-destructive">{failed}</p>}</section>}
