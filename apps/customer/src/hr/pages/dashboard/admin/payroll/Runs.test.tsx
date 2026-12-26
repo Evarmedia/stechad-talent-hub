@@ -21,14 +21,14 @@ const exampleA: Payslip = {
   deductions: [{ key: "paye", label: "PAYE tax", amount_minor: 3261200 }, { key: "pension", label: "Pension (your 8%)", amount_minor: 2160000 }],
   gross_minor: 30000000, paye_minor: 3261200, pension_employee_minor: 2160000, pension_employer_minor: 2700000, nhf_minor: 0, net_minor: 24578800,
   tax: { effective_from: "2026-01", taxable_minor: 30000000, rent_relief_minor: 0, annual_chargeable_minor: 334080000, annual_tax_minor: 39134400, monthly_tax_minor: 3261200, one_off_tax_minor: 0, minimum_wage_exempt: false, bands: [{ rate: 0, amount_minor: 80000000, tax_minor: 0 }, { rate: 15, amount_minor: 220000000, tax_minor: 33000000 }, { rate: 18, amount_minor: 34080000, tax_minor: 6134400 }] },
-  paid_at: null, revision: 4,
+  paid_at: null, payment: null, revision: 4,
 };
 const bonus = { id: "b1", kind: "allowance" as const, label: "Bonus", amount_minor: 30000000, taxable: true };
 const exampleE: Payslip = { ...exampleA, one_off_items: [bonus], earnings: [...exampleA.earnings, { key: "one_off", label: "Bonus", amount_minor: 30000000, taxable: true }], deductions: [{ key: "paye", label: "PAYE tax", amount_minor: 8661200 }, exampleA.deductions[1]], gross_minor: 60000000, paye_minor: 8661200, net_minor: 49178800, tax: { ...exampleA.tax, taxable_minor: 60000000, one_off_tax_minor: 5400000 }, revision: 5 };
 const someone = (id: string, name: string, extra: Partial<Payslip> = {}): Payslip => ({ ...exampleA, id: `s-${id}`, user_id: id, name, employee_id: id.toUpperCase(), ...extra });
 const me = { user_id: "me", name: "Samira Bello" }, tunde = { user_id: "tunde", name: "Tunde Ola" };
 const draft: PayrollRun = {
-  id: "r1", period: "2026-12", status: "draft", revision: 7, created_at: "2026-12-20T09:00:00Z", created_by: me, preparer: null, submitted_at: null, returned: null,
+  id: "r1", period: "2026-12", status: "draft", revision: 7, created_at: "2026-12-20T09:00:00Z", created_by: me, preparer: null, submitted_at: null, returned: null, approver: null, approved_at: null, hold: null, payments: null, pay_again: null,
   totals: { people: 3, gross_minor: 90000000, paye_minor: 9783600, pension_employee_minor: 6480000, pension_employer_minor: 8100000, nhf_minor: 0, net_minor: 73736400, wallet_people: 2, wallet_net_minor: 49157600 },
 };
 const submitted = (by: typeof me): PayrollRun => ({ ...draft, status: "submitted", preparer: by, submitted_at: "2026-12-22T09:00:00Z" });

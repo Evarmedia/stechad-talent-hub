@@ -25,8 +25,13 @@ export type PayrollRun = {
   id: string; period: string; status: RunStatus; revision: number;
   totals: { people: number; gross_minor: number; paye_minor: number; pension_employee_minor: number; pension_employer_minor: number; nhf_minor: number; net_minor: number; wallet_people: number; wallet_net_minor: number };
   created_at: string; created_by: Who; preparer: Who; submitted_at: string | null; returned: { by: Who; at: string; reason: string | null } | null;
+  approver: Who; approved_at: string | null; // the latest approval
+  hold: { code: string; reason: string; since: string } | null; // why nothing is being sent right now
+  payments: { total: number; paid: number; failed: number; unfinished: number; fees_minor: number } | null; // people, each by their latest payment
+  pay_again: { by: Who; at: string; payslip_ids: string[] } | null; // failed payments to make again, waiting for approval
 };
 export type RunsPage = { runs: PayrollRun[]; total: number };
+export type Payment = { status: "queued" | "sending" | "pending" | "succeeded" | "failed"; attempt: number; fee_minor: number | null; failure_reason: string | null; sent_at: string | null; settled_at: string | null };
 export type Payslip = {
   id: string; user_id: string; name: string; employee_id: string | null; job_title: string | null; left: boolean;
   tax_state: string | null; tax_id: string | null; pension_provider: string | null; pension_pin: string | null;
@@ -35,7 +40,14 @@ export type Payslip = {
   earnings: { key: string; label: string; amount_minor: number; taxable: boolean }[]; deductions: { key: string; label: string; amount_minor: number }[];
   gross_minor: number; paye_minor: number; pension_employee_minor: number; pension_employer_minor: number; nhf_minor: number; net_minor: number;
   tax: { effective_from: string; taxable_minor: number; rent_relief_minor: number; annual_chargeable_minor: number; annual_tax_minor: number; monthly_tax_minor: number; one_off_tax_minor: number; minimum_wage_exempt: boolean; bands: { rate: number; amount_minor: number; tax_minor: number }[] };
-  paid_at: string | null; revision: number;
+  paid_at: string | null; payment: Payment | null; revision: number;
 };
 export type PayProblem = { user_id: string; payslip_id: string; name: string; code: string; message: string };
+// What approving would send, with the wallet as it is now.
+export type RunApproval = {
+  run: PayrollRun; payslips: Payslip[] | null; // only for a Pay again: the people to pay, with their account now
+  transfers: number; net_minor: number; fees_minor: number; total_minor: number; balance_minor: number | null; shortfall_minor: number | null;
+  blockers: Blocker[]; may_approve: boolean; why_not: { code: string; message: string } | null;
+};
+export type Blocker = { code: string; message: string; people: Pick<PayProblem, "user_id" | "payslip_id" | "name">[] };
 export type RunPage = { run: PayrollRun; payslips: Payslip[]; total: number; problems: PayProblem[]; out_of_date: boolean };
