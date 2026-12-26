@@ -6,6 +6,8 @@ import { PayrollContext, type PayrollStatus } from "../../../../hooks/usePayroll
 import Payroll from "./Payroll";
 import PayrollRunPage from "./Run";
 import PayrollRuns from "./Runs";
+import PayrollWallet from "./Wallet";
+import type { PayrollWallet as Wallet } from "./WalletDetails";
 import { approvalOf, draft, exampleA, me, someone, submitted, tunde } from "./runFixtures";
 import type { Payment, PayrollRun, RunApproval, RunPage } from "./types";
 
@@ -14,6 +16,7 @@ vi.mock("../../../../../hooks/useAuthContext", () => ({ useAuthContext: () => ({
 type Call = { url: string; method: string; body: Record<string, unknown>; params: Record<string, unknown> };
 type Refusal = { status?: number; code?: string; message: string; [extra: string]: unknown } | undefined;
 let calls: Call[], page: RunPage, approval: Partial<RunApproval>, reply: (call: Call) => unknown, fail: (call: Call) => Refusal, wait: (call: Call) => Promise<void> | undefined;
+const short: Wallet = { status: "active", opened_at: null, frozen_at: null, account: { bank_name: "Test Bank", account_number: "0123456789" }, tier: null, live: false, balance_minor: 30000000, spending: { restricted: false, limit_minor: null, explanation: null }, deposit_charge: { rate_bp: 50, cap_minor: 50000 }, transactions: [], total: 0 };
 const status: PayrollStatus = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: true, wallet: { status: "active" } };
 const waiting = submitted(tunde), code = { email: "samira@example.test", expires_at: new Date(Date.now() + 600000).toISOString() };
 const counts = (paid: number, failed: number, unfinished: number) => ({ total: paid + failed + unfinished, paid, failed, unfinished, fees_minor: paid * 5000 });
@@ -35,14 +38,14 @@ beforeEach(() => {
     const refused = fail(call);
     if (refused) throw refused.status ? { config, response: { status: refused.status, data: { success: false, ...refused } } } : { config };
     const search = String(call.params.search || "").toLowerCase();
-    const data = call.method !== "get" ? reply(call) : call.url.endsWith("/approval") ? approvalOf(page.run, approval) : call.url === "payroll/runs" ? { runs: [page.run], total: 1 }
+    const data = call.method !== "get" ? reply(call) : call.url.endsWith("/approval") ? approvalOf(page.run, approval) : call.url === "payroll/runs" ? { runs: [page.run], total: 1 } : call.url === "payroll/wallet" ? short
       : { ...page, payslips: page.payslips.filter(item => item.name.toLowerCase().includes(search)) };
     return { config, data: { success: true, data }, status: 200, statusText: "OK", headers: {} };
   };
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 const show = (access: Partial<PayrollStatus> = {}, path = "runs/r1") => render(<MemoryRouter initialEntries={[`/admin/payroll/${path}`]}><PayrollContext.Provider value={{ data: { ...status, ...access }, loading: false, error: "", reload: () => {} }}>
-  <Routes><Route path="/admin/payroll" element={<Payroll />}><Route path="runs" element={<PayrollRuns />} /><Route path="runs/:id" element={<PayrollRunPage />} /></Route></Routes>
+  <Routes><Route path="/admin/payroll" element={<Payroll />}><Route path="runs" element={<PayrollRuns />} /><Route path="runs/:id" element={<PayrollRunPage />} /><Route path="wallet" element={<PayrollWallet />} /></Route></Routes>
 </PayrollContext.Provider></MemoryRouter>);
 const press = (name: string | RegExp, inside: HTMLElement = document.body) => fireEvent.click(within(inside).getByRole("button", { name }));
 const sent = (path: string) => calls.filter(call => call.method === "post" && call.url === `payroll/runs/r1/${path}`);
@@ -212,6 +215,11 @@ describe("a payroll that is being paid", () => {
     expect(await screen.findByRole("heading", { name: "Paying is on hold" })).toBeInTheDocument(); expect(progress()).toHaveTextContent(/On hold since .*2026.*The wallet doesn't hold enough for the payments that are left\.Paying goes on by itself once this is solved\./);
     expect(within(progress()).getByRole("link", { name: "Add money to the wallet" })).toHaveAttribute("href", "/admin/payroll/wallet"); expect(screen.getByText("On hold")).toBeInTheDocument();
     const before = reads().length; await after(20000); expect(reads()).toHaveLength(before); await after(10000); expect(reads()).toHaveLength(before + 1);
+  });
+  it("goes to the Wallet tab, with the account to send money to, for someone who only approves too", async () => {
+    paying({ hold: { code: "wallet_short", reason: "Short", since: "2026-12-26T10:00:00Z" } }); show({ can_prepare: false }); await screen.findByRole("heading", { name: "Paying is on hold" });
+    fireEvent.click(screen.getByRole("link", { name: "Add money to the wallet" })); expect(await screen.findByText("0123456789")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wallet" })).toHaveAttribute("aria-current", "page");
   });
   it("doesn't say that paying has stopped when payments only take longer than a day", async () => {
     const reason = "A day after approval some payments are still not confirmed by FairsurePay. Nothing is stopped, and they are still being checked.";
