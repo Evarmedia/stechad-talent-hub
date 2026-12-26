@@ -18,6 +18,7 @@ const Account = ({ title, account, strong }: { title: string; account: BankChang
 export default function BankChanges() {
   const { data, loading, error, reload } = useRemoteData<BankChange[]>("payroll/bank-changes");
   const [deciding, setDeciding] = useState<{ change: BankChange; action: "approve" | "reject" } | null>(null);
+  const [decided, setDecided] = useState<string[]>([]);
   if (!data || error) return <ServerDataState embedded title="Bank changes" error={error} onRetry={reload} />;
   const decide = async (reason: string) => {
     if (!deciding) return;
@@ -26,12 +27,14 @@ export default function BankChanges() {
     // Already decided or replaced: the list is out of date, so refresh it behind the message.
     catch (cause) { if ((cause as { code?: string } | null)?.code === "PAYROLL_BANK_CHANGE_CLOSED") reload(); throw cause; }
     notify.success(action === "approve" ? `${change.name} will be paid into the new account.` : `Change rejected. ${change.name} keeps the current account.`);
-    reload();
+    // The card goes at once, so nobody decides it twice, and focus moves to the page heading.
+    setDecided(current => [...current, change.id]); reload();
   };
+  const waiting = data.filter(change => !decided.includes(change.id));
   return <section aria-labelledby="bank-changes" aria-busy={loading} className="space-y-4">
     <div><h2 id="bank-changes" className="text-lg font-semibold">Bank changes</h2><p className="mt-1 max-w-prose text-sm text-muted-foreground">When someone asks on their profile to be paid into a different account, it waits here. The current account is paid until you approve. Before approving, call them on a number you already know.</p></div>
-    {!data.length ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No bank changes are waiting.</p>
-      : <ul aria-label="Waiting bank changes" className="grid gap-4 xl:grid-cols-2">{data.map(change => <li key={change.id} className="min-w-0 space-y-4 rounded-lg border p-4">
+    {!waiting.length ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No bank changes are waiting.</p>
+      : <ul aria-label="Waiting bank changes" className="grid gap-4 xl:grid-cols-2">{waiting.map(change => <li key={change.id} className="min-w-0 space-y-4 rounded-lg border p-4">
         <div><p className="break-words font-medium">{change.name}</p><p className="break-words text-xs text-muted-foreground">{change.email} · Asked {date(change.requested_at)}</p></div>
         <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"><Account title="Current account" account={change.old} /><ArrowRight aria-hidden="true" size={18} className="mx-auto rotate-90 text-muted-foreground sm:rotate-0" /><Account title="New account" account={change.new} strong /></div>
         {change.can_decide ? <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => setDeciding({ change, action: "approve" })}>Approve<span className="sr-only"> the change for {change.name}</span></Button><Button size="sm" variant="outline" onClick={() => setDeciding({ change, action: "reject" })}>Reject<span className="sr-only"> the change for {change.name}</span></Button></div>

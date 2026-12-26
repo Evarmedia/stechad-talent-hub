@@ -32,6 +32,8 @@ it.each([{ enabled: false }, { included: false }, { is_payee: false }])("is hidd
 it("finds the account name after ten digits, then saves the first account", async () => {
   show();
   await fill("044", "01234 5678a");
+  // The first form is just part of the profile page, so it must not take focus when the page opens.
+  expect(document.body).toHaveFocus();
   expect(screen.getByLabelText("Account number")).toHaveValue("012345678");
   expect(screen.getByRole("button", { name: "Save bank details" })).toBeDisabled();
   await fill("044", "01234567899");
@@ -45,12 +47,16 @@ it("finds the account name after ten digits, then saves the first account", asyn
 it("shows a change as waiting while the current account is still paid", async () => {
   details = { active, pending: null };
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "Change bank details" }));
-  await fill("058", "9876543210");
+  const change = async () => fireEvent.click(await screen.findByRole("button", { name: "Change bank details" }));
+  await change(); expect(screen.getByLabelText("Bank")).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Change bank details" })).toHaveFocus();
+  await change(); await fill("058", "9876543210");
   await screen.findByText(/your current account is paid until then/);
   fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
   expect(await screen.findByText("Waiting for HR to approve")).toBeInTheDocument();
   expect(screen.getByText("Paid now")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Ask for a different account" })).toHaveFocus();
   expect(screen.getByText("0123456789")).toBeInTheDocument(); expect(screen.getByText("9876543210")).toBeInTheDocument();
 });
 it("says when no account is found, lets the person check again and never saves an unnamed account", async () => {

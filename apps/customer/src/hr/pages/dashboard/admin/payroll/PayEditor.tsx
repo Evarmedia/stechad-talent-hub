@@ -45,7 +45,7 @@ type Props = { person: PayrollPerson; organization: OrganizationPay | null; read
 export default function PayEditor({ person, organization, readOnly, list, onSaved, onClose }: Props) {
   const [loaded, setLoaded] = useState(person.setup), [form, setForm] = useState(() => formOf(person.setup));
   const [errors, setErrors] = useState<Record<string, string>>({}), [failed, setFailed] = useState(""), [stale, setStale] = useState(false), [busy, setBusy] = useState(false);
-  const addItem = useRef<HTMLButtonElement>(null);
+  const addItem = useRef<HTMLButtonElement>(null), trigger = useRef(document.activeElement as HTMLElement | null);
   // "Load the latest" refreshes the list; a new revision of this person replaces what was typed.
   if (loaded?.revision !== person.setup?.revision) { setLoaded(person.setup); setForm(formOf(person.setup)); setErrors({}); setFailed(""); setStale(false); }
   const set = (change: Partial<Form>) => setForm(current => ({ ...current, ...change }));
@@ -79,7 +79,8 @@ export default function PayEditor({ person, organization, readOnly, list, onSave
   const heading = "text-sm font-semibold";
   return <Sheet open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     {/* A stray click beside the sheet must not throw away typed pay details; Escape, Close and Cancel still do. */}
-    <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl" onInteractOutside={event => event.preventDefault()}>
+    <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl" onInteractOutside={event => event.preventDefault()}
+      onCloseAutoFocus={event => { event.preventDefault(); if (trigger.current?.isConnected) trigger.current.focus(); else document.querySelector<HTMLElement>("h1")?.focus(); }}>
       <SheetHeader className="border-b p-4 pr-12 text-left md:px-6"><SheetTitle>Pay for {person.name}</SheetTitle><SheetDescription>{[person.employee_id, person.job_title, person.department].filter(Boolean).join(" · ") || person.email}</SheetDescription></SheetHeader>
       <form noValidate onSubmit={event => void save(event)} className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto"><fieldset disabled={readOnly || busy} className={`min-w-0 divide-y px-4 md:px-6 [&>section]:space-y-4 [&>section]:py-5 ${readOnly ? "[&_:disabled]:opacity-100" : ""}`}>

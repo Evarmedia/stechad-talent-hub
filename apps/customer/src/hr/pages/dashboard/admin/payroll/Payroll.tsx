@@ -14,7 +14,7 @@ export default function Payroll() {
   if (!status.included) return notice("Your plan does not include payroll", <>Payroll comes with every paid HR plan. An organization owner or administrator can change the plan in <Link className="text-primary underline" to="/organization/billing">Billing</Link>.</>);
   if (!canOpenPayroll(status)) return notice("Access denied", "Your role does not include payroll. An HR super admin can add it to your role.");
   return <div className="min-w-0 space-y-6 p-4 md:p-8">
-    <div><h1 className="text-2xl font-bold text-primary">Payroll</h1><p className="mt-1 text-sm text-muted-foreground">Set what each person is paid and check changes to their bank details.</p></div>
+    <div><h1 tabIndex={-1} className="text-2xl font-bold text-primary">Payroll</h1><p className="mt-1 text-sm text-muted-foreground">Set what each person is paid and check changes to their bank details.</p></div>
     <nav aria-label="Payroll" className="inline-flex max-w-full flex-wrap rounded-md bg-muted p-1 text-muted-foreground">
       {tabs.map(([path, label]) => <NavLink key={path} to={path} className={({ isActive }) => `inline-flex min-h-9 items-center rounded-sm px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive ? "bg-background text-foreground shadow-sm" : "hover:text-foreground"}`}>{label}</NavLink>)}
     </nav>

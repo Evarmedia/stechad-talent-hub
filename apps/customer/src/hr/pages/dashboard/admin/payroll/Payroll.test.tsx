@@ -84,7 +84,8 @@ it("shows an error with a retry when the list can't be loaded", async () => {
 });
 
 const row = (name: string) => within(screen.getByRole("table")).getByRole("button", { name });
-const edit = async (name: string) => { await waitFor(() => expect(row(name)).toHaveAttribute("aria-disabled", "false")); fireEvent.click(row(name)); return screen.findByRole("dialog"); };
+// A browser focuses the button it clicks; jsdom doesn't.
+const edit = async (name: string) => { await waitFor(() => expect(row(name)).toHaveAttribute("aria-disabled", "false")); row(name).focus(); fireEvent.click(row(name)); return screen.findByRole("dialog"); };
 it("previews the split while typing and saves the whole setup in kobo with its revision", async () => {
   show();
   const sheet = await edit("Edit pay for Ada Obi");
@@ -166,6 +167,16 @@ it("opens no row that is about to be replaced, so typed pay is never lost", asyn
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   await loaded(3);
 });
+it("gives focus back to the row's button after closing or saving", async () => {
+  show();
+  await screen.findByRole("table");
+  for (const button of ["Cancel", "Save pay"]) {
+    await edit("Edit pay for Ada Obi");
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(row("Edit pay for Ada Obi")).toHaveFocus());
+  }
+});
 it("closes the sheet for good when the person has left the list", async () => {
   fail = call => call.method === "put" ? { status: 409, code: "PAYROLL_CHANGED", message: "Changed" } : undefined;
   const everyone = people;
@@ -173,6 +184,7 @@ it("closes the sheet for good when the person has left the list", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
   people = everyone.slice(1); fireEvent.click(await screen.findByRole("button", { name: "Load the latest" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Payroll" })).toHaveFocus());
   people = everyone; type("Search people", "a");
   await waitFor(() => expect(row("Edit pay for Ada Obi")).toHaveAttribute("aria-disabled", "false"));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -208,12 +220,14 @@ it("shows both accounts and approves without asking for a reason", async () => {
   show("bank-changes");
   const card = (await screen.findByText("Ada Obi")).closest("li")!;
   expect(within(card).getByText("0123456789")).toBeInTheDocument(); expect(within(card).getByText("9876543210")).toBeInTheDocument();
-  fireEvent.click(within(card).getByRole("button", { name: "Approve the change for Ada Obi" }));
+  const approve = within(card).getByRole("button", { name: "Approve the change for Ada Obi" });
+  approve.focus(); fireEvent.click(approve);
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog).toHaveTextContent("ADA N OBI at GTBank, account 9876543210");
-  changes = [];
+  // The card goes at once, before the server's list has caught up, and focus lands on the page heading.
   fireEvent.click(within(dialog).getByRole("button", { name: "Approve change" }));
   expect(await screen.findByText("No bank changes are waiting.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Payroll" })).toHaveFocus());
   expect(calls.find(call => call.method === "post")).toMatchObject({ url: "payroll/bank-changes/c1", body: { action: "approve" } });
 });
 it("needs a reason to reject, and refreshes when the change is already closed", async () => {
