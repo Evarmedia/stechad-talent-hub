@@ -1,6 +1,7 @@
 // CSV and Excel downloads of an "Ask your data" answer, built in the browser from its table. The top
 // row names the question and how it was worked out (area, period, filters). Values hidden on screen
 // because they come from fewer than 3 people stay blank here too.
+import { saveFile } from "../../../lib/saveFile";
 import type { Supported } from "./askData";
 
 export const HIDDEN_NOTE = "Some values are hidden because they come from fewer than 3 people.";
@@ -34,15 +35,9 @@ const csvCell = (cell: Cell) => {
 };
 export const toCsv = (rows: Cell[][]) => rows.map(row => row.map(csvCell).join(",")).join("\r\n");
 
-function save(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob), link = document.createElement("a");
-  link.href = url; link.download = name; document.body.appendChild(link); link.click();
-  setTimeout(() => { link.remove(); URL.revokeObjectURL(url); }, 0);
-}
-
 export async function download(answer: Supported, format: "csv" | "xlsx") {
   const rows = downloadRows(answer);
-  if (format === "csv") return save(new Blob(["\uFEFF" + toCsv(rows)], { type: "text/csv;charset=utf-8" }), fileName(answer.title, "csv"));
+  if (format === "csv") return saveFile(new Blob(["\uFEFF" + toCsv(rows)], { type: "text/csv;charset=utf-8" }), fileName(answer.title, "csv"));
   // Loaded on first use, so the page doesn't carry the spreadsheet library until someone downloads.
   const XLSX = await import("xlsx");
   const sheet = XLSX.utils.aoa_to_sheet(rows);
