@@ -106,7 +106,16 @@ it("shows Payroll to staff who only approve it", () => {
   withPayroll({ can_prepare: false, can_approve: true }, "/admin/payroll/people");
   expect(screen.getByRole("link", { name: "Payroll" })).toHaveClass("bg-red-700");
 });
-it.each([{ enabled: false }, { included: false }, { can_prepare: false }])("hides Payroll when the server says %o", (change) => {
+it.each([
+  ["the wallet application on a plan without payroll", { included: false }],
+  ["an open wallet while payroll is off", { enabled: false, wallet: { status: "active" } }],
+  ["an open wallet for someone who only approves, after the plan ended", { included: false, can_prepare: false, can_approve: true, wallet: { status: "frozen" } }],
+])("links Payroll straight to %s", (_, change) => {
+  state.user = { role: "super_admin", effective_permissions: ["*"] };
+  withPayroll(change);
+  expect(screen.getByRole("link", { name: "Payroll" })).toHaveAttribute("href", "/admin/payroll/wallet");
+});
+it.each([{ enabled: false }, { enabled: false, wallet: { status: "creating" } }, { included: false, can_prepare: false, can_approve: true }, { can_prepare: false }, { can_prepare: false, wallet: { status: "active" } }])("hides Payroll when the server says %o", (change) => {
   state.user = { role: "super_admin", effective_permissions: ["*"] };
   withPayroll(change);
   expect(screen.getByRole("link", { name: "Workforce" })).toBeInTheDocument();

@@ -10,6 +10,7 @@
     "./errors": "./src/errors.ts",
     "./contracts/products": "./src/contracts/products.ts",
     "./contracts/billing": "./src/contracts/billing.ts",
+    "./contracts/payroll": "./src/contracts/payroll.ts",
     "./identityAuth": "./src/identityAuth.ts",
     "./apiService": "./src/apiService.js"
   },

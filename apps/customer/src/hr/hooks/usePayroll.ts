@@ -19,3 +19,7 @@ export const useHasPayslips = () => {
 };
 // Someone else saved first: the revision sent is no longer the current one.
 export const isStale = (cause: unknown) => (cause as { code?: string } | null)?.code === "PAYROLL_CHANGED";
+// The wallet outlives the other payroll pages: an open one stays visible with payroll off or out of the plan, and the
+// application can be filled in before the organization pays for a plan. "creating" means STECHAD is still opening it.
+export const hasWallet = (status: PayrollStatus | null) => Boolean(status?.wallet && status.wallet.status !== "creating");
+export const canOpenWallet = (status: PayrollStatus | null) => Boolean(status && (status.can_prepare || status.can_approve) && (hasWallet(status) || (status.enabled && (status.included || status.can_prepare))));
