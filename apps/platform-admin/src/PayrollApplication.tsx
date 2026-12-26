@@ -85,8 +85,8 @@ export default function PayrollApplication({ id, canManage, payroll, onBack, onA
   const blocked = !data || data.approval_unfinished ? '' : payroll && !payroll.enabled ? 'Payroll is off, so no wallets can be opened. Turn it on first.' : data.organization.status !== 'active' ? 'This organization is not active, so it cannot get a wallet.' : !data.paid_plan ? 'This organization has no paid plan with payroll, so it cannot get a wallet yet.' : '';
   return <Card><CardContent className="space-y-6 pt-6">
     <header className="space-y-3 border-b pb-4">
-      <Button variant="ghost" size="sm" className="-ml-3" onClick={onBack}><ArrowLeft aria-hidden="true" />Back to Payroll</Button>
-      <div className="flex flex-wrap items-center gap-3"><h1 ref={heading} tabIndex={-1} className="min-w-0 break-words text-2xl font-semibold">{data?.legal_name || 'Wallet application'}</h1>{data && <Badge variant="outline" className={badges[data.status][1]}>{badges[data.status][0]}</Badge>}</div>
+      <Button variant="outline" size="sm" onClick={onBack}><ArrowLeft aria-hidden="true" />Back to Payroll</Button>
+      <div className="flex flex-wrap items-center gap-3"><h1 ref={heading} tabIndex={-1} className="min-w-0 break-words rounded-sm text-2xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">{data?.legal_name || 'Wallet application'}</h1>{data && <Badge variant="outline" className={badges[data.status][1]}>{badges[data.status][0]}</Badge>}</div>
       {data && <p className="break-words text-sm text-muted-foreground">{data.organization.name} · {data.organization.slug}. Submitted {date(data.submitted_at)} by {person(data.submitted_by)}, who accepted version {data.terms.version} of the payroll terms.</p>}
     </header>
     {changed && <div role="alert" className="space-y-1 rounded-lg border border-amber-600/40 bg-amber-50 p-4 text-sm"><p className="font-semibold">This application changed since you opened it</p><p>Nothing was decided. {data ? 'These are the new details: check them again before you decide.' : error ? '' : 'Loading the new details…'}</p>{changed.unsent && <p className="break-words">Your reason was not sent: “{changed.unsent}”</p>}</div>}
@@ -96,7 +96,7 @@ export default function PayrollApplication({ id, canManage, payroll, onBack, onA
       {waiting && (data.approval_unfinished || data.problem || account?.name_differs || blocked) && <ul aria-label="Look at these first" className="space-y-3">
         {data.approval_unfinished && <Notice title="The approval isn't finished">Someone approved this, but Fairsure hasn't confirmed the wallet. Approve it again to finish. It never opens a second wallet.</Notice>}
         {data.problem && <Notice title="Fairsure's last answer was no">{data.problem}</Notice>}
-        {account?.name_differs && <Notice title="The bank account is in another name"><p>The bank says <strong className="font-semibold">{account.account_name}</strong>. The legal name is <strong className="font-semibold">{data.legal_name}</strong>. Money taken out of the wallet can only go to this account, so be sure it belongs to the company.</p></Notice>}
+        {account?.name_differs && <Notice title="The bank account is in another name"><p>The bank says <strong className="font-semibold">{account.account_name}</strong>. The legal name is <strong className="font-semibold">{data.legal_name}</strong>. What is left in the wallet can only be sent back to this account, so be sure it belongs to the company.</p></Notice>}
         {blocked && <Notice title="It can't be approved now">{blocked}</Notice>}
       </ul>}
       {!waiting && section('decision', data.status === 'approved' ? 'Approved' : 'Rejected', <>
