@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import api from '@stechad/platform-client/apiService';
 import { Toaster } from '@stechad/ui/sonner';
@@ -43,4 +43,30 @@ it('puts this device first, names browsers plainly and folds away old sessions',
   expect(screen.queryAllByText('Chrome on Windows')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Show 3 signed-out or expired sessions' }));
   expect(screen.getAllByText('Chrome on Windows')).toHaveLength(4);
+});
+
+it('clears the session history only after confirmation and keeps active devices', async () => {
+  api.setToken('identity');
+  const deleted: string[] = [];
+  const here = { session_id: 'here', current: true, user_agent: chrome, auth_method: 'password', created_at: ago(30), last_seen_at: ago(0), expires_at: later };
+  const old = { session_id: 'old', current: false, user_agent: firefox, auth_method: 'password', created_at: ago(9000), last_seen_at: ago(9000), expires_at: later, revoked_at: ago(8000) };
+  api.api.defaults.adapter = async config => {
+    if (config.method === 'delete') { deleted.push(config.url!); return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data: { cleared: 1 } } }; }
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data: { current_session_id: 'here', sessions: deleted.length ? [here] : [here, old] } } };
+  };
+  render(<><SessionControls /><Toaster /></>);
+  const show = await screen.findByRole('button', { name: 'Show 1 signed-out or expired session' });
+  expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument();
+  fireEvent.click(show);
+  const clear = screen.getByRole('button', { name: 'Clear history' });
+  clear.focus(); fireEvent.click(clear); // a real click focuses the button first
+  const dialog = screen.getByRole('alertdialog', { name: 'Clear session history?' });
+  expect(deleted).toEqual([]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Clear history' }));
+  expect(await screen.findByText('Session history cleared.')).toBeInTheDocument();
+  expect(deleted).toHaveLength(1); expect(deleted[0]).toMatch(/auth\/sessions\/?$/);
+  expect(screen.queryByText('Firefox on Linux')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /signed-out/ })).not.toBeInTheDocument();
+  expect(screen.getByText('Chrome on Windows')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh sessions' })).toHaveFocus());
 });

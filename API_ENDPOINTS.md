@@ -316,7 +316,8 @@ The integrated contract and migration/rollout notes are documented in the backen
 
 | Method | Endpoint | Frontend behavior |
 |---|---|---|
-| GET | `/auth/sessions` | Account settings lists safe own-session metadata and identifies the current session; older sign-ins receive upgrade guidance. |
+| GET | `/auth/sessions` | Account settings lists safe own-session metadata and identifies the current session: active sessions, then the 20 most recently ended; older sign-ins receive upgrade guidance. |
+| DELETE | `/auth/sessions` | Confirm, then remove all of the caller's signed-out and expired sessions; `{data:{cleared}}`. Active sessions stay. |
 | DELETE | `/auth/sessions/:sessionId` | Confirm before revocation; `{data:{revoked,current_session}}` determines whether to clear this browser's identity. |
 | POST | `/auth/logout` | Immediately clear local identity and submit current-session revocation using the captured Bearer token, without tenant headers. An expired access token uses one private captured-refresh rotation and revoke retry; those credentials never return to storage. |
 | POST | `/auth/logout-all` | Confirm and revoke every device, then clear the shared identity. |
