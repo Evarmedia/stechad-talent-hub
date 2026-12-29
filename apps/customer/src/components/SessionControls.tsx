@@ -38,12 +38,14 @@ const inactive = (session: Session) => Boolean(session.revoked_at) || (session.e
 export default function SessionControls() {
   const trigger = useRef<HTMLElement | null>(null);
   const refresh = useRef<HTMLButtonElement | null>(null);
-  const choose = (selection: Selection) => { trigger.current = document.activeElement as HTMLElement; setSelected(selection); };
+  const choose = (selection: Selection) => { trigger.current = document.activeElement as HTMLElement; setSelected(selection); setOpen(true); };
   const [sessions, setSessions] = useState<Session[]>([]);
   const [legacy, setLegacy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Kept apart from open, so the dialog's text does not change while it closes.
+  const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Selection | null>(null);
   const [showAllOthers, setShowAllOthers] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
@@ -57,18 +59,19 @@ export default function SessionControls() {
   }, []);
   useEffect(() => { void load(); }, [load]);
   const revoke = async () => {
-    if (!selected || busy) return;
+    if (!selected || !open || busy) return;
     setBusy(true);
     try {
       if (selected === 'history') {
-        await api.deleteCollection('auth/sessions'); setShowInactive(false); await load(); setSelected(null); notify.success('Session history cleared.');
+        await api.deleteCollection('auth/sessions'); setShowInactive(false);
+        setSessions(rows => rows.filter(row => !inactive(row))); setOpen(false); notify.success('Session history cleared.');
         return;
       }
       const response = selected === 'all' ? await api.post('auth/logout-all', {}) : await api.delete('auth/sessions', selected.session_id);
       if (selected === 'all' || response.data.current_session) {
         api.clearTokens(); setSessions([]); notify.info('Signed out. Sign in again to continue.');
       } else { await load(); notify.success('Session revoked.'); }
-      setSelected(null);
+      setOpen(false);
     } catch (cause) { notify.error(getErrorMessage(cause)); }
     finally { setBusy(false); }
   };
@@ -121,6 +124,6 @@ export default function SessionControls() {
       </div>
       {showInactive && <ul className="divide-y" aria-label="Signed-out and expired sessions">{ended.map(row)}</ul>}
     </div>}
-    <AlertDialog open={!!selected} onOpenChange={open => { if (!open && !busy) setSelected(null); }}><AlertDialogContent onCloseAutoFocus={event => { event.preventDefault(); (trigger.current?.isConnected ? trigger.current : refresh.current)?.focus(); }} className="max-h-[85dvh] overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>{selected === 'all' ? 'Sign out all devices?' : selected === 'history' ? 'Clear session history?' : 'Revoke this session?'}</AlertDialogTitle><AlertDialogDescription>{selected === 'all' ? 'Every device, including this one, will need to sign in again.' : selected === 'history' ? 'This permanently removes all your signed-out and expired sessions, including older ones not listed. Devices that are signed in stay signed in.' : `Revoke ${selected ? describeDevice(selected.user_agent).name : 'this device'}? It will need to sign in again.`}</AlertDialogDescription></AlertDialogHeader>{error && <p role="alert">{error}</p>}<AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><Button variant="destructive" disabled={busy} aria-busy={busy} onClick={() => void revoke()}>{selected === 'all' ? 'Sign out all devices' : selected === 'history' ? 'Clear history' : 'Revoke session'}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={open} onOpenChange={next => { if (!next && !busy) setOpen(false); }}><AlertDialogContent onCloseAutoFocus={event => { event.preventDefault(); (trigger.current?.isConnected ? trigger.current : refresh.current)?.focus(); }} className="max-h-[85dvh] overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>{selected === 'all' ? 'Sign out all devices?' : selected === 'history' ? 'Clear session history?' : 'Revoke this session?'}</AlertDialogTitle><AlertDialogDescription>{selected === 'all' ? 'Every device, including this one, will need to sign in again.' : selected === 'history' ? 'This permanently removes all your signed-out and expired sessions, including older ones not listed. Devices that are signed in stay signed in.' : `Revoke ${selected ? describeDevice(selected.user_agent).name : 'this device'}? It will need to sign in again.`}</AlertDialogDescription></AlertDialogHeader>{error && <p role="alert">{error}</p>}<AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><Button variant="destructive" disabled={busy} aria-busy={busy} onClick={() => void revoke()}>{selected === 'all' ? 'Sign out all devices' : selected === 'history' ? 'Clear history' : 'Revoke session'}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </CardContent></Card>;
 }
