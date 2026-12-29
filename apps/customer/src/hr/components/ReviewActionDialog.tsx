@@ -26,7 +26,7 @@ const actionLabels: Record<string, string> = {
   rejected: "Reject",
   disputed: "Dispute",
   receipt_verified: "Verify receipt",
-  accounts_approved: "Accounts approve & sync",
+  paid: "Mark as paid",
 };
 
 const formatAction = (action: string) => actionLabels[action] || action
@@ -51,7 +51,7 @@ const ReviewActionDialog = ({
     <Dialog open={open} onOpenChange={(nextOpen) => !busy && onOpenChange(nextOpen)}>
       <DialogContent className="w-[calc(100vw-2rem)] max-w-lg">
         <DialogHeader>
-          <DialogTitle>{actionLabel} request</DialogTitle>
+          <DialogTitle>{action === "paid" ? actionLabel : `${actionLabel} request`}</DialogTitle>
           <DialogDescription>
             {requestLabel ? `${requestLabel}. ` : ""}
             {destructive ? "Add clear feedback so the requester knows what to change." : "Add any notes the requester should see."}

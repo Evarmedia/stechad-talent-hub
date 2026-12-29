@@ -1,6 +1,7 @@
 import EmploymentEditor, { type EmploymentPerson } from "../../../components/EmploymentEditor";
 import { Link, useSearchParams } from "react-router-dom";
 import { can, approvalPermission } from "../../../lib/permissions";
+import { approvalLabel } from "../../../hooks/useApprovals";
 import ReviewActionDialog from "../../../components/ReviewActionDialog"; import HRRolePermissionMatrix from "../../../../products/HRRolePermissionMatrix";
 import ServerDataState from "../../../../components/ServerDataState";
 import { Badge } from "@stechad/ui/badge";
@@ -49,14 +50,18 @@ type Kpi = {
   id: string; title: string; description?: string; review?: string; assignedToUserId: string; owner?: string; status?: string;
   criteria: Criterion[]; currentAppraisal?: KpiAppraisal | null; currentPeriod?: { label?: string } | null; appraisals?: KpiAppraisal[];
 };
-type Metric = { label: string; value: string | number; delta?: string };
+// What can be done with a request at its current step. An invoice that is no longer pending has been approved, once or (older ones) twice.
+const nextActions = ({ type, status }: Approval) => type === "expense" && status.startsWith("Approved") ? ["receipt_verified"]
+  : type === "invoice" && status === "Approved" ? ["paid", "disputed"]
+  : type === "invoice" && status === "Accounts Approved" ? ["paid"]
+  : ["approved", type === "invoice" ? "disputed" : "rejected"];
 
 const AdminWorkforce = () => {
   const { toast } = useToast();
   const { loading: dataLoading, error: dataError, start, resolve, reject } = useServerState();
   const { user } = useAuthContext();
   const [params, setParams] = useSearchParams();
-  const tabs = ["people", "approvals", "holidays", "zoho", "permissions", ...(can(user, "manage_departments") ? ["departments"] : []), ...(can(user, "manage_kpis") ? ["kpis"] : [])];
+  const tabs = ["people", "approvals", "holidays", "permissions", ...(can(user, "manage_departments") ? ["departments"] : []), ...(can(user, "manage_kpis") ? ["kpis"] : [])];
   const tab = tabs.includes(params.get("tab") || "") ? params.get("tab")! : "people";
   const [editingPerson, setEditingPerson] = useState<EmploymentPerson | null>(null);
   const [staff, setStaff] = useState<WorkforceMember[]>([]);
@@ -66,8 +71,6 @@ const AdminWorkforce = () => {
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [kpis, setKpis] = useState<Kpi[]>([]);
-  const [zohoMetrics, setZohoMetrics] = useState<Metric[]>([]);
-  const [zohoConfigured, setZohoConfigured] = useState(false);
   const [invite, setInvite] = useState(emptyInvite);
   const [inviteOpen, setInviteOpen] = useState(() => params.has("invite") && can(user, "manage_staff")); // the dashboard's Invite member
   useEffect(() => { if (params.has("invite")) setParams({}, { replace: true }); }, [params, setParams]);
@@ -103,8 +106,6 @@ const AdminWorkforce = () => {
       setApprovals(payload.approvalsQueue || []);
       setHolidays(payload.holidays || []);
       setKpis(payload.kpiLibrary || []);
-      setZohoMetrics(payload.zohoMetrics || []);
-      setZohoConfigured(Boolean(payload.zoho?.configured));
       resolve();
     } catch (error) {
       reject(error);
@@ -281,7 +282,6 @@ const AdminWorkforce = () => {
           <TabsTrigger value="approvals">Approvals</TabsTrigger>
           <TabsTrigger value="holidays">Holidays</TabsTrigger>
           {can(user, "manage_kpis") && <TabsTrigger value="kpis">KPIs & appraisals</TabsTrigger>}
-          <TabsTrigger value="zoho">Zoho</TabsTrigger>
           <TabsTrigger value="permissions">Permissions</TabsTrigger>
         </TabsList>
 
@@ -418,14 +418,7 @@ const AdminWorkforce = () => {
                   <TableCell>{receiptUrl ? <a href={receiptUrl} target="_blank" rel="noreferrer" className="text-sm text-primary underline">View receipt</a> : "—"}</TableCell>
                   <TableCell>{info ? <p className="text-sm text-muted-foreground">{info}</p> : "—"}</TableCell>
                   <TableCell className="space-x-2">
-                    {item.type === "invoice" && item.status === "Accounts Approved"
-                      ? <Button size="sm" variant="outline" disabled>Accounts approved</Button>
-                      : item.type === "expense" && item.status.startsWith("Approved")
-                      ? <Button size="sm" disabled={!can(user, "verify_receipts")} onClick={() => reviewApproval(item, "receipt_verified")}>Verify receipt</Button>
-                      : item.type === "invoice" && item.status === "Approved"
-                        ? <Button size="sm" disabled={!can(user, "approve_invoices")} onClick={() => reviewApproval(item, "accounts_approved")}>Accounts approve & sync</Button>
-                        : <Button size="sm" disabled={!can(user, approvalPermission(item.type, "approved"))} onClick={() => reviewApproval(item, "approved")}>Approve</Button>}
-                    {!(item.type === "invoice" && item.status === "Accounts Approved") && <Button size="sm" variant="destructive" disabled={!can(user, approvalPermission(item.type, "rejected"))} onClick={() => reviewApproval(item, item.type === "invoice" ? "disputed" : "rejected")}>{item.type === "invoice" ? "Dispute" : "Reject"}</Button>}
+                    {nextActions(item).map((action) => <Button key={action} size="sm" variant={action === "rejected" || action === "disputed" ? "destructive" : "default"} disabled={!can(user, approvalPermission(item.type, action))} onClick={() => reviewApproval(item, action)}>{approvalLabel(action)}</Button>)}
                   </TableCell>
                 </TableRow>
               );
@@ -468,8 +461,6 @@ const AdminWorkforce = () => {
             <div className="flex gap-2"><Button className="flex-1" disabled={busy}>{editingKpiId ? "Save KPI changes" : "Assign KPI"}</Button>{editingKpiId && <Button type="button" variant="outline" onClick={() => { setEditingKpiId(null); setKpi(createEmptyKpi()); }}>Cancel</Button>}</div>
           </form></CardContent></Card>
         </div></TabsContent>}
-
-        <TabsContent value="zoho"><div className="space-y-4"><div className="flex items-center gap-2"><Badge variant={zohoConfigured ? "default" : "secondary"}>{zohoConfigured ? "Zoho configured" : "Zoho credentials required"}</Badge><span className="text-sm text-muted-foreground">Operational cards remain live from STECHAD Hub.</span></div><div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">{zohoMetrics.map((metric) => <Card key={metric.label}><CardContent className="p-4"><p className="text-sm text-muted-foreground">{metric.label}</p><p className="mt-2 text-3xl font-bold text-primary">{metric.value}</p><p className="mt-2 text-sm text-success">{metric.delta}</p></CardContent></Card>)}</div></div></TabsContent>
 
         <TabsContent value="permissions"><HRRolePermissionMatrix roles={roles} permissions={permissions} busy={busy} onLegacySystemChange={(permission, role, enabled) => { void setPermission(permission, role, enabled); }} onLegacyCustomChange={(role, keys) => { void mutate(() => apiService.put("admin/roles", role.role_id, { permission_keys: keys }), "Role permissions updated"); }} onSaved={async () => { toast({ title: "Role permissions updated" }); await loadWorkforce(); }} /></TabsContent>
       </Tabs>
