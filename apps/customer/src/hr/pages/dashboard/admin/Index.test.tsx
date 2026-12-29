@@ -95,7 +95,7 @@ it("reads well for an organization that has just started", async () => {
   state.answers["admin/dashboard"] = { ...overview, statistics: { ...overview.statistics, totalApplications: 0 }, people: { total: 0, inactive: 0, active: 0, present: 0, departments: [], newest: [] }, applications: { pending: 0, in_progress: 0, accepted: 0, rejected: 0 } };
   state.answers["staff/approvals"] = []; show();
   expect(await screen.findByText("No active people yet.")).toBeInTheDocument(); expect(screen.getByText("No applications yet.")).toBeInTheDocument(); expect(screen.getByText("0% of 0 active people")).toBeInTheDocument();
-  expect(await screen.findByText("Nothing to decide")).toBeInTheDocument(); expect(screen.queryByText("Newest people")).not.toBeInTheDocument(); expect(screen.getByText("No talents yet.")).toBeInTheDocument();
+  expect(await screen.findByText("Nothing to decide")).toBeInTheDocument(); expect(screen.queryByText("Newest people")).not.toBeInTheDocument(); expect(screen.getByText("No Talents yet.")).toBeInTheDocument();
 });
 it("works out paydays, pay parts and request text", () => {
   expect([nextPayday(28, "2026-12-28"), nextPayday(28, "2026-12-29"), nextPayday(31, "2027-02-10"), nextPayday(30, "2027-02-28")]).toEqual(["2026-12-28", "2027-01-28", "2027-02-28", "2027-02-28"]);
