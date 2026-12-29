@@ -76,7 +76,7 @@ const PMProjectInvoicePage = () => {
         ...form,
         amount: Number(form.amount),
       });
-      toast({ title: "Project invoice sent to accounts" });
+      toast({ title: "Project invoice sent for approval" });
       setForm({
         project_id: "",
         client_name: "",

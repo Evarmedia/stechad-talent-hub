@@ -54,7 +54,7 @@ const ReviewActionDialog = ({
           <DialogTitle>{action === "paid" ? actionLabel : `${actionLabel} request`}</DialogTitle>
           <DialogDescription>
             {requestLabel ? `${requestLabel}. ` : ""}
-            {destructive ? "Add clear feedback so the requester knows what to change." : "Add any notes the requester should see."}
+            {destructive ? "Add clear feedback so the requester knows what to change." : action === "paid" ? "This only records that it was paid; no money is sent. It can't be undone." : "Add any notes the requester should see."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -69,7 +69,7 @@ const ReviewActionDialog = ({
             <Textarea
               id="review-notes"
               className="min-h-[120px]"
-              placeholder={destructive ? "Explain why this request cannot be approved..." : "Optional notes for the requester..."}
+              placeholder={destructive ? "Explain what is wrong with this request..." : "Optional notes for the requester..."}
               value={notes}
               onChange={(event) => onNotesChange(event.target.value)}
               autoFocus

@@ -18,6 +18,7 @@ it("offers each request only what its step allows, with one approval for an invo
   expect(screen.queryByRole("tab", { name: "Zoho" })).not.toBeInTheDocument();
   fireEvent.click(within(screen.getByText("approved request").closest("tr")!).getByRole("button", { name: "Mark as paid" }));
   const dialog = await screen.findByRole("dialog", { name: "Mark as paid" });
+  expect(dialog).toHaveTextContent("no money is sent");
   fireEvent.click(within(dialog).getByRole("button", { name: "Mark as paid" }));
   await waitFor(() => expect(state.put).toHaveBeenCalledWith("admin/workforce/approvals/invoice", "approved", { action: "paid", notes: "" }));
 });
