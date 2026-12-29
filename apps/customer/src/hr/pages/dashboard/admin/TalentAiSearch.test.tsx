@@ -55,7 +55,7 @@ it("turns a description into removable filters, then clears them", async () => {
   render(<Page />);
   expect(screen.getByText("Shown: 2")).toBeInTheDocument();
   await search("welders with a car");
-  expect(await screen.findByText("1 of 2 talents match")).toBeInTheDocument();
+  expect(await screen.findByText("1 of 2 people match")).toBeInTheDocument();
   expect(screen.getByText("No talent in your pool has specialisation Plumber.")).toBeInTheDocument();
   expect(sent).toEqual([{ query: "welders with a car" }]);
   fireEvent.click(screen.getByRole("button", { name: "Remove filter: Specialisation: Welder" }));

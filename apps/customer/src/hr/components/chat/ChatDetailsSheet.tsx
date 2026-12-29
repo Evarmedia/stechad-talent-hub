@@ -483,7 +483,7 @@ export default function ChatDetailsSheet({
                     <div className="space-y-4">
                       <p className="flex items-start gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
                         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                        Only the creator, while an admin or PM, can change this
+                        Only the creator, while their role includes managing groups, can change this
                         group.
                       </p>
                       <p className="text-sm text-slate-700">

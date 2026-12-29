@@ -143,7 +143,7 @@ const AdminWorkforce = () => {
 
   const updateMember = (memberId: string, updates: Record<string, unknown>) => mutate(
     () => apiService.put(Object.keys(updates).every((key) => key === "department_id") ? "workforce/management/users" : "admin/workforce/users", memberId, updates),
-    "Staff record updated",
+    "Record updated",
   );
 
   const manageMemberPermissions = (member: WorkforceMember) => {
@@ -198,7 +198,7 @@ const AdminWorkforce = () => {
 
   const handleHoliday = async (event: React.FormEvent) => {
     event.preventDefault();
-    await mutate(() => apiService.post("admin/holidays", holiday), "Holiday added and staff notified");
+    await mutate(() => apiService.post("admin/holidays", holiday), "Holiday added and everyone notified");
     setHoliday(emptyHoliday);
   };
 
@@ -298,9 +298,9 @@ const AdminWorkforce = () => {
                 </div>
                 <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
                   {can(user, "manage_staff") && !busy ? (
-                    <Button asChild variant="outline" className="gap-2"><Link to="/admin/workforce/import"><Upload className="h-4 w-4" aria-hidden="true" />Import staff</Link></Button>
+                    <Button asChild variant="outline" className="gap-2"><Link to="/admin/workforce/import"><Upload className="h-4 w-4" aria-hidden="true" />Import people</Link></Button>
                   ) : (
-                    <Button variant="outline" disabled className="gap-2"><Upload className="h-4 w-4" aria-hidden="true" />Import staff</Button>
+                    <Button variant="outline" disabled className="gap-2"><Upload className="h-4 w-4" aria-hidden="true" />Import people</Button>
                   )}
                   <DialogTrigger asChild>
                     <Button disabled={busy || !can(user, "manage_staff")} className="gap-2">
@@ -320,7 +320,7 @@ const AdminWorkforce = () => {
                     <TableCell><Badge variant="outline">{member.attendance}</Badge></TableCell>
                     <TableCell><Button size="sm" variant="outline" disabled={!can(user, "manage_staff") || member.roleKey === "super_admin"} onClick={() => manageMemberPermissions(member)}>{member.permissions?.length || 0} grants</Button></TableCell>
                     <TableCell><Badge variant={member.status === "Active" ? "white" : "secondary"}>{member.status}</Badge></TableCell>
-                    <TableCell><div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy || !can(user, "manage_staff")} onClick={() => setEditingPerson(member.employment)}>Edit employment</Button><Button size="sm" variant="outline" disabled={busy || !can(user, "manage_staff")} aria-label={`${member.status === "Active" ? "Deactivate" : "Activate"} ${member.name}`} onClick={() => setMemberChange({ member, updates: { is_active: member.status !== "Active" }, title: `${member.status === "Active" ? "Deactivate" : "Activate"} staff member?`, description: `${member.status === "Active" ? "Deactivate" : "Activate"} ${member.name}'s account? ${member.status === "Active" ? "They will lose access to the platform." : "They will regain access to the platform."}` })}>{member.status === "Active" ? "Deactivate" : "Activate"}</Button></div></TableCell>
+                    <TableCell><div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy || !can(user, "manage_staff")} onClick={() => setEditingPerson(member.employment)}>Edit employment</Button><Button size="sm" variant="outline" disabled={busy || !can(user, "manage_staff")} aria-label={`${member.status === "Active" ? "Deactivate" : "Activate"} ${member.name}`} onClick={() => setMemberChange({ member, updates: { is_active: member.status !== "Active" }, title: `${member.status === "Active" ? "Deactivate" : "Activate"} this person?`, description: `${member.status === "Active" ? "Deactivate" : "Activate"} ${member.name}'s account? ${member.status === "Active" ? "They will lose access to the platform." : "They will regain access to the platform."}` })}>{member.status === "Active" ? "Deactivate" : "Activate"}</Button></div></TableCell>
                   </TableRow>
                 ))}{!staff.length && <TableRow><TableCell colSpan={8} className="h-32 text-center text-muted-foreground">No workforce members yet. Invite someone to get started.</TableCell></TableRow>}</TableBody>
               </Table>
@@ -436,7 +436,7 @@ const AdminWorkforce = () => {
 
         <TabsContent value="holidays"><div className="grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-6">
           <Card><CardHeader><CardTitle>Company holiday calendar</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Date</TableHead><TableHead>Scope</TableHead><TableHead /></TableRow></TableHeader><TableBody>{holidays.map((item) => <TableRow key={item.holiday_id}><TableCell>{item.name}</TableCell><TableCell>{item.date}</TableCell><TableCell>{item.region || item.type}</TableCell><TableCell><Button size="sm" variant="destructive" onClick={() => mutate(() => apiService.delete("admin/holidays", item.holiday_id), "Holiday deleted")}>Delete</Button></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
-          <Card><CardHeader><CardTitle>Add holiday</CardTitle></CardHeader><CardContent><form onSubmit={handleHoliday} className="space-y-3"><Input required placeholder="Holiday name" value={holiday.name} onChange={(e) => setHoliday((p) => ({ ...p, name: e.target.value }))} /><Input required type="date" value={holiday.date} onChange={(e) => setHoliday((p) => ({ ...p, date: e.target.value }))} /><select value={holiday.type} onChange={(e) => setHoliday((p) => ({ ...p, type: e.target.value }))} className="w-full rounded-md border px-3 py-2 text-sm"><option>Public holiday</option><option>Regional</option><option>Optional</option></select><Input placeholder="Region (optional)" value={holiday.region} onChange={(e) => setHoliday((p) => ({ ...p, region: e.target.value }))} /><Button className="w-full" disabled={busy}>Save and notify staff</Button></form></CardContent></Card>
+          <Card><CardHeader><CardTitle>Add holiday</CardTitle></CardHeader><CardContent><form onSubmit={handleHoliday} className="space-y-3"><Input required placeholder="Holiday name" value={holiday.name} onChange={(e) => setHoliday((p) => ({ ...p, name: e.target.value }))} /><Input required type="date" value={holiday.date} onChange={(e) => setHoliday((p) => ({ ...p, date: e.target.value }))} /><select value={holiday.type} onChange={(e) => setHoliday((p) => ({ ...p, type: e.target.value }))} className="w-full rounded-md border px-3 py-2 text-sm"><option>Public holiday</option><option>Regional</option><option>Optional</option></select><Input placeholder="Region (optional)" value={holiday.region} onChange={(e) => setHoliday((p) => ({ ...p, region: e.target.value }))} /><Button className="w-full" disabled={busy}>Save and notify everyone</Button></form></CardContent></Card>
         </div></TabsContent>
 
         {can(user, "manage_kpis") && <TabsContent value="kpis"><div className="grid grid-cols-1 xl:grid-cols-[1.25fr_0.75fr] gap-6">
@@ -458,7 +458,7 @@ const AdminWorkforce = () => {
             {!kpis.length && <p className="py-8 text-center text-muted-foreground">No reusable KPI assignments yet.</p>}
           </CardContent></Card>
           <Card><CardHeader><CardTitle>{editingKpiId ? "Edit KPI assignment" : "Assign reusable KPI"}</CardTitle></CardHeader><CardContent><form onSubmit={handleKpi} className="space-y-4">
-            <div className="space-y-2"><Label htmlFor="kpi-assignee">Staff member</Label><select id="kpi-assignee" required value={kpi.assigned_to_user_id} onChange={(e) => setKpi((p) => ({ ...p, assigned_to_user_id: e.target.value }))} className="w-full rounded-md border px-3 py-2 text-sm"><option value="">Select staff member</option>{staff.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></div>
+            <div className="space-y-2"><Label htmlFor="kpi-assignee">Person</Label><select id="kpi-assignee" required value={kpi.assigned_to_user_id} onChange={(e) => setKpi((p) => ({ ...p, assigned_to_user_id: e.target.value }))} className="w-full rounded-md border px-3 py-2 text-sm"><option value="">Select a person</option>{staff.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></div>
             <div className="space-y-2"><Label htmlFor="kpi-title">KPI title</Label><Input id="kpi-title" required placeholder="e.g. Customer delivery quality" value={kpi.title} onChange={(e) => setKpi((p) => ({ ...p, title: e.target.value }))} /></div>
             <div className="space-y-2"><Label htmlFor="kpi-description">Description</Label><Textarea id="kpi-description" placeholder="Optional context for this recurring KPI" value={kpi.description} onChange={(e) => setKpi((p) => ({ ...p, description: e.target.value }))} /></div>
             <div className="space-y-2"><Label htmlFor="kpi-cycle">Scoring cycle</Label><select id="kpi-cycle" value={kpi.review_cycle} onChange={(e) => setKpi((p) => ({ ...p, review_cycle: e.target.value }))} className="w-full rounded-md border px-3 py-2 text-sm"><option>Monthly</option><option>Quarterly</option><option>Annual</option></select><p className="text-xs text-muted-foreground">The same assignment is reused and receives a new score each period.</p></div>

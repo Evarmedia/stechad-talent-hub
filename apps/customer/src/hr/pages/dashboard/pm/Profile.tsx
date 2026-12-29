@@ -10,6 +10,7 @@ import { toast } from '@stechad/ui/hooks/use-toast';
 import { Camera, Loader2, X, ZoomIn } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { roleName } from "../../../lib/permissions";
 
 interface ProfileFormData {
   first_name: string;
@@ -289,7 +290,7 @@ const PMProfile = () => {
                     </h2>
                     <p className="text-slate-600 text-sm">{user?.email}</p>
                     <div className="mt-3 inline-block px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-medium">
-                      Project Manager
+                      {roleName(user)}
                     </div>
                   </div>
 

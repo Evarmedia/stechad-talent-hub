@@ -1,3 +1,4 @@
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import ServerDataState from "../../../../components/ServerDataState";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { useDataContext } from "../../../hooks/useDataContext";
@@ -10,6 +11,7 @@ import QuickActions from "./components/QuickActions";
 import RecentApplications from "./components/RecentApplications";
 
 const TalentDashboard = () => {
+  const title = useRoleTitle();
   const { talentDashboardData, loading } = useDataContext();
   const { user } = useAuthContext();
 
@@ -36,14 +38,14 @@ const TalentDashboard = () => {
   const activeProjects =
     talentDashboardData?.activeProjects ?? [];
 
-  if (!loading && !talentDashboardData) return <ServerDataState title="Talent dashboard" error="Dashboard data is unavailable. Please try again." onRetry={() => window.location.reload()} />;
+  if (!loading && !talentDashboardData) return <ServerDataState title={`${title("talent")} dashboard`} error="Dashboard data is unavailable. Please try again." onRetry={() => window.location.reload()} />;
 
   return (
     <div className="p-4 md:p-8 mx-auto">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
         <h1 className="text-2xl font-bold text-primary">
-          Talent Dashboard
+          {title("talent")} Dashboard
         </h1>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Calendar className="w-4 h-4" />

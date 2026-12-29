@@ -75,7 +75,7 @@ const Login = () => {
             style={{ display: 'none'}}
           >
             <option value="talent">Talent</option>
-            <option value="project_manager">Project Manager</option>
+            <option value="project_manager">Manager</option>
             <option value="staff">Staff</option>
             <option value="admin">Admin</option>
             <option value="super_admin">Super Admin</option>

@@ -41,7 +41,8 @@ it("shows an admin the real figures, with applications where payroll is closed t
   expect(asked()).not.toContain("payroll/runs"); expect(asked()).not.toContain("admin/audit-logs"); expect(asked()).not.toContain("admin/workforce");
 });
 it("shows a super admin the latest payroll that wasn't cancelled, and the audit log", async () => {
-  state.user = { role: "super_admin", effective_permissions: ["*"] }; show(open);
+  state.user = { role: "super_admin", effective_permissions: ["*"], role_names: { project_manager: "Team Lead", talent: "Engineer" } } as typeof state.user; show(open);
+  expect(await screen.findByText("Team Leads")).toBeInTheDocument(); expect(screen.getByText("All Engineers")).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Payroll summary" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Review payroll" })).toHaveAttribute("href", "/admin/payroll/runs/r1"); expect(screen.getByText("80%")).toBeInTheDocument();
   expect(await screen.findByText("User updated")).toBeInTheDocument(); expect(screen.queryByRole("link", { name: "My attendance" })).not.toBeInTheDocument();
@@ -61,7 +62,7 @@ it("leaves out what a custom role may not do", async () => {
   state.user = { role: "custom_ops", role_details: { permissions_managed: true }, effective_permissions: ["hr.admin", "hr.analytics"] }; show();
   await screen.findByRole("heading", { name: "Overview" });
   expect(asked()).not.toContain("staff/approvals"); expect(screen.queryByText("Needs your decision")).not.toBeInTheDocument(); expect(screen.queryByText("Waiting for approval")).not.toBeInTheDocument();
-  for (const name of ["Invite member", "Import staff", "Applications to review", "All talents"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+  for (const name of ["Invite member", "Import people", "Applications to review", "All Talents"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "All people" })).toBeInTheDocument();
 });
 it("keeps the page when approvals, payroll and the audit log fail, and lets each be tried again", async () => {
@@ -94,7 +95,7 @@ it("reads well for an organization that has just started", async () => {
   state.answers["admin/dashboard"] = { ...overview, statistics: { ...overview.statistics, totalApplications: 0 }, people: { total: 0, inactive: 0, active: 0, present: 0, departments: [], newest: [] }, applications: { pending: 0, in_progress: 0, accepted: 0, rejected: 0 } };
   state.answers["staff/approvals"] = []; show();
   expect(await screen.findByText("No active people yet.")).toBeInTheDocument(); expect(screen.getByText("No applications yet.")).toBeInTheDocument(); expect(screen.getByText("0% of 0 active people")).toBeInTheDocument();
-  expect(await screen.findByText("Nothing to decide")).toBeInTheDocument(); expect(screen.queryByText("Newest people")).not.toBeInTheDocument(); expect(screen.getByText("No talents yet.")).toBeInTheDocument();
+  expect(await screen.findByText("Nothing to decide")).toBeInTheDocument(); expect(screen.queryByText("Newest people")).not.toBeInTheDocument(); expect(screen.getByText("No Talents yet.")).toBeInTheDocument();
 });
 it("works out paydays, pay parts and request text", () => {
   expect([nextPayday(28, "2026-12-28"), nextPayday(28, "2026-12-29"), nextPayday(31, "2027-02-10"), nextPayday(30, "2027-02-28")]).toEqual(["2026-12-28", "2027-01-28", "2027-02-28", "2027-02-28"]);

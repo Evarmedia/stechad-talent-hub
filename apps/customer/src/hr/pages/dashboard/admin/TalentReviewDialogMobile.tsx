@@ -1,3 +1,4 @@
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import React from "react";
 import {
   Dialog,
@@ -27,6 +28,7 @@ const TalentReviewDialogMobile: React.FC<TalentReviewDialogMobileProps> = ({
   setSelectedTalent,
   onVet,
 }) => {
+  const title = useRoleTitle();
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -42,7 +44,7 @@ const TalentReviewDialogMobile: React.FC<TalentReviewDialogMobileProps> = ({
       </DialogTrigger>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto mx-4">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-bold text-primary">Review Talent</DialogTitle>
+          <DialogTitle className="text-2xl font-bold text-primary">Review {title("talent")}</DialogTitle>
         </DialogHeader>
         {selectedTalent && (
           <div className="space-y-6 py-2">
@@ -180,7 +182,7 @@ const TalentReviewDialogMobile: React.FC<TalentReviewDialogMobileProps> = ({
           {selectedTalent && !selectedTalent.is_vetted && (
             <Button onClick={() => onVet(selectedTalent.talent_id)} className="text-white">
               <CheckCircle className="w-4 h-4 mr-1" />
-              Vet Talent
+              Vet {title("talent")}
             </Button>
           )}
         </DialogFooter>

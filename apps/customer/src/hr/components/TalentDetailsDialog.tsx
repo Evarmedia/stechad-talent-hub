@@ -1,4 +1,4 @@
-
+import { useRoleTitle } from "../hooks/useRoleTitle";
 import React from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@stechad/ui/dialog";
 import { Badge } from "@stechad/ui/badge";
@@ -28,13 +28,14 @@ export const TalentDetailsDialog: React.FC<TalentDetailsDialogProps> = ({
   isOpen,
   onClose
 }) => {
+  const title = useRoleTitle();
   if (!talent) return null;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto mx-4">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-bold text-primary">Talent Profile</DialogTitle>
+          <DialogTitle className="text-2xl font-bold text-primary">{title("talent")} Profile</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6 py-2">

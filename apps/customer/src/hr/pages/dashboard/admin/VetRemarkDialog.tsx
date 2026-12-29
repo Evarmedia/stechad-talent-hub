@@ -1,3 +1,4 @@
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import { Button } from "@stechad/ui/button";
 import {
   Dialog,
@@ -34,6 +35,7 @@ const VetRemarkDialog: React.FC<VetRemarkDialogProps> = ({
   onVet,
   onResetRemark,
 }) => {
+  const title = useRoleTitle();
   const isRemarkProvided = remark.trim().length > 0;
 
   return (
@@ -60,7 +62,7 @@ const VetRemarkDialog: React.FC<VetRemarkDialogProps> = ({
               name="remark"
               value={remark}
               onChange={(e) => onRemarkChange(e.target.value)}
-              placeholder="Add Remarks about Talent"
+              placeholder={`Add Remarks about ${title("talent")}`}
               required
               rows={4}
             />
@@ -80,7 +82,7 @@ const VetRemarkDialog: React.FC<VetRemarkDialogProps> = ({
               disabled={!isRemarkProvided}
             >
               <CheckCircle className="w-4 h-4 mr-1" />
-              Vet Talent
+              Vet {title("talent")}
             </Button>
           )}
         </DialogFooter>

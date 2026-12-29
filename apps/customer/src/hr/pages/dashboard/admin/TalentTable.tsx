@@ -76,7 +76,7 @@ const TalentTable: React.FC<TalentTableProps> = ({ talents, loading }) => {
           ) : talents.length === 0 ? (
             <tr>
               <td className="p-4 text-center text-muted-foreground" colSpan={6}>
-                No talents found for this filter.
+                Nobody matches this filter.
               </td>
             </tr>
           ) : (
@@ -107,7 +107,7 @@ const TalentTable: React.FC<TalentTableProps> = ({ talents, loading }) => {
                         <DialogTitle>
                           {selectedTalent?.user.first_name}'s Profile
                         </DialogTitle>
-                        <DialogDescription>Talent profile details.</DialogDescription>
+                        <DialogDescription>Profile details.</DialogDescription>
                       </DialogHeader>
                       <div className="space-y-2">
                         <div>

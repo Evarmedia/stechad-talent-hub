@@ -90,13 +90,13 @@ it("lets a row be fixed inline and checked again, and needs an email column", as
 });
 
 it("shows file problems before sending anything, and the server's refusal", async () => {
-  const calls = serve(() => ({ status: 403, data: "You need the Manage staff permission to import staff." }));
+  const calls = serve(() => ({ status: 403, data: "You need the Manage staff permission to import people." }));
   show();
   upload("Email\n", "staff.csv");
   expect((await screen.findByRole("alert")).textContent).toMatch(/no people/);
   expect(calls).toHaveLength(0);
   upload("Email\nada@x.co");
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("You need the Manage staff permission to import staff."));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("You need the Manage staff permission to import people."));
 });
 
 it("explains the permission instead of the import when the person can't manage staff", () => {

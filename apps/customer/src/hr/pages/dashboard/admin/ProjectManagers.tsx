@@ -14,11 +14,13 @@ import {
 import { Input } from "@stechad/ui/input";
 import { Skeleton } from "@stechad/ui/skeleton";
 import { toast } from "@stechad/ui/hooks/use-toast";
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import { useDataContext } from "../../../hooks/useDataContext";
 import { Plus, User } from "lucide-react";
 import { useState } from "react";
 
 const ProjectManagers = () => {
+  const title = useRoleTitle(), role = title("project_manager"), roles = title("project_manager", true);
   // const [loading, setLoading] = useState(true);
   // const [pms, setPms] = useState([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -62,7 +64,7 @@ const ProjectManagers = () => {
       setFirstName("");
       setLastName("");
       setNewPmEmail("");
-      toast({ title: "Success", description: "PM invitation sent successfully!" });      
+      toast({ title: "Success", description: `${role} invitation sent successfully!` });      
     } catch (error) {
       // setFirstName("");
       // setLastName("");
@@ -81,13 +83,13 @@ const ProjectManagers = () => {
   return (
     <div className="p-4 md:p-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-        <h1 className="text-2xl font-bold">Project Managers</h1>
+        <h1 className="text-2xl font-bold">{roles}</h1>
         {/* Invite Pm button and Dialog */}
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
             <Button className="w-full md:w-auto text-white">
               <Plus className="w-4 h-4 mr-2" />
-              Invite PM
+              Invite {role}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-md mx-4">
@@ -118,13 +120,13 @@ const ProjectManagers = () => {
             ) : (
               <>
                 <DialogHeader>
-                  <DialogTitle>Add Project Manager</DialogTitle>
+                  <DialogTitle>Add {role}</DialogTitle>
                 </DialogHeader>
 
                 <div className="space-y-4">
                   <div>
                     <label className="text-sm font-medium">
-                      Project Manager's Name:
+                      {role}'s Name:
                     </label>
                     <Input
                       value={firstName}
@@ -139,7 +141,7 @@ const ProjectManagers = () => {
                       type="email"
                       value={newPmEmail}
                       onChange={(e) => setNewPmEmail(e.target.value)}
-                      placeholder="pm@company.com"
+                      placeholder="name@company.com"
                       required
                     />
                     <p className="text-xs text-muted-foreground mt-1">
@@ -162,7 +164,7 @@ const ProjectManagers = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Project Managers List ({projectManagers.length})</CardTitle>
+          <CardTitle>{roles} List ({projectManagers.length})</CardTitle>
         </CardHeader>
         <CardContent>
           {/* Mobile: Card layout */}
@@ -217,7 +219,7 @@ const ProjectManagers = () => {
             <table className="w-full">
               <thead>
                 <tr className="text-left border-b">
-                  <th className="p-3 text-sm font-medium text-muted-foreground">PM</th>
+                  <th className="p-3 text-sm font-medium text-muted-foreground">{role}</th>
                   <th className="p-3 text-sm font-medium text-muted-foreground">Email</th>
                   <th className="p-3 text-sm font-medium text-muted-foreground">Projects</th>
                   <th className="p-3 text-sm font-medium text-muted-foreground">Status</th>

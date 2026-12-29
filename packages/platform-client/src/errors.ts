@@ -35,7 +35,7 @@ const productErrors: Record<string, string> = {
   PRODUCT_NOT_IMPLEMENTED:
     "This product is coming soon and cannot be activated.",
   PRODUCT_PERSONA_PROFILE_REQUIRED:
-    "This role requires an existing Talent or Project Manager profile. Choose a Staff or administrator role, or complete the appropriate enrollment first.",
+    "This role needs a profile this member does not have yet. Choose another role, or complete the appropriate enrollment first.",
   PRODUCT_PROFILE_ARCHIVED:
     "This member has an archived HR profile. Restore the profile before assigning access.",
   PRODUCT_MEMBER_INVALID:

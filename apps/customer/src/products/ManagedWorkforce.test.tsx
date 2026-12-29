@@ -38,6 +38,7 @@ beforeEach(() => {
             permissions_managed: true,
             permission_keys: superAdminGrant ? ["approve_leave"] : [],
           },
+          { role_id: "lead", role_key: "project_manager", name: "Team Lead", is_system: true, permissions_managed: true, permission_keys: [] },
           {
             role_id: "custom",
             role_key: "custom_reviewer",
@@ -97,6 +98,8 @@ it("shows actual managed Super Admin permissions and requires confirmation for c
   });
   await waitFor(() => expect(toggle).toBeEnabled());
   expect(toggle).not.toBeChecked();
+  expect(screen.getByRole("columnheader", { name: "Team Lead" })).toBeInTheDocument();
+  expect(screen.getByRole("switch", { name: "Approve leave for Team Lead" })).toBeInTheDocument();
   expect(
     screen.queryByText(/Super Admin permissions are always enabled/),
   ).not.toBeInTheDocument();

@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@stechad/ui/table";
 import { useAuthContext } from "../hooks/useAuthContext";
-import { canUseHRSurface, managedPermissions } from "../hr/lib/permissions";
+import { canUseHRSurface, managedPermissions, roleName } from "../hr/lib/permissions";
 import ReasonDialog from "@stechad/ui/ReasonDialog";
 import api from "@stechad/platform-client/apiService";
 type MatrixRole = {
@@ -61,6 +61,7 @@ export default function HRRolePermissionMatrix({
   const [change, setChange] = useState<Change | null>(null);
   const managed =
     managedPermissions(user) || roles.some((role) => role.permissions_managed);
+  const nameOf = (key: string) => roles.find((role) => role.role_key === key)?.name || roleName({ role: key });
   const value = (
     roleKey: "super_admin" | "admin" | "project_manager" | "staff",
     permission: MatrixPermission,
@@ -77,7 +78,7 @@ export default function HRRolePermissionMatrix({
   ) => {
     if (managed)
       setChange({
-        label: `${permission.name} for ${role === "super_admin" ? "Super Admin" : role.replace(/_/g, " ")}`,
+        label: `${permission.name} for ${nameOf(role)}`,
         enabled,
         resource: "admin/role-permissions",
         id: permission.id,
@@ -111,8 +112,8 @@ export default function HRRolePermissionMatrix({
       <CardContent>
         <p className="mb-4 text-sm text-muted-foreground">
           {managed
-            ? "Managed role permissions are explicit. HR administrators can edit Admin, Project Manager and Staff grants; the Super Admin capability is required for protected Super Admin and custom role grants. Changes apply to assigned members after confirmation."
-            : "Admins can configure permissions for Admin, Project Manager, and Staff roles. Only Super Admin can change custom role permissions. Super Admin permissions are always enabled and cannot be changed."}
+            ? `Managed role permissions are explicit. People with HR administration access can edit ${nameOf("admin")}, ${nameOf("project_manager")} and ${nameOf("staff")} grants; managing HR roles is required for protected ${nameOf("super_admin")} and custom role grants. Changes apply to assigned members after confirmation.`
+            : `People with HR administration access can configure permissions for ${nameOf("admin")}, ${nameOf("project_manager")}, and ${nameOf("staff")} roles. Only ${nameOf("super_admin")} can change custom role permissions. ${nameOf("super_admin")} permissions are always enabled and cannot be changed.`}
         </p>
         {managed && (
           <Link
@@ -126,10 +127,7 @@ export default function HRRolePermissionMatrix({
           <TableHeader>
             <TableRow>
               <TableHead>Permission</TableHead>
-              <TableHead>Super Admin</TableHead>
-              <TableHead>Admin</TableHead>
-              <TableHead>Project Manager</TableHead>
-              <TableHead>Staff</TableHead>
+              {["super_admin", "admin", "project_manager", "staff"].map((key) => <TableHead key={key}>{nameOf(key)}</TableHead>)}
               {roles
                 .filter((role) => !role.is_system)
                 .map((role) => (
@@ -152,7 +150,7 @@ export default function HRRolePermissionMatrix({
                     onCheckedChange={(enabled) =>
                       systemChange(permission, "super_admin", enabled)
                     }
-                    aria-label={`${permission.name} for Super Admin`}
+                    aria-label={`${permission.name} for ${nameOf("super_admin")}`}
                   />
                 </TableCell>
                 {(["admin", "project_manager", "staff"] as const).map(
@@ -167,7 +165,7 @@ export default function HRRolePermissionMatrix({
                         onCheckedChange={(enabled) =>
                           systemChange(permission, role, enabled)
                         }
-                        aria-label={`${permission.name} for ${role.replace("_", " ")}`}
+                        aria-label={`${permission.name} for ${nameOf(role)}`}
                       />
                     </TableCell>
                   ),

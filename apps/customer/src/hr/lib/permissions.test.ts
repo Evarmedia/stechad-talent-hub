@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { can, canAny, canVisitHRPath, impliedPermission } from "./permissions";
+import { can, canAny, canVisitHRPath, impliedPermission, plural, roleName, roleTitle } from "./permissions";
 describe("effective permissions", () => {
   it("accepts canonical and legacy project grants and supports the wildcard", () => {
     expect(can({ effective_permissions: ["create_project"] }, "create_projects")).toBe(true);
@@ -34,4 +34,13 @@ describe("payroll permissions", () => {
     expect(canVisitHRPath(user, "/admin/payroll/bank-changes")).toBe(true);
     expect(canVisitHRPath(user, "/admin/users")).toBe(false);
   });
+});
+describe("role names", () => {
+  it("uses the names the organization chose, and the defaults when it has none", () => {
+    const user = { role_names: { project_manager: "Team Lead", talent: "Engineer" } };
+    expect(roleTitle(user, "project_manager")).toBe("Team Lead"); expect(roleTitle(user, "talent")).toBe("Engineer"); expect(roleTitle(user, "staff")).toBe("Staff");
+    for (const none of [null, {}, { role_names: null }]) expect(roleTitle(none, "project_manager")).toBe("Manager");
+    expect(roleName({ role: "project_manager" })).toBe("Manager"); expect(roleName({ role: "project_manager", role_details: { name: "Site lead" } })).toBe("Site lead");
+  });
+  it("makes plurals", () => { expect(["Manager", "Team Lead", "Deputy", "Attorney", "Operations", "Coach", "Foreman", "Head of Delivery"].map(plural)).toEqual(["Managers", "Team Leads", "Deputies", "Attorneys", "Operations", "Coaches", "Foremen", "Heads of Delivery"]); });
 });

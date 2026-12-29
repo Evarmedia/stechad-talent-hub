@@ -114,16 +114,16 @@ const StaffProfile = () => {
     catch (error) { toast({ title: "Could not update location consent", description: getErrorMessage(error), variant: "destructive" }); }
   };
 
-  if (dataLoading || dataError) return <ServerDataState title="Staff profile" error={dataError} onRetry={() => void loadProfile()} />;
+  if (dataLoading || dataError) return <ServerDataState title={`${roleName(account)} profile`} error={dataError} onRetry={() => void loadProfile()} />;
 
   return (
     <div className="p-4 md:p-8 mx-auto space-y-6"><form onSubmit={save} className="space-y-6">
-      <div><p className="text-sm uppercase tracking-[0.2em] text-primary/80">Profile</p><h1 className="text-2xl font-bold text-primary">Staff profile</h1></div>
+      <div><p className="text-sm uppercase tracking-[0.2em] text-primary/80">Profile</p><h1 className="text-2xl font-bold text-primary">{roleName(account)} profile</h1></div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2"><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="w-5 h-5" />Personal details</CardTitle></CardHeader><CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="md:col-span-2 flex flex-col items-center gap-3 rounded-lg border bg-muted/20 p-5 sm:flex-row">
             <Avatar className="h-24 w-24 border-2 border-background shadow">
-              <AvatarImage src={avatarPreview} alt={`${form.first_name} ${form.last_name}`.trim() || "Staff profile"} />
+              <AvatarImage src={avatarPreview} alt={`${form.first_name} ${form.last_name}`.trim() || "Your photo"} />
               <AvatarFallback className="text-xl">{`${form.first_name?.[0] || "S"}${form.last_name?.[0] || ""}`.toUpperCase()}</AvatarFallback>
             </Avatar>
             <div className="text-center sm:text-left">

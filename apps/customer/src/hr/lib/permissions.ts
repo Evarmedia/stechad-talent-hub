@@ -39,7 +39,15 @@ export const adminRedirectForPath = (user: PermissionUser, pathname: string, sea
 };
 
 export const isCustomEmployee = (user: PermissionUser) => Boolean(user?.role_details?.is_system === false && !["admin", "super_admin", "project_manager", "staff", "talent"].includes(user?.role || ""));
-export const roleName = (user: { role?: string; role_details?: { name?: string } } | null | undefined) => user?.role_details?.name || ({ super_admin: "Super Admin", admin: "Admin", project_manager: "Project Manager", staff: "Staff", talent: "Talent" }[user?.role || ""] || user?.role?.replace(/_/g, " ") || "Team member");
+const ROLE_NAMES = { super_admin: "Super Admin", admin: "Admin", project_manager: "Manager", talent: "Talent", staff: "Staff" };
+export type StandardRole = keyof typeof ROLE_NAMES;
+// What this organization calls a standard role (the session carries the names), for screens that name the role itself.
+export const roleTitle = (user: { role_names?: Partial<Record<StandardRole, string>> | null } | null | undefined, role: StandardRole) => user?.role_names?.[role] || ROLE_NAMES[role];
+// A person's own role.
+export const roleName = (user: { role?: string; role_details?: { name?: string } } | null | undefined) => user?.role_details?.name || ROLE_NAMES[user?.role as StandardRole] || user?.role?.replace(/_/g, " ") || "Team member";
+// "Head of Delivery" becomes "Heads of Delivery".
+// shortcut: English endings only, use Intl.PluralRules with stored plurals if roles are ever named in other languages.
+export const plural = (name: string) => name.replace(/^.+?(?= of |$)/i, (word) => /s$/i.test(word) ? word : /man$/i.test(word) ? `${word.slice(0, -2)}en` : /[^aeiou]y$/i.test(word) ? `${word.slice(0, -1)}ies` : /(ch|sh|x|z)$/i.test(word) ? `${word}es` : `${word}s`);
 export const personalBasePath = (user: PermissionUser) => isAdmin(user) ? "/admin" : user?.role === "project_manager" ? "/dashboard/pm" : user?.role === "talent" ? "/dashboard/talent" : "/dashboard/staff";
 
 // Role names describe the workspace persona; managed permissions alone authorize surfaces.

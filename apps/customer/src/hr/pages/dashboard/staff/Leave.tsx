@@ -75,7 +75,7 @@ const StaffLeavePage = () => {
       await apiService.post("staff/leave", form);
       toast({
         title: "Leave request submitted",
-        description: "An admin has been notified.",
+        description: "The people who approve leave have been notified.",
       });
       setForm({
         type: "Annual Leave",

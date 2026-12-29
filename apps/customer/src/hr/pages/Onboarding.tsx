@@ -1,4 +1,4 @@
-
+import { useRoleTitle } from "../hooks/useRoleTitle";
 import { Button } from "@stechad/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
 import { Progress } from "@stechad/ui/progress";
@@ -14,6 +14,7 @@ import { useOnboardingForm } from "./Onboarding/useOnboardingForm";
 const TOTAL_STEPS = 4;
 
 const Onboarding = () => {
+  const title = useRoleTitle();
   const [currentStep, setCurrentStep] = React.useState(1);
   const [stepErrors, setStepErrors] = React.useState<string[]>([]);
   
@@ -127,7 +128,7 @@ const Onboarding = () => {
     <div className="min-h-screen flex flex-col items-center justify-center px-4 py-8">
       <Card className="w-full max-w-4xl">
         <CardHeader>
-          <CardTitle className="mb-2 text-primary text-center text-2xl">Talent Onboarding</CardTitle>
+          <CardTitle className="mb-2 text-primary text-center text-2xl">{title("talent")} Onboarding</CardTitle>
           <p className="text-center text-muted-foreground mb-4">Complete your profile to get started</p>
           
           <div className="space-y-2">

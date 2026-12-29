@@ -16,7 +16,7 @@ export default function Payroll() {
     const walletLink = wallet && <p className="mt-3"><Link className="text-primary underline" to="/admin/payroll/wallet">{hasWallet(status) ? "Open your wallet" : "Fill in the wallet application"}</Link>{hasWallet(status) ? ", which stays available." : " now, and submit it once you have a paid plan."}</p>;
     if (!status.enabled) return notice("Payroll is off", <>STECHAD has turned payroll off for everyone. Your pay details are kept and come back when it is on again.{walletLink}</>);
     if (!status.included) return notice("Your plan does not include payroll", <>Payroll comes with every paid HR plan. An organization owner or administrator can change the plan in <Link className="text-primary underline" to="/organization/billing">Billing</Link>.{walletLink}</>);
-    return notice("Access denied", "Your role does not include payroll. An HR super admin can add it to your role.");
+    return notice("Access denied", "Your role does not include payroll. Someone who manages HR roles can add it to your role.");
   }
   return <div className="min-w-0 space-y-6 p-4 md:p-8">
     <div><h1 tabIndex={-1} className="text-2xl font-bold text-primary">Payroll</h1>{open && <p className="mt-1 text-sm text-muted-foreground">Prepare each month's pay, set what people are paid and check changes to their bank details.</p>}</div>

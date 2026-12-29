@@ -311,7 +311,7 @@ export default function ProductAccess({
               <h3 className="font-semibold">Organization roles</h3>
               <p className="text-sm text-muted-foreground">
                 Changes affect this organization's role copies. Custom roles use
-                the Staff workspace; permissions determine the features they can
+                the self-service workspace; permissions determine the features they can
                 use.
               </p>
               <Button onClick={() => setEdit("new")}>Create role</Button>
@@ -611,7 +611,7 @@ function RoleEditor({
         {permissions.map(({ permission_key: key, name }) => {
           const implied = impliedPermission(key, keys);
           const hint = implied
-            ? "HR super admins always have this."
+            ? "Always included with managing HR roles."
             : permissionHints[key];
           return (
             <label key={key} className="flex items-start gap-3 text-sm">

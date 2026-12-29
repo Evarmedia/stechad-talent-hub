@@ -10,6 +10,7 @@ import { toast } from '@stechad/ui/hooks/use-toast';
 import { Camera, Loader2, X, ZoomIn } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { roleName } from "../../../lib/permissions";
 
 interface ProfileFormData {
   first_name: string;
@@ -271,7 +272,7 @@ const AdminProfile = () => {
                     </h2>
                     <p className="text-slate-600 text-sm">{user?.email}</p>
                     <div className="mt-3 inline-block px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
-                      Platform Administrator
+                      {roleName(user)}
                     </div>
                   </div>
 
@@ -283,7 +284,7 @@ const AdminProfile = () => {
                     <div className="text-center">
                       <p className="text-slate-500 text-sm">Status</p>
                       <p className="text-lg font-semibold text-slate-900">
-                        {formData.is_super_admin ? "Super Admin" : "Admin"}
+                        {user?.is_active === false ? "Inactive" : "Active"}
                       </p>
                     </div>
                   </div>
@@ -396,7 +397,7 @@ const AdminProfile = () => {
                 {/* Admin Info Section */}
                 <div>
                   <h3 className="text-lg font-semibold text-slate-900 mb-6">
-                    Administrator Details
+                    Access details
                   </h3>
                   <div className="grid grid-cols-1 gap-6">
                     <div>
@@ -414,10 +415,10 @@ const AdminProfile = () => {
 
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-2">
-                        Admin Level
+                        Role
                       </label>
                       <div className="px-4 py-3 bg-slate-100 rounded-lg text-slate-700 font-medium">
-                        {formData.is_super_admin ? "Super Administrator" : "Administrator"}
+                        {roleName(user)}
                       </div>
                     </div>
                   </div>

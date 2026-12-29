@@ -1,3 +1,4 @@
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import { TalentDetailsDialog } from "../../../components/TalentDetailsDialog";
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
@@ -25,6 +26,7 @@ interface Talent {
 }
 
 const Talents = () => {
+  const title = useRoleTitle();
   // const [loading, setLoading] = useState(true);
   // const [talents, setTalents] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -115,7 +117,7 @@ const Talents = () => {
   return (
     <div className="p-4 md:p-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-        <h1 className="text-2xl font-bold">Talents Management</h1>
+        <h1 className="text-2xl font-bold">{title("talent", true)} Management</h1>
         <Button onClick={handleExportXlsx} variant="outline">
           <Download className="w-4 h-4 mr-2" />
           Export data
@@ -129,7 +131,7 @@ const Talents = () => {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
-            placeholder="Search talents by name, country or email..."
+            placeholder="Search by name, country or email..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-10"
@@ -149,14 +151,14 @@ const Talents = () => {
           onChange={(e) => setDateFilter(e.target.value)}
           className="border rounded-md px-3 py-2 bg-background"
         >
-          <option value="All">All Talents</option>
+          <option value="All">All {title("talent", true)}</option>
           <option value="Recent">Recent (Last Month)</option>
         </select>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Talents List ({sortedTalents.length})</CardTitle>
+          <CardTitle>{title("talent", true)} List ({sortedTalents.length})</CardTitle>
         </CardHeader>
         <CardContent>
           {/* Mobile: Card layout */}
@@ -245,7 +247,7 @@ const Talents = () => {
             <table className="w-full">
               <thead>
                 <tr className="text-left border-b">
-                  <th className="p-3 text-sm font-bold text-muted-foreground">Talent</th>
+                  <th className="p-3 text-sm font-bold text-muted-foreground">{title("talent")}</th>
                   <th className="p-3 text-sm font-bold text-muted-foreground">Skills</th>
                   <th className="p-3 text-sm font-bold text-muted-foreground">Experience</th>
                   <th className="p-3 text-sm font-bold text-muted-foreground">City</th>

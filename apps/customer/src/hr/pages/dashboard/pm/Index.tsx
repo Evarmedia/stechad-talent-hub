@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
 import { Progress } from "@stechad/ui/progress";
 import { Skeleton } from "@stechad/ui/skeleton";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { roleName } from "../../../lib/permissions";
 import { useDataContext } from "../../../hooks/useDataContext";
 import { Briefcase, Calendar, Clock, TrendingUp, Users } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -59,12 +60,12 @@ const PMDashboard = () => {
     }
   };
 
-  if (!loading && !pmDashboardData) return <ServerDataState title="Project manager dashboard" error="Dashboard data is unavailable. Please try again." onRetry={() => window.location.reload()} />;
+  if (!loading && !pmDashboardData) return <ServerDataState title={`${roleName(user)} dashboard`} error="Dashboard data is unavailable. Please try again." onRetry={() => window.location.reload()} />;
 
   return (
     <div className="p-4 md:p-8 mx-auto">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-primary">Project Manager Dashboard</h1>
+        <h1 className="text-2xl font-bold text-primary">{roleName(user)} Dashboard</h1>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Calendar className="w-4 h-4" />
           <span>Last updated: {new Date().toLocaleDateString()}</span>
