@@ -8,6 +8,8 @@ import { notify } from '@stechad/ui/sonner';
 import { getErrorMessage } from '@stechad/platform-client/errors';
 type Session = { session_id: string; current: boolean; user_agent?: string; auth_method: string; created_at?: string; last_seen_at?: string; expires_at?: string; revoked_at?: string };
 
+type Selection = Session | 'all' | 'history';
+
 const OTHERS_SHOWN = 5;
 const methods: Record<string, string> = { password: 'Password', google: 'Google', legacy_exchange: 'Upgraded sign-in' };
 
@@ -35,13 +37,14 @@ const inactive = (session: Session) => Boolean(session.revoked_at) || (session.e
 
 export default function SessionControls() {
   const trigger = useRef<HTMLElement | null>(null);
-  const choose = (selection: Session | 'all') => { trigger.current = document.activeElement as HTMLElement; setSelected(selection); };
+  const refresh = useRef<HTMLButtonElement | null>(null);
+  const choose = (selection: Selection) => { trigger.current = document.activeElement as HTMLElement; setSelected(selection); };
   const [sessions, setSessions] = useState<Session[]>([]);
   const [legacy, setLegacy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<Session | 'all' | null>(null);
+  const [selected, setSelected] = useState<Selection | null>(null);
   const [showAllOthers, setShowAllOthers] = useState(false);
   const [showInactive, setShowInactive] = useState(false);
   const load = useCallback(async () => {
@@ -57,6 +60,10 @@ export default function SessionControls() {
     if (!selected || busy) return;
     setBusy(true);
     try {
+      if (selected === 'history') {
+        await api.deleteCollection('auth/sessions'); setShowInactive(false); await load(); setSelected(null); notify.success('Session history cleared.');
+        return;
+      }
       const response = selected === 'all' ? await api.post('auth/logout-all', {}) : await api.delete('auth/sessions', selected.session_id);
       if (selected === 'all' || response.data.current_session) {
         api.clearTokens(); setSessions([]); notify.info('Signed out. Sign in again to continue.');
@@ -97,7 +104,7 @@ export default function SessionControls() {
       <CardDescription>{loading && !sessions.length ? 'Checking where you are signed in…' : `${active.length} active · Revoke a device you no longer use. Other devices stay signed in.`}</CardDescription>
     </div>
     <div className="flex items-center gap-2">
-      <Button size="icon" variant="ghost" aria-label="Refresh sessions" title="Refresh sessions" disabled={loading || busy} onClick={() => void load()}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} /></Button>
+      <Button ref={refresh} size="icon" variant="ghost" aria-label="Refresh sessions" title="Refresh sessions" disabled={loading || busy} onClick={() => void load()}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} /></Button>
       <Button size="sm" variant="outline" disabled={busy || !active.length} onClick={() => choose('all')}>Sign out all devices</Button>
     </div>
   </CardHeader><CardContent className="space-y-4">
@@ -108,9 +115,12 @@ export default function SessionControls() {
     {active.length > 0 && <ul className="divide-y" aria-label="Active sessions">{[...current, ...shownOthers].map(row)}</ul>}
     {others.length > OTHERS_SHOWN && <Button size="sm" variant="ghost" onClick={() => setShowAllOthers(value => !value)}>{showAllOthers ? 'Show fewer devices' : `Show ${plural(others.length - OTHERS_SHOWN, 'more device')}`}</Button>}
     {ended.length > 0 && <div className="border-t pt-3">
-      <Button size="sm" variant="ghost" aria-expanded={showInactive} onClick={() => setShowInactive(value => !value)}>{showInactive ? 'Hide signed-out and expired sessions' : `Show ${plural(ended.length, 'signed-out or expired session')}`}</Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button size="sm" variant="ghost" aria-expanded={showInactive} onClick={() => setShowInactive(value => !value)}>{showInactive ? 'Hide signed-out and expired sessions' : `Show ${plural(ended.length, 'signed-out or expired session')}`}</Button>
+        {showInactive && <Button size="sm" variant="outline" disabled={busy} onClick={() => choose('history')}>Clear history</Button>}
+      </div>
       {showInactive && <ul className="divide-y" aria-label="Signed-out and expired sessions">{ended.map(row)}</ul>}
     </div>}
-    <AlertDialog open={!!selected} onOpenChange={open => { if (!open && !busy) setSelected(null); }}><AlertDialogContent onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }} className="max-h-[85dvh] overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>{selected === 'all' ? 'Sign out all devices?' : 'Revoke this session?'}</AlertDialogTitle><AlertDialogDescription>{selected === 'all' ? 'Every device, including this one, will need to sign in again.' : `Revoke ${selected ? describeDevice(selected.user_agent).name : 'this device'}? It will need to sign in again.`}</AlertDialogDescription></AlertDialogHeader>{error && <p role="alert">{error}</p>}<AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><Button variant="destructive" disabled={busy} aria-busy={busy} onClick={() => void revoke()}>{selected === 'all' ? 'Sign out all devices' : 'Revoke session'}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={!!selected} onOpenChange={open => { if (!open && !busy) setSelected(null); }}><AlertDialogContent onCloseAutoFocus={event => { event.preventDefault(); (trigger.current?.isConnected ? trigger.current : refresh.current)?.focus(); }} className="max-h-[85dvh] overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>{selected === 'all' ? 'Sign out all devices?' : selected === 'history' ? 'Clear session history?' : 'Revoke this session?'}</AlertDialogTitle><AlertDialogDescription>{selected === 'all' ? 'Every device, including this one, will need to sign in again.' : selected === 'history' ? 'This permanently removes all your signed-out and expired sessions, including older ones not listed. Devices that are signed in stay signed in.' : `Revoke ${selected ? describeDevice(selected.user_agent).name : 'this device'}? It will need to sign in again.`}</AlertDialogDescription></AlertDialogHeader>{error && <p role="alert">{error}</p>}<AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><Button variant="destructive" disabled={busy} aria-busy={busy} onClick={() => void revoke()}>{selected === 'all' ? 'Sign out all devices' : selected === 'history' ? 'Clear history' : 'Revoke session'}</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </CardContent></Card>;
 }
