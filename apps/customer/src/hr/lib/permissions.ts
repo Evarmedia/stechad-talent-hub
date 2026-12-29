@@ -39,7 +39,11 @@ export const adminRedirectForPath = (user: PermissionUser, pathname: string, sea
 };
 
 export const isCustomEmployee = (user: PermissionUser) => Boolean(user?.role_details?.is_system === false && !["admin", "super_admin", "project_manager", "staff", "talent"].includes(user?.role || ""));
-export const roleName = (user: { role?: string; role_details?: { name?: string } } | null | undefined) => user?.role_details?.name || ({ super_admin: "Super Admin", admin: "Admin", project_manager: "Project Manager", staff: "Staff", talent: "Talent" }[user?.role || ""] || user?.role?.replace(/_/g, " ") || "Team member");
+export const roleName = (user: { role?: string; role_details?: { name?: string } } | null | undefined) => user?.role_details?.name || ({ super_admin: "Super Admin", admin: "Admin", project_manager: "Manager", staff: "Staff", talent: "Talent" }[user?.role || ""] || user?.role?.replace(/_/g, " ") || "Team member");
+// What this organization calls its manager role (the session carries it), for screens that name the role rather than a person's own.
+export const managerRole = (user: { manager_role_name?: string | null } | null | undefined) => user?.manager_role_name || "Manager";
+// shortcut: English endings only, use Intl.PluralRules with stored plurals if roles are ever named in other languages.
+export const plural = (name: string) => /s$/i.test(name) ? name : /[^aeiou]y$/i.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`;
 export const personalBasePath = (user: PermissionUser) => isAdmin(user) ? "/admin" : user?.role === "project_manager" ? "/dashboard/pm" : user?.role === "talent" ? "/dashboard/talent" : "/dashboard/staff";
 
 // Role names describe the workspace persona; managed permissions alone authorize surfaces.

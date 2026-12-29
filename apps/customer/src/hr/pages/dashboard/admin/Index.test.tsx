@@ -41,7 +41,8 @@ it("shows an admin the real figures, with applications where payroll is closed t
   expect(asked()).not.toContain("payroll/runs"); expect(asked()).not.toContain("admin/audit-logs"); expect(asked()).not.toContain("admin/workforce");
 });
 it("shows a super admin the latest payroll that wasn't cancelled, and the audit log", async () => {
-  state.user = { role: "super_admin", effective_permissions: ["*"] }; show(open);
+  state.user = { role: "super_admin", effective_permissions: ["*"], manager_role_name: "Team Lead" } as typeof state.user; show(open);
+  expect(await screen.findByText("Team Leads")).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Payroll summary" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Review payroll" })).toHaveAttribute("href", "/admin/payroll/runs/r1"); expect(screen.getByText("80%")).toBeInTheDocument();
   expect(await screen.findByText("User updated")).toBeInTheDocument(); expect(screen.queryByRole("link", { name: "My attendance" })).not.toBeInTheDocument();

@@ -130,8 +130,7 @@ const PMProjectInvoicePage = () => {
               </select>
               {projects.length === 0 && (
                 <p className='text-xs text-muted-foreground'>
-                  No completed projects are assigned to your project-manager
-                  profile.
+                  No completed projects are assigned to you.
                 </p>
               )}
               <Input

@@ -22,7 +22,7 @@ export const AdminProvider = ({ children }) => {
       toast({
         title: "Success",
         description:
-          response?.message || "Project Manager invited successfully oo",
+          response?.message || "Invitation sent successfully.",
       });
 
       return response;
@@ -33,7 +33,7 @@ export const AdminProvider = ({ children }) => {
         title: "Info",
         description:
           error.message ||
-          "Failed to invite Project Manager. Please try again.",
+          "Failed to send the invitation. Please try again.",
       });
 
       throw error;

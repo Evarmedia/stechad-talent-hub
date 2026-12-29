@@ -1,4 +1,4 @@
-import { can } from "../../../lib/permissions";
+import { can, managerRole } from "../../../lib/permissions";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import ServerDataState from "../../../../components/ServerDataState";
 import {
@@ -196,12 +196,12 @@ const AdminProjects = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Assign project manager</label>
+                <label className="text-sm font-medium">Assign {managerRole(user)}</label>
                 <select name="project_manager_id" value={form.project_manager_id} onChange={handleChange} className="w-full rounded-md border border-border px-3 py-2 text-sm">
                   <option value="">Unassigned</option>
                   {projectManagers.map((pm) => (
                     <option key={pm.project_managers_id} value={pm.project_managers_id}>
-                      {pm.user?.first_name || "Project"} {pm.user?.last_name || "Manager"}
+                      {[pm.user?.first_name, pm.user?.last_name].filter(Boolean).join(" ") || "Unnamed person"}
                     </option>
                   ))}
                 </select>
@@ -243,7 +243,7 @@ const AdminProjects = () => {
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="font-semibold text-primary">{project.title}</p>
-                      <p className="text-xs text-muted-foreground">{project.project_manager?.user?.first_name || "Unassigned"} {project.project_manager?.user?.last_name || "manager"}</p>
+                      <p className="text-xs text-muted-foreground">{[project.project_manager?.user?.first_name, project.project_manager?.user?.last_name].filter(Boolean).join(" ") || "Unassigned"}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="rounded-full bg-red-50 px-2 py-1 text-xs font-medium text-red-700">{project.status}</span>

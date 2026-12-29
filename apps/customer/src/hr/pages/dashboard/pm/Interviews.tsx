@@ -140,7 +140,7 @@ const Interviews = () => {
                           </div>
                         ) : (<div className="mt-2">
                           <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                            Zoom link will be provided by Project Manager
+                            The Zoom link will be added by the organizer
                           </span>
                           </div>)}
                       </div>

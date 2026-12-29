@@ -10,7 +10,7 @@ import { useRemoteData } from "../../../../hooks/useRemoteData";
 import type { AdminOverview } from "../../../../types/dashboard";
 import { useApprovals } from "../../../hooks/useApprovals";
 import { canOpenPayroll, usePayroll } from "../../../hooks/usePayroll";
-import { can, canAny, canUseHRSurface, hasPersonalWorkforce, payrollPermissions } from "../../../lib/permissions";
+import { can, canAny, canUseHRSurface, hasPersonalWorkforce, managerRole, payrollPermissions, plural } from "../../../lib/permissions";
 import { monthName } from "../../../lib/payMonths";
 import { onWorkforceChange } from "../../../lib/workforceChanged";
 import DecisionList from "./components/DecisionList";
@@ -76,7 +76,7 @@ export default function AdminDashboard() {
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3 xl:grid-cols-6">
       <Total label="Users" value={totals.totalUsers} note={`${totals.newUsersThisMonth} new in 30 days`} />
       <Total label="Talents" value={totals.totalTalents} />
-      <Total label="Project managers" value={totals.totalProjectManagers} />
+      <Total label={plural(managerRole(user))} value={totals.totalProjectManagers} />
       <Total label="Jobs" value={totals.totalJobs ?? "–"} note={totals.totalJobs === null ? "Not in your plan" : `${totals.openJobs} open`} />
       <Total label="Applications" value={totals.totalApplications ?? "–"} note={totals.totalApplications === null ? "Not in your plan" : `${totals.newApplicationsThisMonth} new in 30 days`} />
       <Total label="Deleted users" value={totals.softDeletedUsers} note="History kept" />

@@ -47,6 +47,14 @@ it("does not show Workforce without management or approval permissions", () => {
   expect(screen.queryByRole("link", { name: "Manage workforce" })).not.toBeInTheDocument();
 });
 
+it("names the managers page after the organization's own name for the role", () => {
+  for (const [manager_role_name, label] of [[undefined, "Managers"], ["Team Lead", "Team Leads"]]) {
+    state.user = { role: "admin", effective_permissions: ["*"], manager_role_name } as PermissionUser;
+    const view = render(<MemoryRouter initialEntries={["/admin"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
+    expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", "/admin/project-managers");
+    view.unmount();
+  }
+});
 it("gives custom roles the employee navigation and their saved name", () => {
   state.user = { role: "finance_reviewer", role_details: { name: "Finance Reviewer", is_system: false }, effective_permissions: ["approve_leave"] };
   render(<MemoryRouter initialEntries={["/dashboard/staff"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);

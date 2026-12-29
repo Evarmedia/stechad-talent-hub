@@ -1,4 +1,4 @@
-import { can, canAny, isAdmin, hasPersonalWorkforce, workforcePermissions, isCustomEmployee, roleName, managedPermissions, canUseHRSurface, canVisitHRPath } from "../lib/permissions";
+import { can, canAny, isAdmin, hasPersonalWorkforce, workforcePermissions, isCustomEmployee, roleName, managerRole, plural, managedPermissions, canUseHRSurface, canVisitHRPath } from "../lib/permissions";
 
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@stechad/ui/sidebar";
 import { consoleLinks, useOptionalConsole } from "../../workspace/console";
@@ -55,10 +55,11 @@ const pmMenu: MenuItem[] = [
   { icon: MessageSquare, label: "Messages", to: "/dashboard/pm/messages" },
 ];
 
+const MANAGERS = "/admin/project-managers"; // its label is the organization's own name for the role
 const adminMenu: MenuItem[] = [
   { icon: Home, label: "Overview", to: "/admin" },
   { icon: Pickaxe, label: "Talents", to: "/admin/talents" },
-  { icon: User, label: "Project Managers", to: "/admin/project-managers" },
+  { icon: User, label: "Managers", to: MANAGERS },
   { icon: FolderKanban, label: "Projects", to: "/admin/projects" },
   { icon: ShieldCheck, label: "Roles", to: "/admin/roles", superAdminOnly: true },
   { icon: ClipboardList, label: "Workforce", to: "/admin/workforce" },
@@ -145,7 +146,7 @@ export function AppSidebar() {
                         }`}
                       >
                         <item.icon className="w-4 h-4" />
-                        <span>{item.label}</span>
+                        <span>{item.to === MANAGERS ? plural(managerRole(user)) : item.label}</span>
                         {item.to.endsWith('/messages') && unreadMessages > 0 && <span className="ml-auto rounded-full bg-primary-light px-1.5 py-0.5 text-[10px] font-semibold text-primary" aria-label={`${unreadMessages} unread messages`}>{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
                       </Link>
                     </SidebarMenuButton>

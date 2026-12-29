@@ -65,10 +65,10 @@ export const PMProjectsDialog: React.FC<PMProjectsDialogProps> = ({
             /* ✅ Empty state */
             <div className="text-center py-12">
               <p className="text-lg font-medium text-muted-foreground">
-                No projects by this PM yet
+                No projects yet
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                Projects assigned to this project manager will appear here.
+                Projects assigned to {pm.user.first_name || "this person"} will appear here.
               </p>
             </div>
           ) : (
@@ -107,7 +107,7 @@ export const PMProjectsDialog: React.FC<PMProjectsDialogProps> = ({
 
                         {project.is_unassigned && (
                           <div className="text-red-900 text-xs">
-                            This project is not managed by any PM
+                            Nobody manages this project yet
                           </div>
                         )}
                       </div>
