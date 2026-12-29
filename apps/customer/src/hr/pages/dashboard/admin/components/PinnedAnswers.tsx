@@ -33,7 +33,7 @@ export default function PinnedAnswers() {
   };
   const remove = (pin: Pin) => void change(pins.filter(other => other.pin_id !== pin.pin_id), () => api.delete("analytics/ask/pins", encodeURIComponent(pin.pin_id)));
 
-  return <section aria-labelledby="pinned-answers" className="mb-8 space-y-3">
+  return <section aria-labelledby="pinned-answers" className="space-y-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h2 id="pinned-answers" className="text-lg font-semibold">Pinned answers</h2>
       <Link to="/admin/ask" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Data answers</Link>

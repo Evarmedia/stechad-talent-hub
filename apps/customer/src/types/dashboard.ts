@@ -145,10 +145,26 @@ export interface DashboardInterview {
 }
 
 export interface AdminStatistics {
-  totalUsers?: number;
-  softDeletedUsers?: number;
-  totalTalents?: number;
-  totalProjectManagers?: number;
-  totalJobs?: number;
-  totalApplications?: number;
+  totalUsers: number;
+  softDeletedUsers: number;
+  totalTalents: number;
+  totalProjectManagers: number;
+  totalJobs: number;
+  totalApplications: number;
+  newUsersThisMonth: number;
+  openJobs: number;
+  newJobsThisMonth: number;
+  newApplicationsThisMonth: number;
+}
+
+// GET admin/dashboard
+export interface AdminOverview {
+  statistics: AdminStatistics;
+  people: {
+    total: number; inactive: number; active: number; present: number;
+    departments: { name: string; total: number; present: number }[];
+    newest: { id: string; name: string; employee_id: string | null; job_title: string | null; department: string; present: boolean; joined_at: string }[];
+  };
+  applications: { pending: number; in_progress: number; accepted: number; rejected: number };
+  recentActivity: { recentTalents: DashboardTalent[]; recentJobs: DashboardJob[]; recentProjects: DashboardProject[] };
 }

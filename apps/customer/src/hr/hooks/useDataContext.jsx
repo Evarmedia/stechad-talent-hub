@@ -85,8 +85,6 @@ const DataProviderInner = ({ children }) => {
       AdminContext.loading,
 
     // Admin
-    adminDashboardData: AdminContext.adminDashboardData,
-    resetAdminDashboardState: AdminContext.resetAdminDashboardState,
     inviteProjectManager: AdminContext.inviteProjectManager,
 
     // Talents
