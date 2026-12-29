@@ -20,7 +20,7 @@ const leave = { id: "l1", type: "leave", owner: "Tunde Bakare", item: "Annual le
 const claim = { id: "e1", type: "expense", owner: "Ada Obi", item: "Travel: NGN 48500.00", title: "Travel", amount: 48500, currency: "NGN", status: "Approved", actions: ["receipt_verified"], receipt_url: "https://example.test/receipt" };
 const run = { id: "r1", period: "2026-12", status: "submitted", hold: null, totals: { people: 20, gross_minor: 1000000, net_minor: 800000, paye_minor: 100000, pension_employee_minor: 80000, pension_employer_minor: 100000, nhf_minor: 0, wallet_people: 20, wallet_net_minor: 800000 } };
 const open = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: false, wallet: null } as PayrollStatus;
-const show = (payroll: PayrollStatus | null = null) => render(<MemoryRouter><PayrollContext.Provider value={{ data: payroll, loading: false, error: "", reload: () => {} }}><AdminDashboard /></PayrollContext.Provider></MemoryRouter>);
+const show = (payroll: PayrollStatus | null = null, error = "", reload = () => {}) => render(<MemoryRouter><PayrollContext.Provider value={{ data: payroll, loading: false, error, reload }}><AdminDashboard /></PayrollContext.Provider></MemoryRouter>);
 const asked = () => state.get.mock.calls.map(([path]) => path);
 
 beforeEach(() => {
@@ -71,6 +71,20 @@ it("keeps the page when approvals, payroll and the audit log fail, and lets each
   await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(3)); expect(screen.getByText("75% of 20 active people")).toBeInTheDocument();
   state.answers["staff/approvals"] = []; fireEvent.click(within(screen.getByRole("region", { name: "Needs your decision" })).getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Nothing is waiting for you.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Leave 0" })); state.answers["payroll/runs"] = { runs: [run], total: 1 };
+  fireEvent.click(within(screen.getByRole("heading", { name: "Payroll summary" }).closest(".flex-col") as HTMLElement).getByRole("button", { name: "Try again" }));
+  expect(screen.getByRole("heading", { name: "Overview" })).toBeInTheDocument(); expect(await screen.findByRole("link", { name: "Review payroll" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Leave 0" })).toHaveAttribute("aria-pressed", "true"); // the rest of the page stayed as it was
+});
+it("says when payroll's own status can't be loaded, but only to people payroll is for", async () => {
+  const reload = vi.fn(); state.user = { role: "super_admin", effective_permissions: ["*"] }; const view = show(null, "Payroll status is down", reload);
+  fireEvent.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" })); expect(reload).toHaveBeenCalled(); view.unmount();
+  state.user = { role: "admin", effective_permissions: ["*"] }; show(null, "Payroll status is down"); await screen.findByRole("heading", { name: "Applications" }); expect(screen.queryByText("Payroll summary")).not.toBeInTheDocument();
+});
+it("leaves recruitment out when the plan doesn't include it", async () => {
+  state.answers["admin/dashboard"] = { ...overview, applications: null, statistics: { ...overview.statistics, totalJobs: null, openJobs: null, newJobsThisMonth: null, totalApplications: null, newApplicationsThisMonth: null } }; show();
+  expect(await screen.findByText("75% of 20 active people")).toBeInTheDocument(); expect(screen.getAllByText("Not in your plan")).toHaveLength(2);
+  expect(screen.queryByText("Applications to review")).not.toBeInTheDocument(); expect(screen.queryByRole("heading", { name: "Applications" })).not.toBeInTheDocument();
 });
 it("says when the figures themselves can't be loaded", async () => {
   state.answers["admin/dashboard"] = new Error("Server unavailable"); show();
@@ -83,8 +97,7 @@ it("reads well for an organization that has just started", async () => {
   expect(await screen.findByText("Nothing to decide")).toBeInTheDocument(); expect(screen.queryByText("Newest people")).not.toBeInTheDocument(); expect(screen.getByText("No talents yet.")).toBeInTheDocument();
 });
 it("works out paydays, pay parts and request text", () => {
-  const day = (payday: number, now: string) => { const next = nextPayday(payday, new Date(`${now}T12:00:00`)); return `${next.getMonth() + 1}/${next.getDate()}`; };
-  expect([day(28, "2026-12-28"), day(28, "2026-12-29"), day(31, "2027-02-10"), day(30, "2027-02-28")]).toEqual(["12/28", "1/28", "2/28", "2/28"]);
+  expect([nextPayday(28, "2026-12-28"), nextPayday(28, "2026-12-29"), nextPayday(31, "2027-02-10"), nextPayday(30, "2027-02-28")]).toEqual(["2026-12-28", "2027-01-28", "2027-02-28", "2027-02-28"]);
   expect(payParts(run.totals).map((part) => [part.name, part.value])).toEqual([["Take-home pay", 800000], ["PAYE tax", 100000], ["Pension (staff share)", 80000], ["Other deductions", 20000]]);
   expect(requestText({ ...leave, end_date: leave.start_date } as never)).toBe("Annual leave, 11 Jan"); expect(shortDate("2027-01-11")).toBe("11 Jan");
   expect([activity("hrprofile.update", "HRProfile"), activity("leaverequest.create", "LeaveRequest"), activity("product.assignment.updated", "ProductAccess")]).toEqual(["HR profile update", "Leave request create", "Product assignment updated"]);

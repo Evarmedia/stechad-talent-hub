@@ -10,7 +10,7 @@ import { useRemoteData } from "../../../../hooks/useRemoteData";
 import type { AdminOverview } from "../../../../types/dashboard";
 import { useApprovals } from "../../../hooks/useApprovals";
 import { canOpenPayroll, usePayroll } from "../../../hooks/usePayroll";
-import { can, canUseHRSurface, hasPersonalWorkforce } from "../../../lib/permissions";
+import { can, canAny, canUseHRSurface, hasPersonalWorkforce, payrollPermissions } from "../../../lib/permissions";
 import { monthName } from "../../../lib/payMonths";
 import { onWorkforceChange } from "../../../lib/workforceChanged";
 import DecisionList from "./components/DecisionList";
@@ -35,21 +35,24 @@ export default function AdminDashboard() {
   const logs = useRemoteData<Logs>(superAdmin ? "admin/audit-logs" : null, { page: 1 });
 
   if (!overview.data) return <ServerDataState title="Overview" error={overview.error} onRetry={overview.reload} />;
-  if (payroll.loading || (payrollOpen && !runs.data && !runs.error)) return <ServerDataState title="Overview" />;
 
   const { statistics: totals, people, applications, recentActivity } = overview.data;
   const run = runs.data?.runs.find((each) => each.status !== "cancelled");
   const runPath = `/admin/payroll/runs/${run?.id}`;
   const organization = organizations?.find((each: { organization_id: string; name: string }) => each.organization_id === activeOrganizationId)?.name;
-  const applicationsFigure = !run || !approvals.canReview;
-  const figures = 2 + Number(approvals.canReview) + Number(Boolean(run)) + Number(applicationsFigure);
+  // Payroll takes the place of applications for people who can open it, once there is one.
+  const payrollError = !canAny(user, payrollPermissions) ? null : payroll.error ? payroll : runs.error ? runs : null;
+  const payrollLoading = !payrollError && canAny(user, payrollPermissions) && (payroll.loading || (payrollOpen && !runs.data));
+  const showPayroll = Boolean(run || payrollError || payrollLoading);
+  const showApplications = applications && (!showPayroll || !approvals.canReview);
+  const figures = 2 + Number(approvals.canReview) + Number(showPayroll) + Number(Boolean(showApplications));
   const hidden = people.departments.length - DEPARTMENTS;
 
   return <div className="space-y-6 p-4 md:p-8">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-primary">Overview</h1>
-        <p className="mt-1 text-sm text-text-muted">{organization && `${organization} · `}{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
+        <p className="mt-1 text-sm text-text-muted">{organization && `${organization} · `}{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {hasPersonalWorkforce(user) && <Button asChild variant="outline"><Link to="/attendance"><Clock3 aria-hidden />My attendance</Link></Button>}
@@ -66,16 +69,16 @@ export default function AdminDashboard() {
         <span className="mb-1.5 block">{percent(people.present, people.active)}% of {count(people.active, "active person", "active people")}</span><Meter value={people.present} total={people.active} label="Clocked in today" className="h-1.5" />
       </Figure>
       {approvals.canReview && <Figure icon={Inbox} label="Waiting for approval" value={approvals.items?.length ?? "–"} to="/admin/workforce?tab=approvals">{approvals.items ? approvalMix(approvals.items) || "Nothing to decide" : approvals.error ? "Could not load" : "Loading…"}</Figure>}
-      {run && <Figure icon={Banknote} label="Payroll, take-home" value={naira(run.totals.net_minor)} to={runPath}><span className="flex flex-wrap items-center gap-2">{monthName(run.period)}<RunBadge run={run} /></span></Figure>}
-      {applicationsFigure && <Figure icon={FileText} label="Applications to review" value={applications.pending} to="/admin/applications">of {totals.totalApplications} received, {totals.newApplicationsThisMonth} in 30 days</Figure>}
+      {showPayroll && <Figure icon={Banknote} label="Payroll, take-home" value={run ? naira(run.totals.net_minor) : "–"} to={run ? runPath : "/admin/payroll"}>{run ? <span className="flex flex-wrap items-center gap-2">{monthName(run.period)}<RunBadge run={run} /></span> : payrollError ? "Could not load" : "Loading…"}</Figure>}
+      {showApplications && <Figure icon={FileText} label="Applications to review" value={applications.pending} to="/admin/applications">of {totals.totalApplications} received, {totals.newApplicationsThisMonth} in 30 days</Figure>}
     </div>
 
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3 xl:grid-cols-6">
       <Total label="Users" value={totals.totalUsers} note={`${totals.newUsersThisMonth} new in 30 days`} />
       <Total label="Talents" value={totals.totalTalents} />
       <Total label="Project managers" value={totals.totalProjectManagers} />
-      <Total label="Jobs" value={totals.totalJobs} note={`${totals.openJobs} open`} />
-      <Total label="Applications" value={totals.totalApplications} note={`${totals.newApplicationsThisMonth} new in 30 days`} />
+      <Total label="Jobs" value={totals.totalJobs ?? "–"} note={totals.totalJobs === null ? "Not in your plan" : `${totals.openJobs} open`} />
+      <Total label="Applications" value={totals.totalApplications ?? "–"} note={totals.totalApplications === null ? "Not in your plan" : `${totals.newApplicationsThisMonth} new in 30 days`} />
       <Total label="Deleted users" value={totals.softDeletedUsers} note="History kept" />
     </dl>
 
@@ -86,15 +89,17 @@ export default function AdminDashboard() {
           <span className="truncate" title={row.name}>{row.name}</span><Meter value={row.present} total={row.total} label={`${row.name}, clocked in`} /><span className="min-w-[3.75rem] text-right tabular-nums text-text-muted"><span className="font-medium text-foreground">{row.present}</span> of {row.total}</span>
         </li>)}</ul> : <Quiet>No active people yet.</Quiet>}
       </Panel>
-      {runs.error ? <Panel title="Payroll summary"><LoadError message={runs.error} onRetry={runs.reload} /></Panel>
+      {payrollError ? <Panel title="Payroll summary"><LoadError message={payrollError.error} onRetry={payrollError.reload} /></Panel>
+        : payrollLoading ? <Panel title="Payroll summary"><Quiet>Loading…</Quiet></Panel>
         : run ? <Panel title="Payroll summary" note={`${monthName(run.period)}, gross pay ${naira(run.totals.gross_minor)}`} link={<More to="/admin/payroll">Payroll</More>}
           footer={<>
-            {pay.data && <p className="flex items-center gap-2.5 text-sm"><CalendarClock className="h-4 w-4 text-text-muted" aria-hidden /><span className="text-text-muted">Next payday</span><span className="font-medium">{shortDate(nextPayday(pay.data.payday).toISOString())}</span></p>}
+            {pay.error && <p className="text-sm text-text-muted">The next payday could not load.</p>}
+            {pay.data && <p className="flex items-center gap-2.5 text-sm"><CalendarClock className="h-4 w-4 text-text-muted" aria-hidden /><span className="text-text-muted">Next payday</span><span className="font-medium">{shortDate(nextPayday(pay.data.payday))}</span></p>}
             <Button asChild size="sm" variant="outline"><Link to={runPath}>{run.status === "submitted" ? "Review payroll" : "Open payroll"}</Link></Button>
           </>}>
           <Breakdown parts={payParts(run.totals)} value={`${percent(run.totals.net_minor, run.totals.gross_minor)}%`} caption="taken home" format={naira} />
         </Panel>
-        : <Panel title="Applications" note="Where every application stands" link={<More to="/admin/applications">Applications</More>}
+        : applications && <Panel title="Applications" note="Where every application stands" link={<More to="/admin/applications">Applications</More>}
           footer={<p className="text-sm text-text-muted"><span className="font-medium text-foreground">{totals.openJobs}</span> open {totals.openJobs === 1 ? "job" : "jobs"}, {totals.newJobsThisMonth} posted in 30 days</p>}>
           {totals.totalApplications ? <Breakdown parts={applicationParts(applications)} value={String(totals.totalApplications)} caption="applications" /> : <Quiet>No applications yet.</Quiet>}
         </Panel>}
@@ -122,7 +127,7 @@ export default function AdminDashboard() {
   </div>;
 }
 
-const Total = ({ label, value, note }: { label: string; value: number; note?: string }) => <div className="bg-white px-5 py-3.5">
+const Total = ({ label, value, note }: { label: string; value: ReactNode; note?: string }) => <div className="bg-white px-5 py-3.5">
   <dt className="text-xs text-text-muted">{label}</dt>
   <dd className="mt-0.5 flex flex-wrap items-baseline gap-x-2"><span className="text-lg font-semibold">{value}</span>{note && <span className="text-xs text-text-muted">{note}</span>}</dd>
 </div>;

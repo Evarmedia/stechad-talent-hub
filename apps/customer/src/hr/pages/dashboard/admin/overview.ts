@@ -25,16 +25,19 @@ export const activity = (action: string, target: string) => {
   return `${words.join(" ")} ${action.slice(key.length + 1).replace(/[._]/g, " ")}`;
 };
 
+// The day it is in Lagos, "2026-12-29", like the attendance day on the server.
+const lagosDay = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" });
 // The next payday from the organization's setting; a month without that day pays on its last day.
-export const nextPayday = (payday: number, now = new Date()) => {
-  const on = (offset: number) => { const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0); return new Date(last.getFullYear(), last.getMonth(), Math.min(payday, last.getDate())); };
-  return on(on(0).getDate() >= now.getDate() ? 0 : 1);
+export const nextPayday = (payday: number, today = lagosDay()) => {
+  const [year, month] = today.split("-").map(Number);
+  const on = (offset: number) => { const last = new Date(Date.UTC(year, month + offset, 0)).getUTCDate(); return new Date(Date.UTC(year, month - 1 + offset, Math.min(payday, last))).toISOString().slice(0, 10); };
+  return on(0) >= today ? on(0) : on(1);
 };
 // The parts of gross pay. "Other deductions" is what is left: recurring and one-off deductions on the payslips.
 export const payParts = ({ gross_minor, net_minor, paye_minor, pension_employee_minor, nhf_minor }: PayrollRun["totals"]): Part[] =>
   [["Take-home pay", net_minor], ["PAYE tax", paye_minor], ["Pension (staff share)", pension_employee_minor], ["Housing fund", nhf_minor], ["Other deductions", gross_minor - net_minor - paye_minor - pension_employee_minor - nhf_minor]]
     .map(([name, value], index) => ({ name: name as string, value: value as number, fill: PARTS[index] })).filter((part) => part.value > 0);
-export const applicationParts = ({ pending, in_progress, accepted, rejected }: AdminOverview["applications"]): Part[] =>
+export const applicationParts = ({ pending, in_progress, accepted, rejected }: NonNullable<AdminOverview["applications"]>): Part[] =>
   [{ name: "Waiting for review", value: pending, fill: PARTS[0] }, { name: "In progress", value: in_progress, fill: PARTS[2] }, { name: "Accepted", value: accepted, fill: PARTS[3] }, { name: "Rejected", value: rejected, fill: PARTS[4] }];
 
 export const typeName: Record<Approval["type"], string> = { leave: "Leave", expense: "Expense", invoice: "Invoice" };

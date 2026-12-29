@@ -11,8 +11,9 @@ import { Initials, LoadError, More, Status } from "./overviewParts";
 const SHOWN = 7;
 const APPROVALS = "/admin/workforce?tab=approvals";
 
-// The approvals page's queue, short enough for the dashboard, with every decision made in place.
-export default function DecisionList({ approvals: { items, error, reload, review, dialog } }: { approvals: ReturnType<typeof useApprovals> }) {
+// This person's queue, short enough for the dashboard, with every decision made in place. Buttons wait for the reload after a
+// decision, so a request that was just decided can't be decided again.
+export default function DecisionList({ approvals: { items, loading, error, reload, review, dialog } }: { approvals: ReturnType<typeof useApprovals> }) {
   const [filter, setFilter] = useState<"all" | Approval["type"]>("all");
   const of = (type: typeof filter) => (items || []).filter((item) => type === "all" || item.type === type);
   const shown = of(filter);
@@ -38,10 +39,10 @@ export default function DecisionList({ approvals: { items, error, reload, review
         {/* Turning a request down comes first, so the last button always moves it forward. */}
         <div className="flex flex-wrap gap-2">{[...item.actions].reverse().map((action) => {
           const refuse = action === "rejected" || action === "disputed", Icon = refuse ? X : Check;
-          return <Button key={action} size="sm" variant="outline" className={refuse ? "" : "border-primary/40 text-primary hover:bg-primary-light"} onClick={() => review(item, action)} aria-label={`${approvalLabel(action)}: ${item.owner}, ${requestText(item)}`}><Icon aria-hidden />{approvalLabel(action)}</Button>;
+          return <Button key={action} size="sm" variant="outline" disabled={loading} className={refuse ? "" : "border-primary/40 text-primary hover:bg-primary-light"} onClick={() => review(item, action)} aria-label={`${approvalLabel(action)}: ${item.owner}, ${requestText(item)}`}><Icon aria-hidden />{approvalLabel(action)}</Button>;
         })}</div>
       </li>)}</ul>}
-    {!error && shown.length > SHOWN && <div className="border-t px-5 py-3"><More to={APPROVALS}>All {shown.length} requests</More></div>}
+    {!error && shown.length > SHOWN && <div className="border-t px-5 py-3"><More to={APPROVALS}>All requests</More></div>}
     <ReviewActionDialog {...dialog} />
   </section>;
 }
