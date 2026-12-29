@@ -58,7 +58,8 @@ it('clears the session history only after confirmation and keeps active devices'
   const show = await screen.findByRole('button', { name: 'Show 1 signed-out or expired session' });
   expect(screen.queryByRole('button', { name: 'Clear history' })).not.toBeInTheDocument();
   fireEvent.click(show);
-  fireEvent.click(screen.getByRole('button', { name: 'Clear history' }));
+  const clear = screen.getByRole('button', { name: 'Clear history' });
+  clear.focus(); fireEvent.click(clear); // a real click focuses the button first
   const dialog = screen.getByRole('alertdialog', { name: 'Clear session history?' });
   expect(deleted).toEqual([]);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Clear history' }));
