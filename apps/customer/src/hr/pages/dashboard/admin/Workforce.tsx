@@ -2,6 +2,7 @@ import EmploymentEditor, { type EmploymentPerson } from "../../../components/Emp
 import { Link, useSearchParams } from "react-router-dom";
 import { can, approvalPermission } from "../../../lib/permissions";
 import { approvalLabel } from "../../../hooks/useApprovals";
+import DisputedInvoices from "../../../components/DisputedInvoices"; import { announceWorkforceChange, onWorkforceChange } from "../../../lib/workforceChanged";
 import ReviewActionDialog from "../../../components/ReviewActionDialog"; import HRRolePermissionMatrix from "../../../../products/HRRolePermissionMatrix";
 import ServerDataState from "../../../../components/ServerDataState";
 import { Badge } from "@stechad/ui/badge";
@@ -113,7 +114,7 @@ const AdminWorkforce = () => {
     }
   };
 
-  useEffect(() => { void loadWorkforce(); const refresh = () => void loadWorkforce(); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, []);
+  useEffect(() => { void loadWorkforce(); const refresh = () => void loadWorkforce(); window.addEventListener("focus", refresh); const stop = onWorkforceChange(refresh); return () => { stop(); window.removeEventListener("focus", refresh); }; }, []);
 
   const mutate = async <T,>(work: () => Promise<T>, success: string): Promise<T | true | false> => {
     setBusy(true);
@@ -195,6 +196,7 @@ const AdminWorkforce = () => {
       "Approval updated",
     );
     if (saved) setApprovalDialog(null);
+    if (saved && approvalDialog.action === "disputed") announceWorkforceChange(); // it moves to the disputed list
   };
 
   const handleHoliday = async (event: React.FormEvent) => {
@@ -391,7 +393,7 @@ const AdminWorkforce = () => {
           </div>
         </TabsContent>}
 
-        <TabsContent value="approvals"><Card><CardHeader><CardTitle>Live approvals queue</CardTitle></CardHeader><CardContent>
+        <TabsContent value="approvals" className="space-y-6"><Card><CardHeader><CardTitle>Live approvals queue</CardTitle></CardHeader><CardContent>
           <Table>
             <TableHeader>
               <TableRow>
@@ -425,7 +427,7 @@ const AdminWorkforce = () => {
             })}</TableBody>
           </Table>
           {!approvals.length && <p className="py-8 text-center text-muted-foreground">There are no open approvals.</p>}
-        </CardContent></Card></TabsContent>
+        </CardContent></Card><DisputedInvoices /></TabsContent>
 
         <TabsContent value="holidays"><div className="grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-6">
           <Card><CardHeader><CardTitle>Company holiday calendar</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Date</TableHead><TableHead>Scope</TableHead><TableHead /></TableRow></TableHeader><TableBody>{holidays.map((item) => <TableRow key={item.holiday_id}><TableCell>{item.name}</TableCell><TableCell>{item.date}</TableCell><TableCell>{item.region || item.type}</TableCell><TableCell><Button size="sm" variant="destructive" onClick={() => mutate(() => apiService.delete("admin/holidays", item.holiday_id), "Holiday deleted")}>Delete</Button></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>

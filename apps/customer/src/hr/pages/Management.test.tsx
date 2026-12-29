@@ -15,7 +15,10 @@ it.each(approvalPermissions)("opens an approval-only workspace for %s without wo
   expect(await screen.findByText("No requests currently need your approval.")).toBeInTheDocument();
   expect(screen.getAllByRole("tab")).toHaveLength(1); expect(screen.getByRole("tab", { name: "Approvals" })).toHaveAttribute("data-state", "active");
   expect(state.get).toHaveBeenCalledWith("staff/approvals", {});
-  expect(state.get.mock.calls.every(([path]) => path === "staff/approvals")).toBe(true);
+  // Disputed invoices are asked for, and shown, only for people who may approve invoices.
+  const invoices = permission === "approve_invoices";
+  expect(new Set(state.get.mock.calls.map(([path]) => path))).toEqual(new Set(["staff/approvals", ...(invoices ? ["staff/approvals/disputed"] : [])]));
+  expect(screen.queryAllByText("There are no disputed invoices.")).toHaveLength(invoices ? 1 : 0);
 });
 it("does not fetch approvals until its tab is selected", async () => {
   state.user.effective_permissions = ["manage_staff", "approve_leave"]; show("/workforce/manage");
