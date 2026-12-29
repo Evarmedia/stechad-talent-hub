@@ -69,7 +69,8 @@ const AdminWorkforce = () => {
   const [zohoMetrics, setZohoMetrics] = useState<Metric[]>([]);
   const [zohoConfigured, setZohoConfigured] = useState(false);
   const [invite, setInvite] = useState(emptyInvite);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(() => params.has("invite") && can(user, "manage_staff")); // the dashboard's Invite member
+  useEffect(() => { if (params.has("invite")) setParams({}, { replace: true }); }, [params, setParams]);
   const [holiday, setHoliday] = useState(emptyHoliday);
   const [department, setDepartment] = useState(emptyDepartment);
   const [kpi, setKpi] = useState(createEmptyKpi);
