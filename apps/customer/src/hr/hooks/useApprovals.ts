@@ -5,24 +5,26 @@ import { useToast } from "@stechad/ui/hooks/use-toast";
 import { useAuthContext } from "../../hooks/useAuthContext";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { approvalPermission, approvalPermissions, can } from "../lib/permissions";
-import { onWorkforceChange } from "../lib/workforceChanged";
+import { announceWorkforceChange, onWorkforceChange } from "../lib/workforceChanged";
 
 export type Approval = {
   id: string; type: "leave" | "expense" | "invoice"; owner: string; status: string; actions: string[];
   item: string; // the request in one line; `title` with its dates or amount is the same in parts
   title: string; start_date?: string; end_date?: string; amount?: number; currency?: string;
   description?: string | null; receipt_url?: string | null;
+  feedback?: string | null; reviewed_by?: string | null; reviewed_at?: string | null; // why, by whom and when, on a disputed invoice
 };
 const labels: Record<string, string> = { approved: "Approve", rejected: "Reject", disputed: "Dispute", receipt_verified: "Verify receipt", paid: "Mark as paid" };
 export const approvalLabel = (action: string) => labels[action] || action.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 
 // Requests waiting for this person, with only the decisions their permissions allow. `items` is null until they are first loaded.
 // `review` opens the confirmation; render <ReviewActionDialog {...dialog} /> once on the page.
-export function useApprovals() {
+// The other list there is: "staff/approvals/disputed", for people who may approve invoices.
+export function useApprovals(source = "staff/approvals", permissions = approvalPermissions) {
   const { toast } = useToast();
   const { user } = useAuthContext();
-  const scope = approvalPermissions.filter((permission) => can(user, permission)).join(",");
-  const { data, loading, error, reload } = useRemoteData<Approval[]>(scope ? "staff/approvals" : null);
+  const scope = permissions.filter((permission) => can(user, permission)).join(",");
+  const { data, loading, error, reload } = useRemoteData<Approval[]>(scope ? source : null);
   const previousScope = useRef(scope);
   useEffect(() => { if (previousScope.current !== scope) { previousScope.current = scope; reload(); } }, [scope, reload]);
   useEffect(() => onWorkforceChange(reload), [reload]);
@@ -38,7 +40,7 @@ export function useApprovals() {
     try {
       await apiService.put(`staff/approvals/${open.item.type}`, open.item.id, { action: open.action, notes: notes.trim() });
       toast({ title: "Approval updated" });
-      setOpen(null); reload();
+      setOpen(null); announceWorkforceChange(); // reloads this list and any other on the page
     } catch (cause) { toast({ title: "Could not update approval", description: getErrorMessage(cause), variant: "destructive" }); }
     finally { setBusy(false); }
   };
