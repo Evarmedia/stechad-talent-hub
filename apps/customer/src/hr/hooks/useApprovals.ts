@@ -13,7 +13,7 @@ export type Approval = {
   title: string; start_date?: string; end_date?: string; amount?: number; currency?: string;
   description?: string | null; receipt_url?: string | null;
 };
-const labels: Record<string, string> = { approved: "Approve", rejected: "Reject", disputed: "Dispute", receipt_verified: "Verify receipt", accounts_approved: "Accounts approve" };
+const labels: Record<string, string> = { approved: "Approve", rejected: "Reject", disputed: "Dispute", receipt_verified: "Verify receipt", paid: "Mark as paid" };
 export const approvalLabel = (action: string) => labels[action] || action.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 
 // Requests waiting for this person, with only the decisions their permissions allow. `items` is null until they are first loaded.

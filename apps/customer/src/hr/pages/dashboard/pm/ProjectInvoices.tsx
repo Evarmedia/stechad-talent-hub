@@ -76,7 +76,7 @@ const PMProjectInvoicePage = () => {
         ...form,
         amount: Number(form.amount),
       });
-      toast({ title: "Project invoice sent to accounts" });
+      toast({ title: "Project invoice sent for approval" });
       setForm({
         project_id: "",
         client_name: "",
@@ -182,7 +182,7 @@ const PMProjectInvoicePage = () => {
                 }
               />
               <Button className='w-full' disabled={submitting || !projects.length}>
-                {submitting ? "Submitting…" : "Submit for accounts approval"}
+                {submitting ? "Submitting…" : "Submit for approval"}
               </Button>
             </form>
           </CardContent>
@@ -198,15 +198,13 @@ const PMProjectInvoicePage = () => {
             </div>
             <div className='rounded-lg border p-3'>
               <p className='text-sm text-muted-foreground'>
-                2. Accounts review
+                2. Review
               </p>
               <p className='font-semibold'>Approve or dispute in STECHAD Hub</p>
             </div>
             <div className='rounded-lg border p-3'>
-              <p className='text-sm text-muted-foreground'>3. Zoho</p>
-              <p className='font-semibold'>
-                Sync after accounts approval when configured
-              </p>
+              <p className='text-sm text-muted-foreground'>3. Payment</p>
+              <p className='font-semibold'>Marked as paid once it is settled</p>
             </div>
           </CardContent>
         </Card>
