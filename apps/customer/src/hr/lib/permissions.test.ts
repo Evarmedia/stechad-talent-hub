@@ -42,5 +42,5 @@ describe("role names", () => {
     for (const none of [null, {}, { role_names: null }]) expect(roleTitle(none, "project_manager")).toBe("Manager");
     expect(roleName({ role: "project_manager" })).toBe("Manager"); expect(roleName({ role: "project_manager", role_details: { name: "Site lead" } })).toBe("Site lead");
   });
-  it("makes plurals", () => { expect(["Manager", "Team Lead", "Deputy", "Attorney", "Operations", "Coach", "Head of Delivery"].map(plural)).toEqual(["Managers", "Team Leads", "Deputies", "Attorneys", "Operations", "Coaches", "Heads of Delivery"]); });
+  it("makes plurals", () => { expect(["Manager", "Team Lead", "Deputy", "Attorney", "Operations", "Coach", "Foreman", "Head of Delivery"].map(plural)).toEqual(["Managers", "Team Leads", "Deputies", "Attorneys", "Operations", "Coaches", "Foremen", "Heads of Delivery"]); });
 });

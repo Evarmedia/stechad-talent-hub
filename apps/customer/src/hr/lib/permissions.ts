@@ -47,7 +47,7 @@ export const roleTitle = (user: { role_names?: Partial<Record<StandardRole, stri
 export const roleName = (user: { role?: string; role_details?: { name?: string } } | null | undefined) => user?.role_details?.name || ROLE_NAMES[user?.role as StandardRole] || user?.role?.replace(/_/g, " ") || "Team member";
 // "Head of Delivery" becomes "Heads of Delivery".
 // shortcut: English endings only, use Intl.PluralRules with stored plurals if roles are ever named in other languages.
-export const plural = (name: string) => name.replace(/^.+?(?= of |$)/i, (word) => /s$/i.test(word) ? word : /[^aeiou]y$/i.test(word) ? `${word.slice(0, -1)}ies` : /(ch|sh|x|z)$/i.test(word) ? `${word}es` : `${word}s`);
+export const plural = (name: string) => name.replace(/^.+?(?= of |$)/i, (word) => /s$/i.test(word) ? word : /man$/i.test(word) ? `${word.slice(0, -2)}en` : /[^aeiou]y$/i.test(word) ? `${word.slice(0, -1)}ies` : /(ch|sh|x|z)$/i.test(word) ? `${word}es` : `${word}s`);
 export const personalBasePath = (user: PermissionUser) => isAdmin(user) ? "/admin" : user?.role === "project_manager" ? "/dashboard/pm" : user?.role === "talent" ? "/dashboard/talent" : "/dashboard/staff";
 
 // Role names describe the workspace persona; managed permissions alone authorize surfaces.

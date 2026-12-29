@@ -31,7 +31,7 @@ export const exportToCSV = (data: Record<string, unknown>[]) => {
   const yyyy = today.getFullYear();
   const mm = String(today.getMonth() + 1).padStart(2, "0");
   const dd = String(today.getDate()).padStart(2, "0");
-  const filename = `talents_${yyyy}-${mm}-${dd}.csv`;
+  const filename = `talent_pool_${yyyy}-${mm}-${dd}.csv`;
 
   const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
   const url = window.URL.createObjectURL(blob);

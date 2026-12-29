@@ -198,7 +198,7 @@ const AdminWorkforce = () => {
 
   const handleHoliday = async (event: React.FormEvent) => {
     event.preventDefault();
-    await mutate(() => apiService.post("admin/holidays", holiday), "Holiday added and staff notified");
+    await mutate(() => apiService.post("admin/holidays", holiday), "Holiday added and everyone notified");
     setHoliday(emptyHoliday);
   };
 
@@ -298,9 +298,9 @@ const AdminWorkforce = () => {
                 </div>
                 <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
                   {can(user, "manage_staff") && !busy ? (
-                    <Button asChild variant="outline" className="gap-2"><Link to="/admin/workforce/import"><Upload className="h-4 w-4" aria-hidden="true" />Import staff</Link></Button>
+                    <Button asChild variant="outline" className="gap-2"><Link to="/admin/workforce/import"><Upload className="h-4 w-4" aria-hidden="true" />Import people</Link></Button>
                   ) : (
-                    <Button variant="outline" disabled className="gap-2"><Upload className="h-4 w-4" aria-hidden="true" />Import staff</Button>
+                    <Button variant="outline" disabled className="gap-2"><Upload className="h-4 w-4" aria-hidden="true" />Import people</Button>
                   )}
                   <DialogTrigger asChild>
                     <Button disabled={busy || !can(user, "manage_staff")} className="gap-2">
@@ -320,7 +320,7 @@ const AdminWorkforce = () => {
                     <TableCell><Badge variant="outline">{member.attendance}</Badge></TableCell>
                     <TableCell><Button size="sm" variant="outline" disabled={!can(user, "manage_staff") || member.roleKey === "super_admin"} onClick={() => manageMemberPermissions(member)}>{member.permissions?.length || 0} grants</Button></TableCell>
                     <TableCell><Badge variant={member.status === "Active" ? "white" : "secondary"}>{member.status}</Badge></TableCell>
-                    <TableCell><div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy || !can(user, "manage_staff")} onClick={() => setEditingPerson(member.employment)}>Edit employment</Button><Button size="sm" variant="outline" disabled={busy || !can(user, "manage_staff")} aria-label={`${member.status === "Active" ? "Deactivate" : "Activate"} ${member.name}`} onClick={() => setMemberChange({ member, updates: { is_active: member.status !== "Active" }, title: `${member.status === "Active" ? "Deactivate" : "Activate"} staff member?`, description: `${member.status === "Active" ? "Deactivate" : "Activate"} ${member.name}'s account? ${member.status === "Active" ? "They will lose access to the platform." : "They will regain access to the platform."}` })}>{member.status === "Active" ? "Deactivate" : "Activate"}</Button></div></TableCell>
+                    <TableCell><div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy || !can(user, "manage_staff")} onClick={() => setEditingPerson(member.employment)}>Edit employment</Button><Button size="sm" variant="outline" disabled={busy || !can(user, "manage_staff")} aria-label={`${member.status === "Active" ? "Deactivate" : "Activate"} ${member.name}`} onClick={() => setMemberChange({ member, updates: { is_active: member.status !== "Active" }, title: `${member.status === "Active" ? "Deactivate" : "Activate"} this person?`, description: `${member.status === "Active" ? "Deactivate" : "Activate"} ${member.name}'s account? ${member.status === "Active" ? "They will lose access to the platform." : "They will regain access to the platform."}` })}>{member.status === "Active" ? "Deactivate" : "Activate"}</Button></div></TableCell>
                   </TableRow>
                 ))}{!staff.length && <TableRow><TableCell colSpan={8} className="h-32 text-center text-muted-foreground">No workforce members yet. Invite someone to get started.</TableCell></TableRow>}</TableBody>
               </Table>

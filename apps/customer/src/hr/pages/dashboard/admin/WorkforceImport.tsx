@@ -1,4 +1,4 @@
-// Import staff (13d, #36): Upload → Match columns → Review and send → results. The file is read in the browser and
+// Import people (13d, #36): Upload → Match columns → Review and send → results. The file is read in the browser and
 // never uploaded; the server matches columns (AI, or header names), checks rows, and sends invitations 25 at a time.
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
@@ -117,7 +117,7 @@ export default function WorkforceImport() {
   const restart = () => { setStep(0); setSheet(null); setCheck(null); setOutcome(null); setEdits({}); setError(""); if (fileInput.current) fileInput.current.value = ""; };
 
   if (!can(user, "manage_staff")) return (
-    <div className="space-y-6 p-4 md:p-8"><h1 className="text-2xl font-bold text-primary">Import staff</h1><p className="text-sm text-muted-foreground">You need the Manage staff permission to import staff. Ask an HR administrator.</p></div>
+    <div className="space-y-6 p-4 md:p-8"><h1 className="text-2xl font-bold text-primary">Import people</h1><p className="text-sm text-muted-foreground">You need the Manage staff permission to import people. Ask an HR administrator.</p></div>
   );
 
   const counts = check?.summary;
@@ -127,7 +127,7 @@ export default function WorkforceImport() {
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
       <div className="space-y-3">
         <Link to="/admin/workforce" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Workforce</Link>
-        <h1 className="text-2xl font-bold tracking-tight text-primary">Import staff</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-primary">Import people</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">Invite up to 100 people from a CSV or Excel file. Each person gets an invitation email that lasts 7 days. Your file stays on this device: only the rows you send are shared.</p>
         {!outcome && <Steps step={step} />}
       </div>

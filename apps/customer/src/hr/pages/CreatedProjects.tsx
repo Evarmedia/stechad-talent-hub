@@ -62,7 +62,7 @@ export default function CreatedProjects() {
           <div><Label htmlFor="project-description">Description</Label><Textarea id="project-description" disabled={busy} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div>
           <div><Label htmlFor="project-priority">Priority</Label><select id="project-priority" disabled={busy} className="w-full p-2 text-sm" value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}>{["low", "medium", "high", "critical"].map((priority) => <option key={priority}>{priority}</option>)}</select></div>
           <div><Label htmlFor="project-deadline">Deadline</Label><Input id="project-deadline" type="date" disabled={busy} value={form.deadline} onChange={(event) => setForm({ ...form, deadline: event.target.value })} /></div>
-          {!editing && <p className="text-sm text-muted-foreground">The project will start in planning{user?.role === "project_manager" ? " and be assigned to you." : " and remain unassigned until a manager assigns it."}</p>}
+          {!editing && <p className="text-sm text-muted-foreground">The project will start in planning{user?.role === "project_manager" ? " and be assigned to you." : " and remain unassigned until someone assigns it."}</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2"><Button disabled={busy || !form.title.trim() || !can(user, "create_projects")}>{busy ? "Saving…" : editing ? "Save changes" : "Create project"}</Button>{editing && <Button type="button" variant="outline" disabled={busy} onClick={reset}>Cancel editing</Button>}</div>
         </form>

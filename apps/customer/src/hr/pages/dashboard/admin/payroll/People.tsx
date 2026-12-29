@@ -56,7 +56,7 @@ export default function PayrollPeople() {
   // Rows about to be replaced can't be opened: new rows would close the sheet or overwrite what was typed in it.
   const waiting = list.loading || typed.trim() !== search;
   const action = (item: PayrollPerson) => <Button size="sm" variant="outline" aria-disabled={waiting} onClick={() => { if (!waiting) setEditing(item.user_id); }}>{!status?.can_prepare ? "View pay" : item.setup?.gross_minor ? "Edit pay" : "Set pay"}<span className="sr-only"> for {item.name}</span></Button>;
-  const empty = waiting ? "Loading people…" : search ? `Nobody matches “${search}”.` : "Nobody to pay yet. People appear here once they have a staff-side HR role.";
+  const empty = waiting ? "Loading people…" : search ? `Nobody matches “${search}”.` : "Nobody to pay yet. People appear here once they have an HR role that is paid through payroll.";
   return <div className="space-y-6">
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4 xl:grid-cols-[repeat(4,1fr)_1.6fr]">
       {([["People", summary.people], ["Ready to pay", summary.ready], ["Missing pay", summary.missing_pay, true], ["Missing bank details", summary.missing_bank, true]] as const).map(([label, value, warn]) =>

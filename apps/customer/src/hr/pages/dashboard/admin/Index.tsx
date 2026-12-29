@@ -59,7 +59,7 @@ export default function AdminDashboard() {
       <div className="flex flex-wrap gap-2">
         {hasPersonalWorkforce(user) && <Button asChild variant="outline"><Link to="/attendance"><Clock3 aria-hidden />My attendance</Link></Button>}
         {can(user, "manage_staff") && <>
-          <Button asChild variant="outline"><Link to="/admin/workforce/import"><Upload aria-hidden />Import staff</Link></Button>
+          <Button asChild variant="outline"><Link to="/admin/workforce/import"><Upload aria-hidden />Import people</Link></Button>
           <Button asChild className="bg-primary text-white hover:bg-primary/90"><Link to="/admin/workforce?invite=1"><UserPlus aria-hidden />Invite member</Link></Button>
         </>}
       </div>

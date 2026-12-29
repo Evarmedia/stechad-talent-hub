@@ -62,7 +62,7 @@ it("leaves out what a custom role may not do", async () => {
   state.user = { role: "custom_ops", role_details: { permissions_managed: true }, effective_permissions: ["hr.admin", "hr.analytics"] }; show();
   await screen.findByRole("heading", { name: "Overview" });
   expect(asked()).not.toContain("staff/approvals"); expect(screen.queryByText("Needs your decision")).not.toBeInTheDocument(); expect(screen.queryByText("Waiting for approval")).not.toBeInTheDocument();
-  for (const name of ["Invite member", "Import staff", "Applications to review", "All Talents"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+  for (const name of ["Invite member", "Import people", "Applications to review", "All Talents"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "All people" })).toBeInTheDocument();
 });
 it("keeps the page when approvals, payroll and the audit log fail, and lets each be tried again", async () => {
