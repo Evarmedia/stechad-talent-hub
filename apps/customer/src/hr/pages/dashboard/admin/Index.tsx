@@ -6,11 +6,12 @@ import { Card } from "@stechad/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@stechad/ui/tabs";
 import ServerDataState from "../../../../components/ServerDataState";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import { useRemoteData } from "../../../../hooks/useRemoteData";
 import type { AdminOverview } from "../../../../types/dashboard";
 import { useApprovals } from "../../../hooks/useApprovals";
 import { canOpenPayroll, usePayroll } from "../../../hooks/usePayroll";
-import { can, canAny, canUseHRSurface, hasPersonalWorkforce, managerRole, payrollPermissions, plural } from "../../../lib/permissions";
+import { can, canAny, canUseHRSurface, hasPersonalWorkforce, payrollPermissions } from "../../../lib/permissions";
 import { monthName } from "../../../lib/payMonths";
 import { onWorkforceChange } from "../../../lib/workforceChanged";
 import DecisionList from "./components/DecisionList";
@@ -25,6 +26,7 @@ const DEPARTMENTS = 6;
 
 export default function AdminDashboard() {
   const { user, organizations, activeOrganizationId } = useAuthContext();
+  const title = useRoleTitle();
   const superAdmin = canUseHRSurface(user, ["super_admin"]);
   const overview = useRemoteData<AdminOverview>("admin/dashboard"), { refresh } = overview;
   useEffect(() => onWorkforceChange(refresh), [refresh]); // the Assistant can clock someone in while this page is open
@@ -75,8 +77,8 @@ export default function AdminDashboard() {
 
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3 xl:grid-cols-6">
       <Total label="Users" value={totals.totalUsers} note={`${totals.newUsersThisMonth} new in 30 days`} />
-      <Total label="Talents" value={totals.totalTalents} />
-      <Total label={plural(managerRole(user))} value={totals.totalProjectManagers} />
+      <Total label={title("talent", true)} value={totals.totalTalents} />
+      <Total label={title("project_manager", true)} value={totals.totalProjectManagers} />
       <Total label="Jobs" value={totals.totalJobs ?? "–"} note={totals.totalJobs === null ? "Not in your plan" : `${totals.openJobs} open`} />
       <Total label="Applications" value={totals.totalApplications ?? "–"} note={totals.totalApplications === null ? "Not in your plan" : `${totals.newApplicationsThisMonth} new in 30 days`} />
       <Total label="Deleted users" value={totals.softDeletedUsers} note="History kept" />
@@ -136,12 +138,13 @@ const Row = ({ title, note, lead, children }: { title: string; note: string; lea
 </li>;
 
 function Latest({ recentTalents, recentJobs, recentProjects }: AdminOverview["recentActivity"]) {
+  const title = useRoleTitle();
   return <Card className="min-w-0 p-5"><Tabs defaultValue="talents">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Latest</h2>
-      <TabsList className="[&>button]:border-0 [&>button]:bg-transparent [&>button[data-state=active]]:bg-white [&>button[data-state=active]]:text-primary"><TabsTrigger value="talents">Talents</TabsTrigger><TabsTrigger value="jobs">Jobs</TabsTrigger><TabsTrigger value="projects">Projects</TabsTrigger></TabsList></div>
+      <TabsList className="[&>button]:border-0 [&>button]:bg-transparent [&>button[data-state=active]]:bg-white [&>button[data-state=active]]:text-primary"><TabsTrigger value="talents">{title("talent", true)}</TabsTrigger><TabsTrigger value="jobs">Jobs</TabsTrigger><TabsTrigger value="projects">Projects</TabsTrigger></TabsList></div>
     <TabsContent value="talents">
-      {recentTalents.length ? <ul className="divide-y">{recentTalents.map((talent) => { const name = `${talent.user.first_name || ""} ${talent.user.last_name || ""}`.trim() || "Unnamed talent"; return <Row key={talent.talent_id} title={name} note={talent.user.country || "No country given"} lead={<Initials name={name} className="h-8 w-8" />}><Status tone={talent.is_vetted ? "green" : "amber"}>{talent.is_vetted ? "Vetted" : "Not vetted"}</Status></Row>; })}</ul> : <Quiet>No talents yet.</Quiet>}
-      <More to="/admin/talents">All talents</More>
+      {recentTalents.length ? <ul className="divide-y">{recentTalents.map((talent) => { const name = `${talent.user.first_name || ""} ${talent.user.last_name || ""}`.trim() || "Unnamed person"; return <Row key={talent.talent_id} title={name} note={talent.user.country || "No country given"} lead={<Initials name={name} className="h-8 w-8" />}><Status tone={talent.is_vetted ? "green" : "amber"}>{talent.is_vetted ? "Vetted" : "Not vetted"}</Status></Row>; })}</ul> : <Quiet>No {title("talent", true)} yet.</Quiet>}
+      <More to="/admin/talents">All {title("talent", true)}</More>
     </TabsContent>
     <TabsContent value="jobs">
       {recentJobs.length ? <ul className="divide-y">{recentJobs.map((job) => <Row key={job.jobs_id} title={job.title} note={job.posted_at ? `Posted ${shortDate(job.posted_at)}` : sentence(job.status)}><span className="tabular-nums text-text-muted">{count(job.applications_count || 0, "application")}</span></Row>)}</ul> : <Quiet>No jobs yet.</Quiet>}

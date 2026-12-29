@@ -1,5 +1,6 @@
-import { can, managerRole } from "../../../lib/permissions";
+import { can } from "../../../lib/permissions";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import ServerDataState from "../../../../components/ServerDataState";
 import {
   AlertDialog,
@@ -54,6 +55,7 @@ type AdminProject = {
 const AdminProjects = () => {
   const { createProject, updateProject, deleteProject, getProjects, getProjectManagers, projects, projectManagers, loading } = useDataContext();
   const { user } = useAuthContext();
+  const title = useRoleTitle();
   const [form, setForm] = useState(defaultValues);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<AdminProject | null>(null);
@@ -196,7 +198,7 @@ const AdminProjects = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Assign {managerRole(user)}</label>
+                <label className="text-sm font-medium">Assign {title("project_manager")}</label>
                 <select name="project_manager_id" value={form.project_manager_id} onChange={handleChange} className="w-full rounded-md border border-border px-3 py-2 text-sm">
                   <option value="">Unassigned</option>
                   {projectManagers.map((pm) => (

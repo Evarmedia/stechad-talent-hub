@@ -34,7 +34,6 @@ import { Input } from "@stechad/ui/input";
 import { Textarea } from "@stechad/ui/textarea";
 import { chatService } from "../../services/chatService";
 import { useAuthContext } from "../../../hooks/useAuthContext";
-import { managerRole } from "../../lib/permissions";
 import { useChatContext } from "../../hooks/contexts/ChatContext";
 import {
   conversationName,
@@ -484,7 +483,7 @@ export default function ChatDetailsSheet({
                     <div className="space-y-4">
                       <p className="flex items-start gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
                         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                        Only the creator, while an admin or {managerRole(user)}, can change this
+                        Only the creator, while their role includes managing groups, can change this
                         group.
                       </p>
                       <p className="text-sm text-slate-700">

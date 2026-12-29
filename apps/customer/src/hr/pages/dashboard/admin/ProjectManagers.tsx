@@ -14,15 +14,13 @@ import {
 import { Input } from "@stechad/ui/input";
 import { Skeleton } from "@stechad/ui/skeleton";
 import { toast } from "@stechad/ui/hooks/use-toast";
-import { useAuthContext } from "../../../../hooks/useAuthContext";
-import { managerRole, plural } from "../../../lib/permissions";
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import { useDataContext } from "../../../hooks/useDataContext";
 import { Plus, User } from "lucide-react";
 import { useState } from "react";
 
 const ProjectManagers = () => {
-  const { user } = useAuthContext();
-  const role = managerRole(user);
+  const title = useRoleTitle(), role = title("project_manager"), roles = title("project_manager", true);
   // const [loading, setLoading] = useState(true);
   // const [pms, setPms] = useState([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -85,7 +83,7 @@ const ProjectManagers = () => {
   return (
     <div className="p-4 md:p-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-        <h1 className="text-2xl font-bold">{plural(role)}</h1>
+        <h1 className="text-2xl font-bold">{roles}</h1>
         {/* Invite Pm button and Dialog */}
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
@@ -166,7 +164,7 @@ const ProjectManagers = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>{plural(role)} List ({projectManagers.length})</CardTitle>
+          <CardTitle>{roles} List ({projectManagers.length})</CardTitle>
         </CardHeader>
         <CardContent>
           {/* Mobile: Card layout */}

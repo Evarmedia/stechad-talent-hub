@@ -15,7 +15,7 @@ it("heads the manager's dashboard with their role's current name", () => {
   expect(screen.getByRole("heading", { name: "Team Lead Dashboard" })).toBeInTheDocument();
 });
 it("names the admin's managers page and its invitation after the role", () => {
-  state.user = { role: "admin", manager_role_name: "Team Lead" };
+  state.user = { role: "admin", role_names: { project_manager: "Team Lead" } };
   render(<MemoryRouter><ProjectManagers /></MemoryRouter>);
   expect(screen.getByRole("heading", { name: "Team Leads" })).toBeInTheDocument(); expect(screen.getByText("Team Leads List (0)")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Invite Team Lead" }));

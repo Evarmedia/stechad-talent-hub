@@ -1,9 +1,10 @@
-import { can, canAny, isAdmin, hasPersonalWorkforce, workforcePermissions, isCustomEmployee, roleName, managerRole, plural, managedPermissions, canUseHRSurface, canVisitHRPath } from "../lib/permissions";
+import { can, canAny, isAdmin, hasPersonalWorkforce, workforcePermissions, isCustomEmployee, roleName, managedPermissions, canUseHRSurface, canVisitHRPath } from "../lib/permissions";
 
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@stechad/ui/sidebar";
 import { consoleLinks, useOptionalConsole } from "../../workspace/console";
 import { useChatContext } from "../hooks/contexts/ChatContext";
 import { useAuthContext } from "../../hooks/useAuthContext";
+import { useRoleTitle } from "../hooks/useRoleTitle";
 import { canOpenPayroll, canOpenWallet, useHasPayslips, usePayroll } from "../hooks/usePayroll";
 import { Banknote, Briefcase, Calendar, CalendarDays, ClipboardList, Clock3, DollarSign, FileText, FolderKanban, Home, MessageSquare, Pickaxe, ReceiptText, ScrollText, Settings, ShieldCheck, Sparkles, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -12,6 +13,7 @@ type MenuItem = {
   label: string;
   to: string;
   superAdminOnly?: boolean;
+  named?: (title: ReturnType<typeof useRoleTitle>) => string; // the shown label when it carries a role's name
 };
 
 const talentMenu: MenuItem[] = [
@@ -41,7 +43,7 @@ const pmMenu: MenuItem[] = [
   { icon: Home, label: "Dashboard", to: "/dashboard/pm" },
   { icon: FileText, label: "Post Job", to: "/dashboard/pm/post-job" },
   { icon: Briefcase, label: "Manage Jobs", to: "/dashboard/pm/manage-jobs" },
-  { icon: Pickaxe, label: "Talents", to: "/dashboard/pm/talents" },
+  { icon: Pickaxe, label: "Talents", to: "/dashboard/pm/talents", named: (title) => title("talent", true) },
   { icon: FolderKanban, label: "Projects", to: "/dashboard/pm/projects" },
   // { icon: DollarSign, label: "Project Invoices", to: "/dashboard/pm/project-invoices" },
   { icon: Clock3, label: "Attendance", to: "/dashboard/pm/attendance" },
@@ -55,23 +57,22 @@ const pmMenu: MenuItem[] = [
   { icon: MessageSquare, label: "Messages", to: "/dashboard/pm/messages" },
 ];
 
-const MANAGERS = "/admin/project-managers"; // its label is the organization's own name for the role
 const adminMenu: MenuItem[] = [
   { icon: Home, label: "Overview", to: "/admin" },
-  { icon: Pickaxe, label: "Talents", to: "/admin/talents" },
-  { icon: User, label: "Managers", to: MANAGERS },
+  { icon: Pickaxe, label: "Talents", to: "/admin/talents", named: (title) => title("talent", true) },
+  { icon: User, label: "Managers", to: "/admin/project-managers", named: (title) => title("project_manager", true) },
   { icon: FolderKanban, label: "Projects", to: "/admin/projects" },
   { icon: ShieldCheck, label: "Roles", to: "/admin/roles", superAdminOnly: true },
   { icon: ClipboardList, label: "Workforce", to: "/admin/workforce" },
   { icon: ScrollText, label: "Payslips", to: "/admin/payslips" },
   { icon: Briefcase, label: "Jobs", to: "/admin/jobs" },
   { icon: ClipboardList, label: "Applications", to: "/admin/applications" },
-  { icon: ClipboardList, label: "Talent Vetting", to: "/admin/talent-vetting" },
+  { icon: ClipboardList, label: "Talent Vetting", to: "/admin/talent-vetting", named: (title) => `${title("talent")} Vetting` },
   { icon: Settings, label: "Settings", to: "/admin/settings" },
   { icon: Users, label: "Users", to: "/admin/users" },
   { icon: ClipboardList, label: "Audit Logs", to: "/admin/audit-logs" },
   { icon: CalendarDays, label: "Notifications", to: "/admin/notifications" },
-  { icon: User, label: "Admin Profile", to: "/admin/profile" },
+  { icon: User, label: "Admin Profile", to: "/admin/profile", named: (title) => `${title("admin")} Profile` },
   { icon: MessageSquare, label: "Messages", to: "/admin/messages" },
   { icon: Sparkles, label: "Data answers", to: "/admin/ask" },
 ];
@@ -89,6 +90,7 @@ export function AppSidebar() {
   const unreadMessages = chats.reduce((total, chat) => total + (chat.unread_count || 0), 0);
   const { pathname } = useLocation();
   const { user, organizations, activeOrganizationId } = useAuthContext();
+  const title = useRoleTitle();
   const payroll = usePayroll(), hasPayslips = useHasPayslips();
   const organizationName = organizations?.find((row) => row.organization_id === activeOrganizationId)?.name;
   const { isMobile, setOpenMobile } = useSidebar();
@@ -146,7 +148,7 @@ export function AppSidebar() {
                         }`}
                       >
                         <item.icon className="w-4 h-4" />
-                        <span>{item.to === MANAGERS ? plural(managerRole(user)) : item.label}</span>
+                        <span>{item.named?.(title) ?? item.label}</span>
                         {item.to.endsWith('/messages') && unreadMessages > 0 && <span className="ml-auto rounded-full bg-primary-light px-1.5 py-0.5 text-[10px] font-semibold text-primary" aria-label={`${unreadMessages} unread messages`}>{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
                       </Link>
                     </SidebarMenuButton>

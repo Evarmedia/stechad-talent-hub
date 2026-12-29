@@ -60,7 +60,7 @@ export default function VettingNotes({ talentId, onCopy }: { talentId: string; o
       <Section title="Missing" items={notes.missing} />
       <Section title="Questions to check" items={notes.questions} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">AI can get things wrong. Check with the talent before you rely on it.</p>
+        <p className="text-xs text-muted-foreground">AI can get things wrong. Check with the person before you rely on it.</p>
         <Button type="button" size="sm" variant="secondary" onClick={() => onCopy(notesText(notes))}>Copy to remark</Button>
       </div>
     </div>}

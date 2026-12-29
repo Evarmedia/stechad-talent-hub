@@ -1,3 +1,4 @@
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
 import { Card, CardContent } from "@stechad/ui/card";
@@ -27,6 +28,7 @@ const TalentReviewDialogDesktop: React.FC<TalentReviewDialogDesktopProps> = ({
   setSelectedTalent,
   onVet,
 }) => {
+  const title = useRoleTitle();
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -40,7 +42,7 @@ const TalentReviewDialogDesktop: React.FC<TalentReviewDialogDesktopProps> = ({
       </DialogTrigger>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-bold text-primary">Review Talent</DialogTitle>
+          <DialogTitle className="text-2xl font-bold text-primary">Review {title("talent")}</DialogTitle>
         </DialogHeader>
         {selectedTalent && (
           <div className="space-y-6 py-2">
@@ -184,7 +186,7 @@ const TalentReviewDialogDesktop: React.FC<TalentReviewDialogDesktopProps> = ({
           {/* {selectedTalent && !selectedTalent.is_vetted && (
             <Button onClick={() => onVet(selectedTalent.talent_id)} className="text-white">
               <CheckCircle className="w-4 h-4 mr-1" />
-              Vet Talent
+              Vet {title("talent")}
             </Button>
           )} */}
         </DialogFooter>

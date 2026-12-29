@@ -1,3 +1,4 @@
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import ServerDataState from "../../../../components/ServerDataState";
 import { useServerState } from "../../../../hooks/useServerState";
 import { Badge } from "@stechad/ui/badge";
@@ -29,6 +30,7 @@ type Invoice = {
 };
 
 const TalentInvoicesPage = () => {
+  const title = useRoleTitle();
   const { toast } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const { loading: dataLoading, error: dataError, start, resolve, reject } = useServerState();
@@ -77,7 +79,7 @@ const TalentInvoicesPage = () => {
       });
     } finally { setSubmitting(false); }
   };
-  if (dataLoading || dataError) return <ServerDataState title="Talent invoicing" error={dataError} onRetry={() => void load()} />;
+  if (dataLoading || dataError) return <ServerDataState title={`${title("talent")} invoicing`} error={dataError} onRetry={() => void load()} />;
 
   return (
     <div className='p-4 md:p-8 mx-auto space-y-6'>
@@ -85,7 +87,7 @@ const TalentInvoicesPage = () => {
         <p className='text-sm uppercase tracking-[0.2em] text-primary/80'>
           Payments
         </p>
-        <h1 className='text-2xl font-bold text-primary'>Talent invoicing</h1>
+        <h1 className='text-2xl font-bold text-primary'>{title("talent")} invoicing</h1>
       </div>
       <div className='max-w-2xl'>
         <Card>

@@ -44,12 +44,12 @@ export default function TalentAiSearch({ filters, onFilters, matching, total }: 
             placeholder="For example: fluent German electricians with 5+ years and a car" />
           <Button type="submit" disabled={busy || query.trim().length < 3} className="shrink-0"><Sparkles className="mr-2 h-4 w-4" aria-hidden />{busy ? "Searching…" : "Search with AI"}</Button>
         </div>
-        <p className="text-xs text-muted-foreground">Each search uses one AI request. The AI gets the filter options, never talent profiles. AI can get things wrong, so check the filters it chose.</p>
+        <p className="text-xs text-muted-foreground">Each search uses one AI request. The AI gets the filter options, never people's profiles. AI can get things wrong, so check the filters it chose.</p>
       </form>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {answer && "filters" in answer && <div className="space-y-2" aria-live="polite">
         {filters.length > 0 ? <>
-          <p className="text-sm"><span className="font-medium">{matching} of {total} talents match</span> <span className="text-muted-foreground">“{answer.query}”</span></p>
+          <p className="text-sm"><span className="font-medium">{matching} of {total} people match</span> <span className="text-muted-foreground">“{answer.query}”</span></p>
           <ul className="flex flex-wrap gap-2" aria-label="Filters from the AI">
             {filters.map(filter => <li key={filter.field}>
               <span className="inline-flex min-h-9 items-center gap-1 rounded-full border bg-muted/40 py-1 pl-3 pr-1 text-sm">
@@ -59,7 +59,7 @@ export default function TalentAiSearch({ filters, onFilters, matching, total }: 
               </span>
             </li>)}
           </ul>
-        </> : <p className="text-sm text-muted-foreground">All filters removed. Showing all talents.</p>}
+        </> : <p className="text-sm text-muted-foreground">All filters removed. Showing everyone.</p>}
       </div>}
       {answer && "message" in answer && <div className="space-y-2" aria-live="polite">
         <p className="text-sm">{answer.message}</p>

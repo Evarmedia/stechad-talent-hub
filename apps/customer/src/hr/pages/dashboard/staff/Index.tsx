@@ -1,4 +1,5 @@
 import { useAuthContext } from "../../../../hooks/useAuthContext";
+import { roleName } from "../../../lib/permissions";
 import ServerDataState from "../../../../components/ServerDataState";
 import CurrencyTotals from "../../../components/CurrencyTotals";
 import { useServerState } from "../../../../hooks/useServerState";
@@ -215,7 +216,7 @@ const StaffDashboard = () => {
     },
   ];
 
-  if (dataLoading || dataError) return <ServerDataState title="Staff dashboard" error={dataError} onRetry={() => void loadDashboard()} />;
+  if (dataLoading || dataError) return <ServerDataState title={`${roleName(user)} dashboard`} error={dataError} onRetry={() => void loadDashboard()} />;
 
   return (
     <div className='p-4 md:p-8 space-y-8'>
@@ -225,7 +226,7 @@ const StaffDashboard = () => {
             STECHAD People
           </p>
           <h1 className='text-2xl font-bold text-primary'>
-            Welcome, {data?.user?.name || "Staff member"}
+            Welcome, {data?.user?.name || roleName(user)}
           </h1>
         </div>
         <div className='flex items-center gap-2 text-sm text-muted-foreground'>

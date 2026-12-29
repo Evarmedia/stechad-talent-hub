@@ -1,4 +1,4 @@
-
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
@@ -12,6 +12,7 @@ import TalentReviewDialogMobile from "./TalentReviewDialogMobile";
 import VetRemarkDialog from "./VetRemarkDialog";
 
 const TalentVetting = () => {
+  const title = useRoleTitle();
   const [selectedTalent, setSelectedTalent] = useState(null);
 
   const { getTalents, updateTalent, talents, loading } = useDataContext();
@@ -23,14 +24,14 @@ const TalentVetting = () => {
       await updateTalent({ talent_id: talentId, is_vetted: true, remark });
       toast({
         title: "Success",
-        description: "Talent has been vetted successfully!",
+        description: `${title("talent")} has been vetted successfully!`,
       });
       setSelectedTalent(null);
       setRemark("");
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to vet talent",
+        description: "Failed to save the vetting",
         variant: "destructive",
       });
     }
@@ -42,7 +43,7 @@ const TalentVetting = () => {
       await updateTalent({ talent_id: talentId, is_vetted: false });
       toast({
         title: "Success",
-        description: "Talent vetting removed.",
+        description: "Vetting removed.",
       });
     } catch (error) {
       toast({
@@ -56,13 +57,13 @@ const TalentVetting = () => {
   return (
     <div className="p-4 md:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">Talent Vetting</h1>
-        <p className="text-muted-foreground">Review and vet onboarded talents</p>
+        <h1 className="text-2xl font-bold">{title("talent")} Vetting</h1>
+        <p className="text-muted-foreground">Review and vet onboarded {title("talent", true)}</p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Talents for Vetting ({talents.length})</CardTitle>
+          <CardTitle>{title("talent", true)} for Vetting ({talents.length})</CardTitle>
         </CardHeader>
         <CardContent>
           {/* Mobile: Card layout */}
@@ -156,7 +157,7 @@ const TalentVetting = () => {
             <table className="w-full">
               <thead>
                 <tr className="text-left border-b">
-                  <th className="p-3 text-sm font-bold text-muted-foreground">Talent</th>
+                  <th className="p-3 text-sm font-bold text-muted-foreground">{title("talent")}</th>
                   <th className="p-3 text-sm font-bold text-muted-foreground">Experience</th>
                   <th className="p-3 text-sm font-bold text-muted-foreground">City</th>
                   <th className="p-3 text-sm font-bold text-muted-foreground">Country</th>

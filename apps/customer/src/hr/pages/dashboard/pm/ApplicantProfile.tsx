@@ -81,7 +81,7 @@ const ApplicantProfile: React.FC<ApplicantProfileProps> = ({
                             <div>
                                 <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
                                     <Star className="w-5 h-5 text-pink-600" />
-                                    <span className="text-red-800">Admin's Remark!!!</span>
+                                    <span className="text-red-800">Reviewer's remark</span>
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
                                     {selectedApplicant?.remark || `Not Provided yet`}

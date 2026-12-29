@@ -112,8 +112,8 @@ export default function HRRolePermissionMatrix({
       <CardContent>
         <p className="mb-4 text-sm text-muted-foreground">
           {managed
-            ? `Managed role permissions are explicit. HR administrators can edit ${nameOf("admin")}, ${nameOf("project_manager")} and ${nameOf("staff")} grants; the Super Admin capability is required for protected ${nameOf("super_admin")} and custom role grants. Changes apply to assigned members after confirmation.`
-            : `Admins can configure permissions for ${nameOf("admin")}, ${nameOf("project_manager")}, and ${nameOf("staff")} roles. Only ${nameOf("super_admin")} can change custom role permissions. ${nameOf("super_admin")} permissions are always enabled and cannot be changed.`}
+            ? `Managed role permissions are explicit. People with HR administration access can edit ${nameOf("admin")}, ${nameOf("project_manager")} and ${nameOf("staff")} grants; managing HR roles is required for protected ${nameOf("super_admin")} and custom role grants. Changes apply to assigned members after confirmation.`
+            : `People with HR administration access can configure permissions for ${nameOf("admin")}, ${nameOf("project_manager")}, and ${nameOf("staff")} roles. Only ${nameOf("super_admin")} can change custom role permissions. ${nameOf("super_admin")} permissions are always enabled and cannot be changed.`}
         </p>
         {managed && (
           <Link

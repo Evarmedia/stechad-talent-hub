@@ -16,6 +16,7 @@ import { Link } from "react-router-dom";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { announceWorkforceChange } from "../../../lib/workforceChanged";
 import { can } from "../../../lib/permissions";
+import { useRoleTitle } from "../../../hooks/useRoleTitle";
 import { readFile, TEMPLATE_HEADERS, toCsv, type Sheet } from "./workforceImport/readFile";
 
 const FIELDS = [
@@ -53,6 +54,7 @@ const Steps = ({ step }: { step: number }) => (
 
 export default function WorkforceImport() {
   const { user } = useAuthContext();
+  const title = useRoleTitle();
   const fileInput = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState(0);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -161,8 +163,8 @@ export default function WorkforceImport() {
             </label>
             <input ref={fileInput} id="import-file" type="file" accept=".csv,.xlsx" className="sr-only" disabled={busy} onChange={event => choose(event.target.files?.[0])} />
             <div className="flex flex-col gap-2 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted-foreground">Columns: email (required), first name, last name, HR role (default Staff), department and job title. Employee IDs are created for you.</p>
-              <Button variant="outline" className="min-h-11 shrink-0 gap-2" onClick={() => download("staff-import-template.csv", [TEMPLATE_HEADERS, ["ada.obi@example.com", "Ada", "Obi", "Staff", "Operations", "Field supervisor"]])}><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />Download template</Button>
+              <p className="text-sm text-muted-foreground">Columns: email (required), first name, last name, HR role (default {title("staff")}), department and job title. Employee IDs are created for you.</p>
+              <Button variant="outline" className="min-h-11 shrink-0 gap-2" onClick={() => download("staff-import-template.csv", [TEMPLATE_HEADERS, ["ada.obi@example.com", "Ada", "Obi", title("staff"), "Operations", "Field supervisor"]])}><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />Download template</Button>
             </div>
           </CardContent>
         </Card>
@@ -236,7 +238,7 @@ export default function WorkforceImport() {
                       <TableCell><Badge variant="outline" className={`whitespace-nowrap ${STATUS[row.status][1]}`}>{STATUS[row.status][0]}</Badge></TableCell>
                       <TableCell className="max-w-56 truncate">{row.values.email || "—"}</TableCell>
                       <TableCell>{[row.values.first_name, row.values.last_name].filter(Boolean).join(" ") || "—"}</TableCell>
-                      <TableCell>{row.values.role || "Staff"}</TableCell>
+                      <TableCell>{row.values.role || title("staff")}</TableCell>
                       <TableCell>{row.values.department || "—"}{row.new_department && <span className="ml-2 text-xs text-muted-foreground">(new)</span>}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{row.reason}</TableCell>
                     </TableRow>
