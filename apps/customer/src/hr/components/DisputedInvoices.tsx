@@ -12,7 +12,7 @@ const day = (value: string) => new Date(value).toLocaleDateString("en-GB", { day
 export default function DisputedInvoices() {
   const { canReview, items, loading, error, reload, review, dialog } = useApprovals("staff/approvals/disputed", PERMISSIONS);
   if (!canReview) return null;
-  if (loading || error || !items) return <ServerDataState title="Disputed invoices" error={error} onRetry={reload} />;
+  if (error || !items) return <ServerDataState embedded title="Disputed invoices" error={error} onRetry={reload} />;
   return <Card>
     <CardHeader><CardTitle>Disputed invoices</CardTitle><p className="text-sm text-muted-foreground">Approve one here once the dispute is settled.</p></CardHeader>
     <CardContent>
@@ -21,9 +21,9 @@ export default function DisputedInvoices() {
         <TableBody>{items.map((item) => <TableRow key={item.id}>
           <TableCell>{item.item}{item.description && <p className="text-sm text-muted-foreground">{item.description}</p>}</TableCell>
           <TableCell>{item.owner}</TableCell>
-          <TableCell>{item.reviewed_at ? day(item.reviewed_at) : "—"}{item.reviewed_by && <p className="text-sm text-muted-foreground">by {item.reviewed_by}</p>}</TableCell>
+          <TableCell><span className="whitespace-nowrap">{item.reviewed_at ? day(item.reviewed_at) : "—"}</span>{item.reviewed_by && <p className="text-sm text-muted-foreground">by {item.reviewed_by}</p>}</TableCell>
           <TableCell>{item.feedback || "No reason given"}</TableCell>
-          <TableCell>{item.actions.map((action) => <Button key={action} size="sm" aria-label={`${approvalLabel(action)}: ${item.owner}, ${item.item}`} onClick={() => review(item, action)}>{approvalLabel(action)}</Button>)}</TableCell>
+          <TableCell>{item.actions.map((action) => <Button key={action} size="sm" disabled={loading} aria-label={`${approvalLabel(action)}: ${item.owner}, ${item.item}`} onClick={() => review(item, action)}>{approvalLabel(action)}</Button>)}</TableCell>
         </TableRow>)}</TableBody>
       </Table>}
     </CardContent>
