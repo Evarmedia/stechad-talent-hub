@@ -39,7 +39,7 @@ export default function DecisionList({ approvals: { items, loading, error, reloa
         {/* Turning a request down comes first, so the last button always moves it forward. */}
         <div className="flex flex-wrap gap-2">{[...item.actions].reverse().map((action) => {
           const refuse = action === "rejected" || action === "disputed", Icon = refuse ? X : Check;
-          return <Button key={action} size="sm" variant="outline" disabled={loading} className={refuse ? "" : "border-primary/40 text-primary hover:bg-primary-light"} onClick={() => review(item, action)} aria-label={`${approvalLabel(action)}: ${item.owner}, ${requestText(item)}`}><Icon aria-hidden />{approvalLabel(action)}</Button>;
+          return <Button key={action} size="sm" variant="outline" disabled={loading} className={refuse ? "" : "border-primary/40 text-primary hover:bg-primary-light"} onClick={() => review(item, action)} aria-label={`${approvalLabel(action, item)}: ${item.owner}, ${requestText(item)}`}><Icon aria-hidden />{approvalLabel(action, item)}</Button>;
         })}</div>
       </li>)}</ul>}
     {!error && shown.length > SHOWN && <div className="border-t px-5 py-3"><More to={APPROVALS}>All requests</More></div>}

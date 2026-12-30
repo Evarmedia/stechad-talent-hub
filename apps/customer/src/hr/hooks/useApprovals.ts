@@ -11,11 +11,12 @@ export type Approval = {
   id: string; type: "leave" | "expense" | "invoice"; owner: string; status: string; actions: string[];
   item: string; // the request in one line; `title` with its dates or amount is the same in parts
   title: string; start_date?: string; end_date?: string; amount?: number; currency?: string;
-  description?: string | null; receipt_url?: string | null;
+  description?: string | null; receipt_url?: string | null; receipt_name?: string | null;
   feedback?: string | null; reviewed_by?: string | null; reviewed_at?: string | null; // why, by whom and when, on a disputed invoice
 };
 const labels: Record<string, string> = { approved: "Approve", rejected: "Reject", disputed: "Dispute", receipt_verified: "Verify receipt", paid: "Mark as paid" };
-export const approvalLabel = (action: string) => labels[action] || action.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+// A claim can be sent without a receipt. The name says whether there is one, because the link is also missing when it can't be made.
+export const approvalLabel = (action: string, item?: Pick<Approval, "receipt_url" | "receipt_name">) => action === "receipt_verified" && item && !item.receipt_name && !item.receipt_url ? "Verify claim" : labels[action] || action.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 
 // Requests waiting for this person, with only the decisions their permissions allow. `items` is null until they are first loaded.
 // `review` opens the confirmation; render <ReviewActionDialog {...dialog} /> once on the page.
@@ -46,6 +47,6 @@ export function useApprovals(source = "staff/approvals", permissions = approvalP
   };
   return {
     canReview: Boolean(scope), items, loading, error, reload, review,
-    dialog: { open: Boolean(open), action: open?.action || "", requestLabel: open ? `${open.item.owner}: ${open.item.item}` : "", notes, busy, onNotesChange: setNotes, onOpenChange: (next: boolean) => { if (!next) setOpen(null); }, onConfirm: confirm },
+    dialog: { open: Boolean(open), action: open?.action || "", actionLabel: approvalLabel(open?.action || "review", open?.item), requestLabel: open ? `${open.item.owner}: ${open.item.item}` : "", notes, busy, onNotesChange: setNotes, onOpenChange: (next: boolean) => { if (!next) setOpen(null); }, onConfirm: confirm },
   };
 }
