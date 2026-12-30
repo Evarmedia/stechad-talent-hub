@@ -12,6 +12,7 @@ import type { CurrencyTotal } from "../../../lib/expenseTotals";
 import { monthName } from "../../../lib/payMonths";
 import { Figure, Meter, More, Panel, Quiet } from "../admin/components/overviewParts";
 import { count, shortDate } from "../admin/overview";
+import IntervalClock from "./components/IntervalClock";
 import { Arrival, ClockIn, ClockOut, Place, State } from "./components/myWorkParts";
 import { addDays, headline, holidayName, leaveOn, longDate, requests, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Expense, type Holiday, type Leave } from "./myWork";
 
@@ -49,14 +50,14 @@ function Dashboard({ home, payslip, refresh }: { home: Home; payslip?: Payslip; 
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/dashboard/staff/leave"><CalendarDays aria-hidden />Request leave</Link></Button><Button asChild variant="outline"><Link to="/dashboard/staff/expenses"><ReceiptText aria-hidden />Submit expense</Link></Button></div>
     </div>
 
-    <Card className={cn("p-5", !now && "border-primary/40")}>
+    {month.clock?.type === "interval" ? <Card className={cn("p-5", !now && "border-primary/40")}><IntervalClock entry={now} rule={month.clock} clock={clock} refresh={refresh} wide /></Card> : <Card className={cn("p-5", !now && "border-primary/40")}>
       <div className="flex flex-wrap items-center gap-4">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-light text-primary"><Clock3 className="h-5 w-5" aria-hidden /></span>
         <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{headline(now)}</h2><Arrival mark={now?.punctuality} /></div><Place className="mt-0.5" /></div>
         {!now ? <ClockIn clock={clock} className="w-full sm:w-auto" /> : now.isOpen && <p className="text-[1.625rem] font-semibold tabular-nums" aria-label="Time clocked in">{elapsed}</p>}
       </div>
       {now?.isOpen && <div className="mt-5 border-t pt-5"><ClockOut clock={clock} /></div>}
-    </Card>
+    </Card>}
 
     <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <Figure stacked icon={Clock3} label="Attendance this month" value={month.expectedDays ? `${month.attendanceRate}%` : "–"} to="/dashboard/staff/attendance"><span className="mb-1.5 block">{month.expectedDays ? `${month.daysLogged} of ${count(month.expectedDays, "working day")}` : "No working days yet"}</span><Meter value={month.daysLogged} total={month.expectedDays} label="Days logged" className="h-1.5" /></Figure>

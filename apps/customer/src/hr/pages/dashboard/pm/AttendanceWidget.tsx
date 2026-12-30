@@ -11,15 +11,10 @@ import { Clock3, Loader2, LogIn, LogOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { onWorkforceChange } from "../../../lib/workforceChanged";
+import IntervalClock from "../staff/components/IntervalClock";
+import { useClock, type AttendanceSummary } from "../staff/myWork";
 
-type AttendanceSummary = {
-  currentStatus?: string;
-  today?: {
-    isOpen?: boolean;
-    clockInAt?: string | null;
-    status?: string;
-  } | null;
-};
+type Summary = Partial<AttendanceSummary> & { currentStatus?: string };
 
 const getErrorMessage = (error: unknown) => {
   if (error instanceof Error) return error.message;
@@ -30,7 +25,7 @@ const getErrorMessage = (error: unknown) => {
 const ProjectManagerAttendanceWidget = () => {
   const { toast } = useToast();
   const loadVersion = useRef(0);
-  const [summary, setSummary] = useState<AttendanceSummary>({});
+  const [summary, setSummary] = useState<Summary>({});
   const [workLog, setWorkLog] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -85,6 +80,7 @@ const ProjectManagerAttendanceWidget = () => {
     }
   };
 
+  const refresh = useCallback(() => loadAttendance(false), [loadAttendance]), clock = useClock(refresh);
   const isOpen = Boolean(summary.today?.isOpen);
   const completedToday = Boolean(summary.today) && !isOpen;
 
@@ -110,7 +106,7 @@ const ProjectManagerAttendanceWidget = () => {
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading today&apos;s attendance...
           </div>
-        ) : loadError ? <ServerDataState title="Attendance" error={loadError} onRetry={() => { setLoading(true); void loadAttendance(); }} /> : isOpen ? (
+        ) : loadError && !summary.clock ? <ServerDataState title="Attendance" error={loadError} onRetry={() => { setLoading(true); void loadAttendance(); }} /> : summary.clock?.type === "interval" ? <IntervalClock entry={summary.today || null} rule={summary.clock} clock={clock} refresh={refresh} wide /> : isOpen ? (
           <>
             <AttendanceTimer active startedAt={summary.today.clockInAt} compact />
             <WorkSummaryBox

@@ -75,3 +75,15 @@ it("counts the holiday for everyone before a regional one on the same date", () 
   const regional = day("Eko day", "Regional", "Lagos"), everyone = day("Eid-el-Fitr", "Public holiday");
   expect(holidayOn([regional, everyone], "2027-03-10")).toBe(everyone); expect(holidayOn([regional], "2027-03-10")).toBe(regional); expect(holidayOn([regional], "2027-03-11")).toBeUndefined();
 });
+it("uses the interval clock, and opens a day in the history to its sessions", async () => {
+  const session = (from: string, to: string, by: string) => ({ from: `2026-12-29T${from}:00Z`, to: `2026-12-29T${to}:00Z`, by });
+  state.user = { role: "staff", location_sharing_enabled: true };
+  state.get.mockImplementation(async (path: string, { month }: { month?: string } = {}) => {
+    if (path.endsWith("/trail")) return { data: { places: [], stops: [], kept_days: 90, expired: false } };
+    const { data } = reply(month || "2026-12");
+    return { data: { ...data, type: "interval", summary: { ...data.summary, clock: { type: "interval", intervalMinutes: 180, workEnd: "17:00", warnMinutes: 10, agreed: true, dayEnded: false, now: new Date().toISOString() } }, entries: [day("2026-12-29", { sessions: [session("08:00", "11:00", "interval"), session("11:30", "16:00", "day")], workedSeconds: 27000, clockOutAt: "2026-12-29T16:00:00Z" })] } };
+  });
+  show(); expect(await screen.findByText(/^Work starts at 8:30 AM. After 8:40 AM counts as late. You check in again every 3 hours/)).toBeInTheDocument();
+  fireEvent.click(cell("Open Tue 29 Dec"));
+  expect(screen.getByText("Interval ended")).toBeInTheDocument(); expect(await screen.findByText("No location was recorded.")).toBeInTheDocument(); expect(state.get).toHaveBeenCalledWith("staff/attendance/2026-12-29/trail", {});
+});

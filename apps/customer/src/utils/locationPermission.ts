@@ -14,17 +14,9 @@ export type LocationPermissionResult = {
 export const requestBrowserLocationPermission = async (): Promise<LocationPermissionResult> => {
   if (!navigator.geolocation) return { status: "unavailable" };
 
-  let knownPermission: PermissionState | undefined;
-
-  try {
-    if (navigator.permissions?.query) {
-      const permission = await navigator.permissions.query({ name: "geolocation" });
-      knownPermission = permission.state;
-      if (permission.state === "denied") return { status: "denied" };
-    }
-  } catch {
-    // Some browsers expose geolocation without supporting permission queries.
-  }
+  // Undefined in browsers that share a location without supporting permission queries.
+  const permission = async () => { try { return (await navigator.permissions.query({ name: "geolocation" })).state; } catch { return undefined; } };
+  if (await permission() === "denied") return { status: "denied" };
 
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
@@ -36,14 +28,20 @@ export const requestBrowserLocationPermission = async (): Promise<LocationPermis
           accuracy: position.coords.accuracy,
         },
       }),
-      (error) => resolve({
-        status: error.code === error.PERMISSION_DENIED
-          ? "denied"
-          : knownPermission === "granted"
-            ? "granted"
-            : "not_asked",
-      }),
+      // Allowed but not found is still allowed; a question left unanswered is not.
+      async (error) => resolve({ status: error.code === error.PERMISSION_DENIED ? "denied" : await permission() === "prompt" ? "not_asked" : "granted" }),
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 },
     );
   });
 };
+
+// The position sent with a clock-in or clock-out, only while the person shares it. Sharing can be turned off while the
+// browser is still looking, so it is checked again. A refusal is told apart from a device that finds nothing: Interval
+// check-in turns away the first and accepts the second.
+export const clockLocation = (shared: () => boolean) => new Promise<Partial<BrowserLocation> & { location_denied?: true }>((resolve) => {
+  if (!shared() || !navigator.geolocation) return resolve({});
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => resolve(shared() ? { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy } : {}),
+    (error) => resolve(error?.code === 1 ? { location_denied: true } : {}),
+    { enableHighAccuracy: true, timeout: 10000 });
+});

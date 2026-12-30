@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@stechad/ui/textarea";
 import { useAiAvailable } from "../hr/hooks/useAiAvailable";
 import { useAuthContext } from "../hooks/useAuthContext";
+import { clockLocation } from "../utils/locationPermission";
 import { announceWorkforceChange } from "../hr/lib/workforceChanged";
 import { OPEN_ASSISTANT, announceDataAnswers } from "../lib/openAssistant";
 import { AnswerActions, AnswerChart, AnswerTable } from "../hr/pages/dashboard/admin/askCharts";
@@ -25,11 +26,6 @@ type Turn = { role: "user" | "assistant"; text: string; used?: { label: string }
 
 const list = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items.join("");
 
-// The browser location, only when the person shares it: the same rule as the Clock in button.
-const browserLocation = (shared: boolean | undefined) => new Promise<Record<string, number>>((resolve) => {
-  if (!shared || !navigator.geolocation) return resolve({});
-  navigator.geolocation.getCurrentPosition(({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy }), () => resolve({}), { enableHighAccuracy: true, timeout: 10000 });
-});
 // What the AI reads back about a card, so it never claims an unconfirmed change was made.
 const forAi = (turn: Turn) => !turn.proposal ? turn.text : `${turn.text} [${turn.proposal.title}: ${turn.card?.status === "done" ? `confirmed. ${turn.proposal.done}` : turn.card?.status === "cancelled" ? "cancelled by the person" : "not confirmed"}]`;
 
@@ -79,7 +75,7 @@ function Assistant() {
     const from = conversationId.current;
     setCard(index, { status: "sending" });
     try {
-      const body = { ...request.body, ...(request.location ? await browserLocation(user?.location_sharing_enabled) : {}) };
+      const body = { ...request.body, ...(request.location ? await clockLocation(() => Boolean(user?.location_sharing_enabled)) : {}) };
       await (request.method === "put" ? api.putNoId(request.path, body) : api.post(request.path, body));
       announceWorkforceChange();
       if (from === conversationId.current) settle(index, { status: "done" });
