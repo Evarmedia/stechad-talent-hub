@@ -2,6 +2,7 @@ import { useAuthContext } from "../../../../hooks/useAuthContext";
 import { roleName } from "../../../lib/permissions";
 import ServerDataState from "../../../../components/ServerDataState";
 import CurrencyTotals from "../../../components/CurrencyTotals";
+import { claimStatus } from "../../../lib/expenseTotals";
 import { useServerState } from "../../../../hooks/useServerState";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import AttendanceTimer from "../../../components/AttendanceTimer";
@@ -435,7 +436,7 @@ const StaffDashboard = () => {
                             : "secondary"
                         }
                       >
-                        {item.status}
+                        {claimStatus(item)}
                       </Badge>
                     </TableCell>
                   </TableRow>

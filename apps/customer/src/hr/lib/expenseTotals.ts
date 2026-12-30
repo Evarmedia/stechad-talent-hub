@@ -3,6 +3,10 @@ export type CurrencyTotal = { currency: string; claims: number; amount: number; 
 type Claim = { amount: number | string; currency?: string | null; status: string };
 const APPROVED = ['approved', 'receipt verified', 'receipt_verified', 'paid'];
 
+// What the claimant reads. The status itself stays the same, because totals and colours go by it.
+export const claimStatus = ({ status, receiptName, receiptUrl }: { status: string; receiptName?: string | null; receiptUrl?: string | null }) =>
+  status === 'Receipt Verified' && !receiptName && !receiptUrl ? 'Claim Verified' : status;
+
 export const totalsByCurrency = (claims: Claim[]): CurrencyTotal[] => {
   const totals = new Map<string, CurrencyTotal>();
   for (const claim of claims) {
