@@ -257,3 +257,12 @@ it('reopens the organization named in the address and hides access controls from
   expect(screen.getByRole('combobox', { name: 'Organization' })).toHaveFocus();
   expect(window.location.search).not.toContain('organization=');
 });
+it('shows someone who may only view plans the plan list, and asks for nothing about providers or customers', async () => {
+  api.setToken('sales'); const asked: string[] = [];
+  window.history.replaceState({}, '', '/platform-admin.html?view=billing&organization=3f2a9c1e-7b4d-4e2a-9c1f-0a1b2c3d4e5f');
+  api.api.defaults.adapter = async config => { asked.push(config.url || ''); return { config, data: { success: true, data: { plans: [plan] } }, status: 200, statusText: 'OK', headers: {} }; };
+  render(<PlatformBilling identity={identity(['platform.plans.read'])} onAuthorizationChanged={() => {}} />);
+  expect(await screen.findByText('HR Free')).toBeInTheDocument(); expect(screen.getByRole('heading', { name: 'Plans and prices' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Organization billing' })).not.toBeInTheDocument(); expect(asked).toEqual(['/platform/billing/plans']);
+  window.history.replaceState({}, '', '/platform-admin.html');
+});

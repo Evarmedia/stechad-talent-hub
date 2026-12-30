@@ -328,6 +328,18 @@ Three kinds of message stay inline:
 
 The grant dialog's **Person** field is a search box (`role="combobox"`). From two characters it searches accounts by email or name (`GET /platform/users?search=`, 8 results, 250 ms debounce). Matching people appear as a list. Suspended or unverified accounts are greyed out with the reason and can't be picked. Picking a person replaces the field with their name and email and a **Change person** button. A pasted user ID (UUID) is used as is. Help text under the field explains both. Enter picks the only usable match rather than submitting the dialog. The codes `INVALID_IDENTIFIER`, `GRANT_TARGET_UNAVAILABLE`, `PLATFORM_GRANT_EXISTS` and `INVALID_PLATFORM_ROLE` show as plain sentences, never as raw codes. Evidence: [grant dialog](docs/console/grant-dialog.png).
 
+### Platform roles
+
+**Roles** (`PlatformRoles.tsx`, super admins only) lists what each STECHAD staff role can do, one row per role: "Can change" and "Can only view" name pages, never permission keys, and the last line says how many people have the role. The super admin role shows an "Always full access" badge and has no buttons. Delete appears only on roles STECHAD made itself that nobody has.
+
+New role and Edit open the same reason dialog: a name, then one group per page with plain choices. Ticking a choice also ticks what it needs; unticking one also unticks what depends on it (`rolePermissions.ts`). Risky choices have one amber line underneath. The pages, choices and warnings come from the server (`services/platformCatalog.js`), so a new permission appears here without a frontend change. Managing roles and who has them is never offered as a choice.
+
+The navigation shows only pages the role can open. A page opened without permission to change it hides its buttons. With `platform.plans.read` but not `platform.billing.read`, Billing is called **Plans and prices** and shows the plan list only. The sales role sees Demo requests, Plans and prices, and Organizations.
+
+**Email copies** (`SalesCopies.tsx`, `platform.sales.settings`): one line above the demo requests says who is emailed about a new one, with Add copies or Change copies. The dialog takes one address per line, up to 10. The main address is set on the server and only shown.
+
+Evidence, 2026-12-30 (real API, throwaway data): [roles](docs/console/platform-roles.png), [role editor](docs/console/platform-role-editor.png), [role editor, 390 px](docs/console/platform-role-editor-mobile.png), [what sales sees](docs/console/platform-sales-role.png), [email copies](docs/console/platform-sales-copies.png).
+
 ## Phase 1–6 remediation
 
 - **Marketing site** (`apps/marketing`, entry `marketing.html`): superseded by **Marketing sites** below. `/landing` still redirects permanently to `/hr`. Hosts come from `VITE_MARKETING_ORIGIN`, `VITE_APP_ORIGIN` and `VITE_ADMIN_HOST`; when unset, everything works by path on one origin. `admin.` redirects to the app origin's `/platform-admin.html`, so sessions keep one origin.

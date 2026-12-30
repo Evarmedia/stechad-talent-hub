@@ -338,7 +338,7 @@ The built `/platform-admin.html` entry mounts its own shell and only the shared 
 | GET | `/platform/me` | Safe identity, explicit platform roles/permissions and session MFA status; does not require HR membership. |
 | POST | `/platform/mfa/enroll` | `{}` for first setup, `{replace:true,reason}` for replacement; returns ephemeral `secret`, `otpauth_url`, `expires_at`. The UI offers masked manual setup, expires pending setup and retains no secrets in storage. |
 | POST | `/platform/mfa/confirm` | `{code}`; recovery codes are returned once and shown behind a reveal control until the user acknowledges saving them. |
-| POST | `/platform/mfa/verify` | Exactly one of `{code}` or `{recovery_code}`; session assurance expires after 15 minutes and refresh does not extend it. |
+| POST | `/platform/mfa/verify` | Exactly one of `{code}` or `{recovery_code}`; session assurance expires after 30 minutes and refresh does not extend it. |
 | GET / PATCH | `/platform/organizations[/:organizationId]` | Paginated metadata; PATCH `{status:'active'|'suspended',reason}`. |
 | GET / PATCH | `/platform/users[/:userId]` | Paginated safe global identity metadata; PATCH `{is_active,reason}`. No HR profile, password write or deletion. |
 | GET | `/platform/roles` | Explicit roles and permission catalog; requested only with `platform.grants.read`. |

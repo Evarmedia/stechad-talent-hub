@@ -33,10 +33,12 @@ const empty = (): Draft => ({ existing_key: false, plan_key: '', version: 1, nam
 const editOf = (plan: Plan): Draft => ({ ...draftOf(plan, [plan]), version: plan.version, edit: { plan_id: plan.plan_id, name: plan.name, in_use: plan.in_use !== false } });
 const draftOf = (plan: Plan, all: Plan[]): Draft => ({ existing_key: true, plan_key: plan.plan_key, version: Math.max(...all.filter(row => row.plan_key === plan.plan_key).map(row => row.version)) + 1, name: plan.name, currency: plan.currency, base_amount_minor: plan.base_amount_minor, seat_amount_minor: plan.seat_amount_minor, included_seats: plan.included_seats, max_seats: plan.max_seats, trial_days: plan.trial_days, grace_days: plan.grace_days, features: { ...empty().features, ...Object.fromEntries(later.map(key => [key, { ...empty().features[key], enabled: plan.plan_key !== 'free' }])), ...structuredClone(plan.features) } });
 export default function PlatformBilling({ identity, onAuthorizationChanged }: { identity: PlatformIdentity; onAuthorizationChanged: () => void }) {
+  // Someone who may only view plans gets the plan list and nothing about providers or customers.
+  const canView = identity.permissions.includes('platform.billing.read');
   const [plans, setPlans] = useState<Plan[]>([]), [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [reload, setReload] = useState(0);
   const [error, setError] = useState(''), [invalid, setInvalid] = useState('');
-  const [organization, setOrganization, resolving] = useOrganizationParam(onAuthorizationChanged), [organizationData, setOrganizationData] = useState<BillingSummary | null>(null);
+  const [organization, setOrganization, resolving] = useOrganizationParam(onAuthorizationChanged, canView), [organizationData, setOrganizationData] = useState<BillingSummary | null>(null);
   const [removing, setRemoving] = useState<Plan | null>(null), [unmoving, setUnmoving] = useState<Plan | null>(null);
   const [moving, setMoving] = useState<{ plan: Plan; preview: Preview | null } | null>(null);
   const openMove = (plan: Plan) => {
@@ -63,18 +65,18 @@ export default function PlatformBilling({ identity, onAuthorizationChanged }: { 
   useEffect(() => { organizationSequence.current++; setOrganizationData(null); setStatus(null); setLegacy(null); setBusy(false); if (organizationId) void loadOrganization(); }, [organizationId, loadOrganization]);
   const numeric = (field: keyof Draft, label: string, nullable = false) => <div className="space-y-2"><Label htmlFor={`plan-${field}`}>{label}</Label><Input id={`plan-${field}`} type="number" min="0" step="1" value={draft?.[field] === null ? '' : String(draft?.[field] ?? '')} aria-invalid={invalid === field} onChange={event => setDraft(current => current && ({ ...current, [field]: nullable && !event.target.value ? null : Number(event.target.value) }))} /></div>;
   const updateFeature = (key: string, value: Partial<Feature>) => setDraft(current => current && ({ ...current, features: { ...current.features, [key]: { ...current.features[key], ...value } } }));
-  return <Card><CardHeader><h1 className="text-2xl font-semibold">Platform billing</h1></CardHeader><CardContent className="space-y-6">
+  return <Card><CardHeader><h1 className="text-2xl font-semibold">{canView ? 'Platform billing' : 'Plans and prices'}</h1></CardHeader><CardContent className="space-y-6">
     {loading && <p role="status">Loading billing plans…</p>}{error && <p role="alert" className="text-destructive">{error}</p>}
-    <div className="flex flex-wrap items-start justify-between gap-3"><p className="max-w-2xl text-sm text-muted-foreground">Plan versions and invoice prices are retained. Publishing a version changes no existing subscription. Billing controls grant no HR assignment or access.</p>
+    <div className="flex flex-wrap items-start justify-between gap-3"><p className="max-w-2xl text-sm text-muted-foreground">{canView ? 'Plan versions and invoice prices are retained. Publishing a version changes no existing subscription. Billing controls grant no HR assignment or access.' : 'What STECHAD sells and what it costs. Customers on an older version keep its price.'}</p>
       <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={loading} onClick={() => setReload(value => value + 1)}>Refresh plans</Button>{canManage && <Button onClick={() => { setDraft(empty()); setInvalid(''); }}>Publish a new plan</Button>}</div></div>
     {!loading && <PlanCatalog plans={plans} canManage={canManage} onNewVersion={plan => { setDraft(draftOf(plan, plans)); setInvalid(''); }} onAvailability={setTarget} onEdit={plan => { setDraft(editOf(plan)); setInvalid(''); }} onDelete={setRemoving} onMove={openMove} onCancelMove={setUnmoving} />}
-    <PaymentProviders canManage={canManage} onAuthorizationChanged={onAuthorizationChanged} />
+    {canView && <><PaymentProviders canManage={canManage} onAuthorizationChanged={onAuthorizationChanged} />
     <section className="space-y-4" aria-labelledby="organization-billing"><h2 id="organization-billing" className="text-xl font-semibold">Organization billing</h2>
       <OrganizationPicker id="billing-organization" value={organization} onChange={setOrganization} onAuthorizationChanged={onAuthorizationChanged} disabled={busy} />
       {(busy || resolving) && <p role="status" className="text-sm text-muted-foreground">Loading organization billing…</p>}
       {!organization && !resolving && <p className="text-sm text-muted-foreground">Choose an organization to see its subscriptions, invoices and access controls.</p>}
       {organizationData && <OrganizationBillingPanel data={organizationData} canProvision={canProvision} onLegacy={setLegacy} onStatus={setStatus} />}
-    </section>
+    </section></>}
     {target && <ReasonDialog title={`${target.available ? 'Retire' : 'Make available'} ${target.name} version ${target.version}`} description="Existing subscriptions and historical prices are preserved. Availability controls new selections only." action="Confirm availability" onClose={() => setTarget(null)} onConfirm={async reason => { try { await api.request(`platform/billing/plans/${target.plan_id}`, { method: 'PATCH', data: { available: !target.available, reason } }); setReload(value => value + 1); } catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); throw cause; } }} />}
     {legacy !== null && <ReasonDialog title={legacy ? 'Put on Preserved legacy HR' : 'End Preserved legacy HR'}
       description={legacy

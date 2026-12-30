@@ -6,6 +6,7 @@ import PlatformSales from "./PlatformSales";
 import PlatformAI from "./PlatformAI";
 import PlatformPayroll from "./PlatformPayroll";
 import PlatformHolidays from "./PlatformHolidays";
+import PlatformRoles from "./PlatformRoles";
 import GrantDialog from "./GrantDialog";
 import AccountsToWatch from "./AccountsToWatch";
 import ReasonDialog from "@stechad/ui/ReasonDialog";
@@ -33,9 +34,9 @@ const restorable = (row: Row) => !row.purged_at && !!row.purge_after && Date.par
 const ORGANIZATION_STATUS: Record<string, string> = { active: 'Active', suspended: 'Suspended', deactivated: 'Deactivated by owners', archived: 'Deleted by owners' };
 const pages: PageDefinition[] = [
   { view: "products", label: "Products", permission: "platform.products.read", key: "products", id: "product_key", columns: [] },
-  { view: "billing", label: "Billing", permission: "platform.billing.read", key: "plans", id: "plan_id", columns: [] },
-  { view: "support", label: "Support access", permission: "platform.support.read", key: "grants", id: "grant_id", columns: [] },
   { view: "sales", label: "Demo requests", permission: "platform.sales.read", key: "requests", id: "request_id", columns: [] },
+  { view: "billing", label: "Billing", permission: "platform.plans.read", key: "plans", id: "plan_id", columns: [] },
+  { view: "support", label: "Support access", permission: "platform.support.read", key: "grants", id: "grant_id", columns: [] },
   { view: "ai", label: "AI", permission: "platform.ai.read", key: "settings", id: "settings_key", columns: [] },
   { view: "payroll", label: "Payroll", permission: "platform.payroll.read", key: "settings", id: "settings_key", columns: [] },
   { view: "holidays", label: "Public holidays", permission: "platform.holidays.read", key: "holidays", id: "holiday_id", columns: [] },
@@ -76,15 +77,17 @@ const pages: PageDefinition[] = [
   },
   {
     view: 'grants', label: 'Role grants', permission: 'platform.grants.read', key: 'grants', id: 'grant_id',
-    columns: [['email','Email'],['user_id','Identity ID'],['role_key','Role'],['status','Status'],['granted_by','Granted by'],['created_at','Created']],
+    columns: [['email','Email'],['user_id','Identity ID'],['role_name','Role'],['status','Status'],['granted_by','Granted by'],['created_at','Created']],
     filter: { label: 'Filter by identity ID', parameter: 'user_id' }, createGrant: true,
-    action: { permission: 'platform.grants.manage', method: 'DELETE', label: () => 'Revoke role', available: row => row.status === 'active', confirmation: row => ({ title: 'Revoke platform role', description: `Revoke ${row.role_key} from ${row.email || row.user_id}? Platform access changes immediately.` }) },
+    action: { permission: 'platform.grants.manage', method: 'DELETE', label: () => 'Revoke role', available: row => row.status === 'active', confirmation: row => ({ title: 'Revoke platform role', description: `Revoke ${row.role_name} from ${row.email || row.user_id}? Platform access changes immediately.` }) },
   },
-  { view: 'roles', label: 'Role catalog', permission: 'platform.grants.read', key: 'roles', id: 'role_id', columns: [['name','Name'],['role_key','Role key'],['permission_keys','Permissions']] },
+  { view: 'roles', label: 'Roles', permission: 'platform.grants.read', key: 'roles', id: 'role_id', columns: [] },
   { view: 'audit-log', label: 'Audit log', permission: 'platform.audit.read', key: 'entries', id: 'audit_log_id', columns: [['occurred_at','Time'],['actor_name','Actor'],['action','Action'],['target_type','Target type'],['target_id','Target ID'],['outcome','Outcome'],['changes','Details']], filter: { label: 'Filter by action', parameter: 'action' } },
 ];
+// Someone who may see plans but no customer's billing gets the page under the name of what is on it.
+const plansOnly: PageDefinition = { ...pages.find(page => page.view === 'billing')!, label: 'Plans and prices' };
 export default function PlatformWorkspace({ identity, onAuthorizationChanged }: { identity: PlatformIdentity; onAuthorizationChanged: () => void }) {
-  const allowed = pages.filter(page => identity.permissions.includes(page.permission));
+  const allowed = pages.filter(page => identity.permissions.includes(page.permission)).map(page => page.view === 'billing' && !identity.permissions.includes('platform.billing.read') ? plansOnly : page);
   const initial = new URLSearchParams(window.location.search);
   const [view, setView] = useState<View>(() => (allowed.find(page => page.view === initial.get('view')) || allowed[0])?.view || 'organizations');
   const [page, setPage] = useState(Math.max(1, Number(initial.get('page')) || 1));
@@ -107,10 +110,10 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
   useEffect(() => {
     const request = ++sequence.current;
     setItems([]); setLoading(true); setError('');
-    if (view === "products" || view === 'billing' || view === 'support' || view === 'sales' || view === 'ai' || view === 'payroll' || view === 'holidays') {
+    if (view === "products" || view === 'billing' || view === 'support' || view === 'sales' || view === 'ai' || view === 'payroll' || view === 'holidays' || view === 'roles') {
       // These tabs load their own data; the chosen organization (?organization=) carries across them.
       const params = new URLSearchParams({ view }), current = new URLSearchParams(window.location.search), organization = current.get('organization'), application = current.get('application');
-      if (organization && view !== 'sales' && view !== 'ai' && view !== 'payroll' && view !== 'holidays') params.set('organization', organization);
+      if (organization && view !== 'sales' && view !== 'ai' && view !== 'payroll' && view !== 'holidays' && view !== 'roles') params.set('organization', organization);
       if (application && view === 'payroll') params.set('application', application);
       window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
       setLoading(false); return;
@@ -161,7 +164,7 @@ export default function PlatformWorkspace({ identity, onAuthorizationChanged }: 
     return String(entry);
   };
   return <div className="space-y-6"><nav aria-label="Platform administration" className="flex flex-wrap gap-2 border-b pb-4">{allowed.map(item => <a key={item.view} href={`?view=${item.view}`} aria-current={view === item.view ? 'page' : undefined} className={`rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${view === item.view ? 'bg-primary text-white hover:bg-primary/90' : 'text-foreground'}`} onClick={event => { event.preventDefault(); navigate(item.view); }}>{item.label}</a>)}</nav>
-    {view === "products" ? <PlatformProducts identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'billing' ? <PlatformBilling identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'support' ? <PlatformSupport identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'sales' ? <PlatformSales identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'ai' ? <PlatformAI identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'payroll' ? <PlatformPayroll key={visit} identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'holidays' ? <PlatformHolidays identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">{definition?.label || 'Platform access'}</h1></CardHeader><CardContent className="space-y-4">
+    {view === "products" ? <PlatformProducts identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'billing' ? <PlatformBilling identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'support' ? <PlatformSupport identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'sales' ? <PlatformSales identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'ai' ? <PlatformAI identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'payroll' ? <PlatformPayroll key={visit} identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'holidays' ? <PlatformHolidays identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : view === 'roles' ? <PlatformRoles identity={identity} onAuthorizationChanged={onAuthorizationChanged} /> : <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">{definition?.label || 'Platform access'}</h1></CardHeader><CardContent className="space-y-4">
       {definition?.view === 'organizations' && <AccountsToWatch onAuthorizationChanged={onAuthorizationChanged} onShow={slug => { setSearch(slug); setQuery(slug); setStatus(''); setPage(1); }} />}
       {definition?.createGrant && canManage && <Button onClick={() => setGrantOpen(true)}>Grant platform role</Button>}
       {!!definition?.filter && <form noValidate className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); setPage(1); }}><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="platform-search">{definition.filter.label}</Label><div className="flex gap-2"><Input id="platform-search" value={search} onChange={event => setSearch(event.target.value)} />{search && <Button type="button" variant="ghost" onClick={() => { setSearch(''); setQuery(''); setPage(1); document.getElementById('platform-search')?.focus(); }}>Clear search</Button>}</div></div>{definition.filter.status && <div className="space-y-2"><Label htmlFor="platform-status">Status</Label><select id="platform-status" className="h-10 rounded-md border px-3 text-sm focus-visible:outline-primary" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>{definition.view === 'organizations' && <><option value="deactivated">Deactivated by owners</option><option value="archived">Deleted by owners</option></>}{definition.view === 'users' && <option value="deleted">Deleted by their owner</option>}</select></div>}<Button>Search</Button></form>}
