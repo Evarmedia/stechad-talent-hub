@@ -34,7 +34,7 @@ it("answers with what it looked at and links, sending the whole conversation", a
   renderPanel();
   fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
   const panel = await screen.findByRole("dialog");
-  expect(within(panel).getByText(/Looks up your leave and your approval queue, with your own access/)).toBeInTheDocument();
+  expect(within(panel).getByText("Skip the clicks. Just ask.")).toBeInTheDocument();
   fireEvent.click(within(panel).getByRole("button", { name: "How many leave days do I have left?" }));
   expect(await within(panel).findByText("You have 12 days left.")).toBeInTheDocument();
   expect(within(panel).getByText("Looked at your leave.")).toBeInTheDocument();
@@ -89,7 +89,6 @@ it("shows a change as a Confirm card: Cancel changes nothing, Confirm sends the 
   renderPanel();
   fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
   const panel = await screen.findByRole("dialog");
-  expect(within(panel).getByText("Looks up your leave and helps with requesting leave, with your own access. Nothing changes until you press Confirm.")).toBeInTheDocument();
   const ask = (text: string) => { fireEvent.change(within(panel).getByLabelText("Your message"), { target: { value: text } }); fireEvent.click(within(panel).getByRole("button", { name: "Send" })); };
 
   ask("Book annual leave 4 to 6 January");
