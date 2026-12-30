@@ -98,13 +98,13 @@ const History = ({ month, entries }: { month: string; entries: Entry[] }) => {
           <td className={cn(cell, "whitespace-nowrap tabular-nums")}>{each.clockIn || "–"}</td>
           <td className={cn(cell, "whitespace-nowrap tabular-nums")}>{each.clockOut || "–"}{each.clockOutSource === "automatic" && <span className="mt-1 block">{automatic}</span>}</td>
           <td className={cn(cell, "whitespace-nowrap font-medium tabular-nums")}>{total(each)}</td>
-          <td className={cn(cell, "w-full text-text-muted")}>{log(each)}</td>
+          <td className={cn(cell, "w-full whitespace-pre-line text-text-muted")}>{log(each)}</td>
           <td className={cn(cell, "pr-6")}>{marks(each)}</td>
         </tr>)}</tbody></table>
       <ul className="divide-y text-sm xl:hidden">{entries.map((each) => <li key={each.id} className="space-y-1 px-5 py-3.5">
         <div className="flex items-center justify-between gap-3"><span className="font-medium">{weekday(each.date)} {shortDate(each.date)}</span>{marks(each)}</div>
         <div className="flex flex-wrap items-center gap-2 tabular-nums">{each.clockOut ? `${each.clockIn} to ${each.clockOut}, ${total(each)}` : `Clocked in at ${each.clockIn || "–"}`}{each.clockOutSource === "automatic" && automatic}</div>
-        <p className="text-text-muted">{log(each)}</p>
+        <p className="whitespace-pre-line text-text-muted">{log(each)}</p>
       </li>)}</ul></>}
   </Card>;
 };

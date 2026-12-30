@@ -8,7 +8,7 @@ vi.mock("../../hooks/useAuthContext", () => ({ useAuthContext: () => ({ activeOr
 vi.mock("@stechad/platform-client/apiService", () => ({ default: { get: state.get, post: state.post } }));
 const on = { included: true, enabled: true, platform_enabled: true }, note = "fixed d printer nd called 3 client", better = "- Fixed the printer\n- Called 3 clients";
 const changed = vi.fn();
-function Form() { const [text, setText] = useState(""); return <WorkSummaryBox aria-label="Summary" value={text} onChange={(next) => { changed(next); setText(next); }} />; }
+function Form({ disabled = false }) { const [text, setText] = useState(""); return <WorkSummaryBox aria-label="Summary" value={text} disabled={disabled} onChange={(next) => { changed(next); setText(next); }} />; }
 const box = () => screen.getByLabelText("Summary"), type = (value: string) => fireEvent.change(box(), { target: { value } });
 beforeEach(() => { vi.clearAllMocks(); state.get.mockResolvedValue({ data: on }); state.post.mockResolvedValue({ data: { text: better } }); });
 
@@ -30,6 +30,12 @@ it("drops an answer that comes after the box is gone", async () => {
   let answer = (_: unknown) => {}; state.post.mockReturnValue(new Promise((resolve) => { answer = resolve; })); const view = render(<Form />);
   const button = await screen.findByRole("button", { name: "Improve with AI" }); type(note); fireEvent.click(button); view.unmount(); changed.mockClear();
   await act(async () => { answer({ data: { text: better } }); }); expect(changed).not.toHaveBeenCalled();
+});
+it("keeps what is being saved when the answer comes while clocking out", async () => {
+  let answer = (_: unknown) => {}; state.post.mockReturnValue(new Promise((resolve) => { answer = resolve; })); const view = render(<Form />);
+  const button = await screen.findByRole("button", { name: "Improve with AI" }); type(note); fireEvent.click(button); view.rerender(<Form disabled />);
+  await act(async () => { answer({ data: { text: better } }); }); expect(box()).toHaveValue(note);
+  view.rerender(<Form />); expect(box()).toHaveValue(note); expect(button).toBeEnabled(); // clocking out failed: it can be asked again
 });
 it.each([["the organization turned AI off", { enabled: false }], ["the plan has no AI", { included: false }], ["STECHAD turned AI off", { platform_enabled: false }]])("is only the box when %s", async (_, change) => {
   state.get.mockResolvedValue({ data: { ...on, ...change } }); render(<Form />); await act(async () => {});

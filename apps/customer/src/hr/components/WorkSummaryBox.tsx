@@ -14,11 +14,12 @@ export default function WorkSummaryBox({ value, onChange, disabled, ...props }: 
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [change, setChange] = useState<{ from: string; to: string } | null>(null);
   const shown = useRef(true); // an answer that comes after clocking out must not fill the next day's box
   useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
+  const sending = useRef(disabled); sending.current = disabled; // clocking out took the text already: the box must keep showing what is saved
   const improve = async () => {
     setBusy(true); setError("");
     try {
       const { text } = (await api.post("staff/attendance/ai/summary", { text: value.trim() })).data as { text: string };
-      if (shown.current) { setChange({ from: value, to: text }); onChange(text); }
+      if (shown.current && !sending.current) { setChange({ from: value, to: text }); onChange(text); }
     } catch (cause) { if (shown.current) setError(getErrorMessage(cause)); }
     finally { if (shown.current) setBusy(false); }
   };
@@ -27,7 +28,7 @@ export default function WorkSummaryBox({ value, onChange, disabled, ...props }: 
     <Textarea {...props} value={value} disabled={disabled} readOnly={busy} aria-busy={busy} onChange={(event) => onChange(event.target.value)} />
     {available && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button type="button" variant="outline" size="sm" disabled={disabled || busy || short || value === change?.to} aria-describedby="improve-summary-hint" onClick={() => void improve()}>{busy ? "Improving…" : "Improve with AI"}</Button>
-      {change && !busy && <Button type="button" variant="link" size="sm" className="px-0" disabled={disabled} onClick={() => { onChange(change.from); setChange(null); }}>Undo</Button>}
+      {change && !busy && <Button type="button" variant="link" size="sm" className="border-0 px-1" disabled={disabled} onClick={() => { onChange(change.from); setChange(null); }}>Undo</Button>}
       <p id="improve-summary-hint" role="status" className="text-xs text-text-muted">{change ? "Check it before you clock out." : short ? `Type at least ${MIN} characters to improve it with AI.` : ""}</p>
     </div>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

@@ -902,7 +902,7 @@ Since 2026-12-22 (Q71-Q75) questions are asked only in the **Stechad Assistant**
 `apps/customer/src/hr/components/WorkSummaryBox.tsx`: the "What did you complete today?" box on both clock-out forms, the staff one (dashboard and Attendance page) and the project manager's.
 - **When it shows:** only when AI is available for the organization (`useAiAvailable`). Without AI the box is unchanged.
 - **Button:** outline, small, under the box; disabled until 20 characters are typed ("Type at least 20 characters to improve it with AI.") and while the box holds exactly what AI gave back. One click is one AI request.
-- **No preview, unlike the other AI actions:** the better text replaces what is in the box, with **Undo** beside the button and "Check it before you clock out." It can be edited, and nothing is saved until **Clock out**, which stays usable while AI works.
+- **No preview, unlike the other AI actions:** the better text replaces what is in the box, with **Undo** beside the button and "Check it before you clock out." It can be edited, and nothing is saved until **Clock out**, which stays usable while AI works: clocking out then saves what was typed, and the late answer is dropped.
 - **Errors** show in red under the button; the typed text stays.
 
 `WorkSummaryBox.test.tsx` covers the minimum, improving, Undo, errors, a late answer and staying hidden without AI.
