@@ -36,7 +36,7 @@ export default function HolidayCalendar({ holidays, today, action, rowActions, e
   return <Card className="overflow-hidden"><div className={cn('grid', open && 'min-[1400px]:grid-cols-[minmax(0,1fr)_24rem]')}>
     <div className="min-w-0 p-4 md:p-6">
       <div className={cn('flex items-start justify-between gap-3', open && 'mb-5', !collapsible && 'flex-wrap')}>
-        <div className="min-w-0"><h2 className="text-lg font-semibold tabular-nums" aria-live="polite">{open ? year : `Holidays in ${year}`}</h2>
+        <div className="min-w-0"><h2 className="text-lg font-semibold tabular-nums" aria-live="polite">{collapsible ? `Holidays in ${year}` : year}</h2>
           <p className="mt-0.5 text-sm text-text-muted">{next ? <>Next: <span className="font-medium text-foreground">{next.name}</span>, {long(next.date)}{next.expected && ' (expected)'}</> : 'No holidays coming up'}</p></div>
         <div className={cn('flex items-center gap-1', !collapsible && 'flex-wrap')}>
           {open && <><Button type="button" size="icon" variant="ghost" aria-label="Previous year" disabled={year <= first} onClick={() => move(-1)}><ChevronLeft className="h-4 w-4" /></Button>
