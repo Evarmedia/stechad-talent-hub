@@ -86,6 +86,10 @@ it.each<[string, PayrollStatus | null, string, boolean]>([
   for (const text of ["Payroll summary", "Payroll, take-home"]) expect(screen.queryByText(text)).not.toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument(); expect(asked()).not.toContain("payroll/runs"); expect(asked()).not.toContain("payroll/settings");
 });
+it("drops payroll when it was turned off after the app was opened", async () => {
+  state.user = { role: "super_admin", effective_permissions: ["*"] }; state.answers["payroll/runs"] = Object.assign(new Error("Payroll is not available right now"), { code: "PAYROLL_OFF" }); show(open);
+  expect(await screen.findByRole("heading", { name: "Applications" })).toBeInTheDocument(); await waitFor(() => expect(screen.queryByText("Payroll, take-home")).not.toBeInTheDocument()); expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
 it("leaves recruitment out when the plan doesn't include it", async () => {
   state.answers["admin/dashboard"] = { ...overview, applications: null, statistics: { ...overview.statistics, totalJobs: null, openJobs: null, newJobsThisMonth: null, totalApplications: null, newApplicationsThisMonth: null } }; show();
   expect(await screen.findByText("75% of 20 active people")).toBeInTheDocument(); expect(screen.getAllByText("Not in your plan")).toHaveLength(2);

@@ -8,7 +8,7 @@ import { Label } from "@stechad/ui/label";
 import { useToast } from "@stechad/ui/hooks/use-toast";
 import apiService from "@stechad/platform-client/apiService";
 import { lagosDay, shortDate } from "../overview";
-import { holidayScope, type Holiday } from "../../staff/myWork";
+import { holidayOn, holidayScope, type Holiday } from "../../staff/myWork";
 
 const blank = { name: "", date: "", type: "Public holiday", region: "" };
 const select = "h-10 w-full rounded-md border bg-background px-3 text-sm";
@@ -33,6 +33,7 @@ export default function HolidaysTab({ holidays, onChanged }: { holidays: Holiday
     }
     toast({ title: editing === "new" ? "Holiday added and everyone notified" : "Holiday updated" }); await onChanged();
   };
+  const other = removing && holidayOn(holidays.filter((each) => each !== removing), removing.date), stays = other && !holidayScope(other) ? other : null;
   const remove = async () => { await apiService.delete("admin/holidays", removing!.holiday_id); toast({ title: "Holiday deleted" }); await onChanged(); };
   const find = (id: string) => holidays.find((each) => each.holiday_id === id)!;
 
@@ -52,6 +53,6 @@ export default function HolidaysTab({ holidays, onChanged }: { holidays: Holiday
         {invalid && <p id="holiday-problem" role="alert" className="text-sm text-destructive">{invalid === "name" ? "Enter a name." : "Choose a date."}</p>}
       </div>
     </ReasonDialog>}
-    {removing && <ReasonDialog title={`Delete ${removing.name}?`} description={`${shortDate(removing.date)} becomes a normal day again${holidayScope(removing) ? "" : ", and arrivals on it are marked early, on time or late"}. ${removing.public_holiday_id ? "This public holiday will not be filled in again." : ""}`} action="Delete holiday" requireReason={false} onConfirm={remove} onClose={() => setRemoving(null)} />}
+    {removing && <ReasonDialog title={`Delete ${removing.name}?`} description={`${shortDate(removing.date)} ${stays ? `stays a day off for ${stays.name}` : `becomes a normal day again${holidayScope(removing) ? "" : ", and arrivals on it are marked early, on time or late"}`}. ${removing.public_holiday_id ? "This public holiday will not be filled in again." : ""}`} action="Delete holiday" requireReason={false} onConfirm={remove} onClose={() => setRemoving(null)} />}
   </>;
 }
