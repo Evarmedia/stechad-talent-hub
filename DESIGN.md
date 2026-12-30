@@ -742,7 +742,7 @@ AI reads one uploaded file and suggests form values. Both actions share `AiPrevi
 - **Preview:** "Found in your CV", listing the languages, specialisation, certifications, project types, skill level and years of experience it found. It never suggests personal fields (name, birth date, city, licence, work authorisation). When nothing matching is found, it says so and **Use these** is disabled.
 - **Using it:** fills empty fields only. When some found fields are already filled, a checkbox "Replace what I've already filled (…)" names them; ticked, those are replaced too. **Use these** stays disabled while it would change nothing.
 
-**Fill from receipt** (`apps/customer/src/hr/components/ReceiptFillAssist.tsx`, staff expense form, under the receipt field):
+**Fill from receipt** (`apps/customer/src/hr/components/ReceiptFillAssist.tsx`, staff expense form, under the receipt field, which is labelled optional: a claim can be sent without one):
 - An outline **Fill from receipt** button, disabled with "Choose a receipt first." until a receipt is chosen.
 - **Preview:** "Found on the receipt", showing the amount with its currency, the date, the category (only from the form's list) and the description (merchant and what was bought).
 - **Possible duplicate:** an amber note, "This may be a duplicate", listing the person's own claims (not rejected) with the same amount, currency and date, such as "You already claimed NGN 15,000.00 on 12 Dec 2026 (Travel, pending)", then "You can still submit it if it's a different expense." It never blocks.

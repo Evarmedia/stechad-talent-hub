@@ -87,15 +87,9 @@ const StaffExpensesPage = () => {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isSubmitting) return;
-    if (!receipt)
-      return toast({
-        title: "Receipt required",
-        description: "Attach an image or PDF receipt.",
-        variant: "destructive",
-      });
     const payload = new FormData();
     Object.entries(form).forEach(([key, value]) => payload.append(key, value));
-    payload.append("receipt", receipt);
+    if (receipt) payload.append("receipt", receipt);
     setIsSubmitting(true);
     try {
       await apiService.post("staff/expenses", payload, true);
@@ -229,12 +223,12 @@ const StaffExpensesPage = () => {
                 }
               />
               <div>
-                <label className='mb-2 block text-sm font-medium'>
-                  Receipt (image or PDF, max 2 MB)
+                <label htmlFor='expense-receipt' className='mb-2 block text-sm font-medium'>
+                  Receipt <span className='font-normal text-muted-foreground'>(optional; image or PDF, max 2 MB)</span>
                 </label>
                 <Input
+                  id='expense-receipt'
                   ref={receiptInput}
-                  required
                   type='file'
                   accept='image/*,application/pdf'
                   onChange={(e) => setReceipt(e.target.files?.[0] || null)}
