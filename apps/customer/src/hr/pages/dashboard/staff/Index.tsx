@@ -13,7 +13,7 @@ import { monthName } from "../../../lib/payMonths";
 import { Figure, Meter, More, Panel, Quiet } from "../admin/components/overviewParts";
 import { count, shortDate } from "../admin/overview";
 import { Arrival, ClockIn, ClockOut, Place, State } from "./components/myWorkParts";
-import { addDays, headline, leaveOn, longDate, requests, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Expense, type Holiday, type Leave } from "./myWork";
+import { addDays, headline, holidayName, leaveOn, longDate, requests, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Expense, type Holiday, type Leave } from "./myWork";
 
 type Kpi = { id: string; title: string; currentPeriod: { label: string }; currentAppraisal: { overallScore: number } | null; latestScore: number | null };
 type Home = {
@@ -88,7 +88,7 @@ function Dashboard({ home, payslip, refresh }: { home: Home; payslip?: Payslip; 
         {home.kpis.length ? <ul className="space-y-4">{home.kpis.slice(0, 5).map((kpi) => <li key={kpi.id} className="text-sm"><div className="mb-1.5 flex justify-between gap-3"><span className="font-medium">{kpi.title}</span><span className="tabular-nums">{kpi.currentAppraisal ? `${kpi.currentAppraisal.overallScore}%` : <span className="text-text-muted">Not scored</span>}</span></div><Meter value={kpi.currentAppraisal?.overallScore || 0} total={100} label={kpi.title} className="h-1.5" /><p className="mt-1.5 text-xs text-text-muted">{kpi.currentPeriod.label}</p></li>)}</ul> : <Quiet>Your KPIs appear here once they are assigned.</Quiet>}
       </Panel>
       <Panel title="Upcoming holidays" link={<More to="/dashboard/staff/holidays">Calendar</More>}>
-        {coming.length ? <ul className="divide-y text-sm">{coming.slice(0, 4).map((each) => <li key={each.holiday_id} className="flex justify-between gap-3 py-2.5 first:pt-0"><span><span className="block font-medium">{each.name}</span><span className="text-text-muted">{weekday(each.date)} {shortDate(each.date)}</span></span><span className="text-text-muted">{until(each.date, today)}</span></li>)}</ul> : <Quiet>No holidays coming up.</Quiet>}
+        {coming.length ? <ul className="divide-y text-sm">{coming.slice(0, 4).map((each) => <li key={each.holiday_id} className="flex justify-between gap-3 py-2.5 first:pt-0"><span><span className="block font-medium">{holidayName(each)}</span><span className="text-text-muted">{weekday(each.date)} {shortDate(each.date)}</span></span><span className="text-text-muted">{until(each.date, today)}</span></li>)}</ul> : <Quiet>No holidays coming up.</Quiet>}
       </Panel>
     </div>
   </div>;

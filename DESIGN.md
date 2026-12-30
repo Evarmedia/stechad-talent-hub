@@ -800,7 +800,7 @@ One calendar on three pages: `@stechad/ui/HolidayCalendar`. Staff see it on Holi
 - **Admins** add, edit and delete in dialogs. Nigerian public holidays are there already; editing one says that STECHAD's corrections stop reaching it. Adding notifies everyone; editing and deleting do not.
 - **STECHAD** adds, edits, confirms (the edit form with "The government has confirmed this date" ticked) and removes. Each row says how many organizations have the day. Only `platform.holidays.manage` (super admins) sees the buttons.
 
-On Attendance and the staff dashboard, a month that has no working days yet says so instead of "0%".
+On Attendance and the staff dashboard, a month that has no working days yet says so instead of "0%". Both name an unconfirmed day "Eid-el-Fitr (expected)".
 
 **Evidence, 2026-12-30** (real server and database, sample people, headless Chrome): [admin](docs/hr/holidays-admin.png), [staff](docs/hr/holidays-staff.png), [internal administration](docs/hr/holidays-platform.png), [390 px](docs/hr/holidays-mobile.png). Tests: `HolidayCalendar.test.tsx`, `HolidaysTab.test.tsx`, `staff/Holidays.test.tsx`, `PlatformHolidays.test.tsx`.
 

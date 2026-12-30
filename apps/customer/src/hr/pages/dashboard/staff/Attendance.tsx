@@ -10,7 +10,7 @@ import { monthName } from "../../../lib/payMonths";
 import { LoadError } from "../admin/components/overviewParts";
 import { lagosDay, shortDate } from "../admin/overview";
 import { Arrival, ClockIn, ClockOut, Place, State } from "./components/myWorkParts";
-import { addDays, arrivalName, clockTime, headline, holidayScope, isWeekend, leaveOn, longDate, range, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Holiday, type Leave } from "./myWork";
+import { addDays, arrivalName, clockTime, headline, holidayName, holidayScope, isWeekend, leaveOn, longDate, range, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Holiday, type Leave } from "./myWork";
 
 type Month = { month: string; today: string; first: string | null; summary: AttendanceSummary; entries: Entry[]; holidays: Holiday[]; leave: Leave[]; workday: { start: string; lateAfterMinutes: number } };
 
@@ -31,7 +31,7 @@ export default function AttendancePage() {
   const move = (by: number) => { const next = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1 + by, 1)).toISOString().slice(0, 7); open(next === thisMonth ? today : `${next}-01`); };
   const on = (date: string) => ({ entry: entries.find((each) => each.date === date), holiday: data.holidays.find((each) => each.date === date), leave: leaveOn(data.leave, date) });
   const { entry, holiday, leave } = on(day), dueToday = !isWeekend(today) && !data.holidays.some((each) => each.date === today && !holidayScope(each));
-  const coming = [...data.holidays.filter((each) => each.date >= today).map((each) => ({ name: each.name, start: each.date, end: each.date })), ...data.leave.filter((each) => each.endDate >= today).map((each) => ({ name: `${each.type}${each.status === "Pending" ? ", waiting" : ""}`, start: each.startDate, end: each.endDate }))].sort((a, b) => a.start.localeCompare(b.start)).slice(0, 4);
+  const coming = [...data.holidays.filter((each) => each.date >= today).map((each) => ({ name: holidayName(each), start: each.date, end: each.date })), ...data.leave.filter((each) => each.endDate >= today).map((each) => ({ name: `${each.type}${each.status === "Pending" ? ", waiting" : ""}`, start: each.startDate, end: each.endDate }))].sort((a, b) => a.start.localeCompare(b.start)).slice(0, 4);
 
   const side = "bg-muted/40 p-5 md:p-6 xl:border-l";
   const comingUp = <><h2 className="text-sm font-semibold">Coming up</h2><ul className="mt-1.5 text-sm">{coming.map((each) => <li key={each.name + each.start}><button type="button" onClick={() => open(each.start)} className="-mx-2 flex w-[calc(100%+1rem)] justify-between gap-3 rounded-md border-0 bg-transparent px-2 py-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span><span className="block">{each.name}</span><span className="text-text-muted">{range(each.start, each.end)}</span></span><span className="shrink-0 text-text-muted">{until(each.start, today)}</span></button></li>)}</ul></>;
@@ -71,7 +71,7 @@ export default function AttendancePage() {
       {!isToday && <section aria-label="Chosen day" aria-live="polite" className={cn(side, "border-t xl:border-t-0")}>
         <p className="text-sm text-text-muted">{weekday(day, "long")}, {shortDate(day)}</p>
         {ready ? <div className="mt-1 space-y-3">
-          <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{entry ? entry.workedDuration || entry.status : holiday?.name || leave?.type || (day > today ? "Nothing planned" : "Nothing logged")}</h2><Arrival mark={entry?.punctuality} /></div>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{entry ? entry.workedDuration || entry.status : (holiday && holidayName(holiday)) || leave?.type || (day > today ? "Nothing planned" : "Nothing logged")}</h2><Arrival mark={entry?.punctuality} /></div>
           {entry && <Worked entry={entry} />}
           {holiday && <p className="text-sm text-text-muted">{entry ? `${holiday.name}, ` : ""}{holiday.type}, {holiday.region || "all locations"}</p>}
           {leave && <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">{entry && `${leave.type}, `}{range(leave.startDate, leave.endDate)}<State>{leave.status}</State></div>}

@@ -22,7 +22,7 @@ it("says what editing a filled-in day means, and keeps the form when saving fail
   click("Edit Eid-el-Fitr"); expect(screen.getByRole("alertdialog")).toHaveTextContent("STECHAD's corrections to it no longer reach your calendar");
   api.put.mockRejectedValueOnce(new Error("No connection")); type("Date", "2027-03-09"); click("Save changes");
   expect(await screen.findByRole("alert")).toHaveTextContent("No connection"); expect(screen.getByLabelText("Date")).toHaveValue("2027-03-09"); click("Save changes");
-  await waitFor(() => expect(changed).toHaveBeenCalled()); expect(api.put).toHaveBeenLastCalledWith("admin/holidays", "eid", { name: "Eid-el-Fitr", date: "2027-03-09", type: "Public holiday", region: "" });
+  await waitFor(() => expect(changed).toHaveBeenCalled()); expect(api.put).toHaveBeenLastCalledWith("admin/holidays", "eid", { date: "2027-03-09" });
 });
 it("asks before deleting", async () => {
   expect(screen.getByText("Regional, Lagos")).toBeInTheDocument();

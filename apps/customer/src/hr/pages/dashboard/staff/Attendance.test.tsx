@@ -57,8 +57,9 @@ it("says when a month can't be loaded, and keeps today's clock", async () => {
   fireEvent.click(cell("Try again")); expect(await screen.findByText("Attendance history")).toBeInTheDocument();
 });
 it("knows a day off for everyone from an optional one, and a month without working days", async () => {
-  const off = (type: string) => state.get.mockImplementation(async (_: string, { month }: { month: string }) => { const { data } = reply(month); return { data: { ...data, summary: { ...data.summary, daysLogged: 0, expectedDays: 0, attendanceRate: 0 }, holidays: [{ holiday_id: "t", name: "Today off", date: today, type, region: null }] } }; });
+  const off = (type: string) => state.get.mockImplementation(async (_: string, { month }: { month: string }) => { const { data } = reply(month); return { data: { ...data, summary: { ...data.summary, daysLogged: 0, expectedDays: 0, attendanceRate: 0 }, holidays: [{ holiday_id: "t", name: "Today off", date: today, type, region: null, expected: true }] } }; });
   off("Public holiday"); const page = show(); expect(await screen.findByText("No working days yet this month")).toBeInTheDocument(); expect(screen.queryByText(/Work starts at/)).not.toBeInTheDocument();
+  expect(screen.getAllByText("Today off (expected)").length).toBeGreaterThan(0);
   page.unmount(); off("Optional"); show(); expect(await screen.findByText(/Work starts at/)).toBeInTheDocument();
 });
 it("clocks an admin in, with their own way to change location sharing", async () => {

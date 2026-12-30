@@ -22,7 +22,7 @@ it('confirms, adds and removes a day', async () => {
   const sent = show('platform.holidays.read', 'platform.holidays.manage'); await screen.findByText('6 organizations');
   click('Confirm Eid-el-Fitr'); const dialog = screen.getByRole('alertdialog'); expect(dialog).toHaveTextContent('This changes it in 6 organizations.');
   expect(within(dialog).getByRole('checkbox')).toBeChecked(); fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2027-03-09' } }); click('Save changes');
-  await waitFor(() => expect(sent).toEqual([['patch', '/platform/holidays/e', { name: 'Eid-el-Fitr', date: '2027-03-09', expected: false }]]));
+  await waitFor(() => expect(sent).toEqual([['patch', '/platform/holidays/e', { date: '2027-03-09', expected: false }]]));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   click('Add holiday'); click('Add for every organization'); expect(screen.getByRole('alert')).toHaveTextContent('Enter a name.');
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Declared day' } }); fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2027-03-15' } }); click('Add for every organization');

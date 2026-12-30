@@ -13,18 +13,24 @@ import { holidayScope, type Holiday } from "../../staff/myWork";
 const blank = { name: "", date: "", type: "Public holiday", region: "" };
 const select = "h-10 w-full rounded-md border bg-background px-3 text-sm";
 
+const fields = (item: Holiday | "new") => item === "new" ? blank : { name: item.name, date: item.date, type: item.type || blank.type, region: item.region || "" };
+
 // The organization's holidays. Nigerian public holidays arrive by themselves; one that is edited here stops
 // following STECHAD's corrections (public_holiday_id goes).
 export default function HolidaysTab({ holidays, onChanged }: { holidays: Holiday[]; onChanged: () => Promise<void> }) {
   const { toast } = useToast();
   const [editing, setEditing] = useState<Holiday | "new" | null>(null), [removing, setRemoving] = useState<Holiday | null>(null);
   const [form, setForm] = useState(blank), [invalid, setInvalid] = useState("");
-  const open = (item: Holiday | "new") => { setForm(item === "new" ? blank : { name: item.name, date: item.date, type: item.type || blank.type, region: item.region || "" }); setInvalid(""); setEditing(item); };
+  const open = (item: Holiday | "new") => { setForm(fields(item)); setInvalid(""); setEditing(item); };
   const set = (change: Partial<typeof blank>) => setForm((current) => ({ ...current, ...change }));
   const validate = () => { const bad = !form.name.trim() ? "name" : !form.date ? "date" : ""; setInvalid(bad); if (bad) document.getElementById(`holiday-${bad}`)?.focus(); return !bad; };
   const save = async () => {
     const values = { ...form, name: form.name.trim(), region: form.region.trim() };
-    if (editing === "new") await apiService.post("admin/holidays", values); else await apiService.put("admin/holidays", (editing as Holiday).holiday_id, values);
+    if (editing === "new") await apiService.post("admin/holidays", values);
+    else {
+      // Only what was changed, so that a date corrected by STECHAD meanwhile is not put back.
+      const before = fields(editing!); await apiService.put("admin/holidays", editing!.holiday_id, Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== before[key as keyof typeof before])));
+    }
     toast({ title: editing === "new" ? "Holiday added and everyone notified" : "Holiday updated" }); await onChanged();
   };
   const remove = async () => { await apiService.delete("admin/holidays", removing!.holiday_id); toast({ title: "Holiday deleted" }); await onChanged(); };
@@ -39,7 +45,7 @@ export default function HolidaysTab({ holidays, onChanged }: { holidays: Holiday
       <div className="space-y-4">
         <div className="space-y-2"><Label htmlFor="holiday-name">Name</Label><Input id="holiday-name" maxLength={120} value={form.name} aria-invalid={invalid === "name"} aria-describedby={invalid === "name" ? "holiday-problem" : undefined} onChange={(event) => set({ name: event.target.value })} /></div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2"><Label htmlFor="holiday-date">Date</Label><Input id="holiday-date" type="date" value={form.date} aria-invalid={invalid === "date"} aria-describedby={invalid === "date" ? "holiday-problem" : undefined} onChange={(event) => set({ date: event.target.value })} /></div>
+          <div className="space-y-2"><Label htmlFor="holiday-date">Date</Label><Input id="holiday-date" type="date" min="2000-01-01" max="2099-12-31" value={form.date} aria-invalid={invalid === "date"} aria-describedby={invalid === "date" ? "holiday-problem" : undefined} onChange={(event) => set({ date: event.target.value })} /></div>
           <div className="space-y-2"><Label htmlFor="holiday-type">Type</Label><select id="holiday-type" className={select} value={form.type} onChange={(event) => set({ type: event.target.value })}>{[...new Set(["Public holiday", "Regional", "Optional", form.type])].map((type) => <option key={type}>{type}</option>)}</select></div>
         </div>
         <div className="space-y-2"><Label htmlFor="holiday-region">Region (optional)</Label><Input id="holiday-region" value={form.region} aria-describedby="holiday-region-help" onChange={(event) => set({ region: event.target.value })} /><p id="holiday-region-help" className="text-sm text-text-muted">Leave it empty when everyone has the day off. A regional or optional day still counts as a working day.</p></div>
