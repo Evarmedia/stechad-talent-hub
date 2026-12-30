@@ -10,6 +10,7 @@ import ServerDataState from "../../../../components/ServerDataState";
 import { useServerState } from "../../../../hooks/useServerState";
 import { useToast } from "@stechad/ui/hooks/use-toast";
 import { getErrorMessage } from "@stechad/platform-client/errors";
+import { clockTime } from "../staff/myWork";
 import apiService from "@stechad/platform-client/apiService";
 
 const SystemSettings = () => {
@@ -17,6 +18,7 @@ const SystemSettings = () => {
   const { loading, error, start, resolve, reject } = useServerState();
   const [prefix, setPrefix] = useState("");
   const [savedPrefix, setSavedPrefix] = useState("");
+  const [workday, setWorkday] = useState({ start: "09:00", minutes: 15 });
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const load = useCallback(async () => {
@@ -26,6 +28,7 @@ const SystemSettings = () => {
       const value = response.data.EMPLOYEE_ID_PREFIX;
       setPrefix(value);
       setSavedPrefix(value);
+      setWorkday({ start: response.data.WORK_START_TIME || "09:00", minutes: response.data.LATE_AFTER_MINUTES ?? 15 });
       resolve();
     } catch (cause) { reject(cause); }
   }, [start, resolve, reject]);
@@ -42,7 +45,8 @@ const SystemSettings = () => {
     } finally { setSaving(false); }
   };
   if (loading || error) return <ServerDataState title="System settings" error={error} onRetry={() => void load()} />;
-  return <div>
+  return <div className="space-y-6">
+    <WorkingDay saved={workday} onSaved={setWorkday} />
     <Card><CardHeader><CardTitle>System settings</CardTitle></CardHeader><CardContent>
       <form onSubmit={event => { event.preventDefault(); setConfirming(true); }} className="space-y-4">
         <div className="space-y-2">
@@ -60,6 +64,30 @@ const SystemSettings = () => {
     </Dialog>
   </div>;
 };
+// When work starts, and how long after that still counts as on time. Clock-ins are marked against it from then on.
+function WorkingDay({ saved, onSaved }: { saved: { start: string; minutes: number }; onSaved: (value: { start: string; minutes: number }) => void }) {
+  const { toast } = useToast();
+  const [start, setStart] = useState(saved.start), [minutes, setMinutes] = useState(String(saved.minutes)), [saving, setSaving] = useState(false);
+  const allowed = Number(minutes), valid = Boolean(start) && /^\d{1,3}$/.test(minutes) && allowed <= 120;
+  const save = async () => {
+    setSaving(true);
+    try {
+      await apiService.putNoId("admin/settings", { settings: { WORK_START_TIME: start, LATE_AFTER_MINUTES: allowed } });
+      onSaved({ start, minutes: allowed }); toast({ title: "Working day updated" });
+    } catch (cause) { toast({ title: "Could not save settings", description: getErrorMessage(cause), variant: "destructive" }); }
+    finally { setSaving(false); }
+  };
+  return <Card><CardHeader><CardTitle>Working day</CardTitle></CardHeader><CardContent>
+    <form onSubmit={event => { event.preventDefault(); if (valid) void save(); }} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2"><label htmlFor="work-start" className="font-semibold text-primary">Work starts at</label><Input id="work-start" type="time" required value={start} onChange={event => setStart(event.target.value)} disabled={saving} aria-describedby="working-day-help" /></div>
+        <div className="space-y-2"><label htmlFor="late-after" className="font-semibold text-primary">Minutes allowed after that</label><Input id="late-after" type="number" required min={0} max={120} step={1} value={minutes} onChange={event => setMinutes(event.target.value)} disabled={saving} aria-describedby="working-day-help" /></div>
+      </div>
+      <p id="working-day-help" className="text-sm text-text-muted">{valid ? `Clocking in before ${clockTime(start, -15)} is early, up to ${clockTime(start, allowed)} is on time, and after that is late. Times are Nigerian time. ` : "Enter a start time, and 0 to 120 minutes. "}Weekends and holidays aren't marked. A change applies to new clock-ins; past days keep their mark.</p>
+      <Button disabled={saving || !valid || (start === saved.start && allowed === saved.minutes)}>{saving ? "Saving…" : "Save working day"}</Button>
+    </form>
+  </CardContent></Card>;
+}
 export default function AdminSettings() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "system" ? "system" : "account";

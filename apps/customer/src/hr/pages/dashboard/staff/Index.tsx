@@ -1,506 +1,95 @@
-import { useAuthContext } from "../../../../hooks/useAuthContext";
-import { roleName } from "../../../lib/permissions";
-import ServerDataState from "../../../../components/ServerDataState";
-import CurrencyTotals from "../../../components/CurrencyTotals";
-import { useServerState } from "../../../../hooks/useServerState";
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import AttendanceTimer from "../../../components/AttendanceTimer";
-import { Badge } from "@stechad/ui/badge";
-import { Button } from "@stechad/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
-import { Switch } from "@stechad/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@stechad/ui/table";
-import { Textarea } from "@stechad/ui/textarea";
-import { useToast } from "@stechad/ui/hooks/use-toast";
-import { onWorkforceChange } from "../../../lib/workforceChanged";
-import apiService from "@stechad/platform-client/apiService";
-import { requestBrowserLocationPermission } from "../../../../utils/locationPermission";
-import {
-  CalendarDays,
-  CheckCircle2,
-  Clock3,
-  Wallet,
-  MapPin,
-  ReceiptText,
-  TrendingUp,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { CalendarDays, Clock3, ReceiptText, TrendingUp, Wallet } from "lucide-react";
+import { Button } from "@stechad/ui/button";
+import { Card } from "@stechad/ui/card";
+import { cn } from "@stechad/ui/lib/utils";
+import ServerDataState from "../../../../components/ServerDataState";
+import { useRemoteData } from "../../../../hooks/useRemoteData";
+import CurrencyTotals from "../../../components/CurrencyTotals";
+import { useHasPayslips } from "../../../hooks/usePayroll";
+import type { CurrencyTotal } from "../../../lib/expenseTotals";
+import { monthName } from "../../../lib/payMonths";
+import { Figure, Meter, More, Panel, Quiet } from "../admin/components/overviewParts";
+import { count, shortDate } from "../admin/overview";
+import { Arrival, ClockIn, ClockOut, Place, State } from "./components/myWorkParts";
+import { addDays, headline, leaveOn, longDate, requests, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Expense, type Holiday, type Leave } from "./myWork";
 
-const StaffDashboard = () => {
-  const { toast } = useToast();
-  const { user, updateUser } = useAuthContext();
-  const consent = useRef(user?.location_sharing_enabled);
-  consent.current = user?.location_sharing_enabled;
-  const loadVersion = useRef(0);
-  const { loading: dataLoading, error: dataError, start, resolve, reject } = useServerState();
-  const [data, setData] = useState<any>(null);
-  const [workLog, setWorkLog] = useState("");
-  const [busy, setBusy] = useState(false);
+type Kpi = { id: string; title: string; currentPeriod: { label: string }; currentAppraisal: { overallScore: number } | null; latestScore: number | null };
+type Home = {
+  summary: { kpiScore: string; expenseTotals: CurrencyTotal[] };
+  attendance: Entry[]; attendanceSummary: AttendanceSummary;
+  leave: Leave[]; leaveBalance: { allowance: number; used: number; remaining: number };
+  expenses: Expense[]; kpis: Kpi[]; holidays: Holiday[]; user: { name: string; today: string };
+};
+type Payslip = { id: string; period: string; paid_at: string | null };
 
-  const loadDashboard = async () => {
-    start();
-    const version = ++loadVersion.current;
-    try {
-      const response = await apiService.get("staff/dashboard");
-      if (version !== loadVersion.current) return;
-      setData(response?.data || response);
-      resolve();
-    } catch (error: any) {
-      if (version !== loadVersion.current) return;
-      reject(error);
-      toast({
-        title: "Could not load dashboard",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  };
+export default function StaffDashboard() {
+  const home = useRemoteData<Home>("staff/dashboard"), { refresh } = home;
+  const payslips = useRemoteData<Payslip[]>(useHasPayslips() ? "payroll/me/payslips" : null);
+  useFollow(refresh);
+  if (!home.data) return <ServerDataState title="Dashboard" error={home.error} onRetry={home.reload} />;
+  return <Dashboard home={home.data} payslip={payslips.data?.[0]} refresh={refresh} />;
+}
 
-  useEffect(() => {
-    loadDashboard();
-    const interval = window.setInterval(loadDashboard, 60_000);
-    window.addEventListener("stechad:location-updated", loadDashboard);
-    const stop = onWorkforceChange(loadDashboard);
+function Dashboard({ home, payslip, refresh }: { home: Home; payslip?: Payslip; refresh: () => Promise<void> }) {
+  const { attendanceSummary: month, leaveBalance, summary } = home, { today } = home.user, now = month.today;
+  const clock = useClock(refresh), elapsed = useElapsed(now?.isOpen ? now.clockInAt : null);
+  const [filter, setFilter] = useState("All"), all = requests(home.leave, home.expenses), rows = all.filter((each) => filter === "All" || each.kind === filter);
+  const waiting = home.expenses.filter((each) => each.status === "Pending").length;
+  const monday = addDays(today, -((new Date(today).getUTCDay() + 6) % 7)), coming = home.holidays.filter((each) => each.date >= today);
+  const week = Array.from({ length: 5 }, (_, i) => addDays(monday, i)).map((date) => {
+    const entry = home.attendance.find((each) => each.date === date), leave = leaveOn(home.leave, date);
+    const without = home.holidays.some((each) => each.date === date) ? "Holiday" : leave?.status === "Approved" ? "On leave" : date < today ? "Not logged" : date === today ? "Not yet" : "";
+    return { date, entry, without };
+  });
+  return <div className="mx-auto max-w-[90rem] space-y-6 p-4 md:p-8">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div><h1 className="text-2xl font-bold tracking-tight text-primary">Welcome, {home.user.name.split(" ")[0]}</h1><p className="mt-1 text-sm text-text-muted">{longDate(today)}</p></div>
+      <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/dashboard/staff/leave"><CalendarDays aria-hidden />Request leave</Link></Button><Button asChild variant="outline"><Link to="/dashboard/staff/expenses"><ReceiptText aria-hidden />Submit expense</Link></Button></div>
+    </div>
 
-    return () => {
-      stop();
-      window.clearInterval(interval);
-      window.removeEventListener("stechad:location-updated", loadDashboard);
-    };
-  }, []);
-
-  useEffect(() => { if (data) void loadDashboard(); }, [user?.location_sharing_enabled]);
-
-  const getLocation = () =>
-    new Promise<Record<string, number>>((resolve) => {
-      if (!consent.current || !navigator.geolocation)
-        return resolve({});
-      navigator.geolocation.getCurrentPosition(
-        (position) =>
-          resolve(!consent.current ? {} : {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-          }),
-        () => resolve({}),
-        { enableHighAccuracy: true, timeout: 10000 },
-      );
-    });
-
-  const clockIn = async () => {
-    setBusy(true);
-    try {
-      await apiService.post("staff/attendance/clock-in", await getLocation());
-      toast({ title: "Clocked in" });
-      start(true);
-      await loadDashboard();
-    } catch (error: any) {
-      toast({
-        title: "Clock-in failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const clockOut = async () => {
-    if (!workLog.trim()) {
-      toast({
-        title: "Daily summary required",
-        description: "Record what you completed before clocking out.",
-        variant: "destructive",
-      });
-      return;
-    }
-    setBusy(true);
-    try {
-      await apiService.post("staff/attendance/clock-out", {
-        work_log: workLog,
-        ...(await getLocation()),
-      });
-      toast({
-        title: "Clocked out",
-        description: "Your daily work log has been saved.",
-      });
-      setWorkLog("");
-      start(true);
-      await loadDashboard();
-    } catch (error: any) {
-      toast({
-        title: "Clock-out failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const setLocationSharing = async (enabled: boolean) => {
-    try {
-      const result = enabled
-        ? await requestBrowserLocationPermission()
-        : { status: data?.user?.locationPermissionStatus, location: undefined };
-      const canEnable = enabled && result.status === "granted";
-      const response = await apiService.putNoId("staff/location-sharing", {
-        enabled: canEnable,
-        ...(result.status ? { permission_status: result.status } : {}),
-        ...result.location,
-      });
-      updateUser(response.data.user);
-      setData((current: any) => ({
-        ...current,
-        user: {
-          ...current.user,
-          locationSharingEnabled: canEnable,
-          locationPermissionStatus: result.status,
-          browserLocation:
-            response?.data?.browserLocation ||
-            (canEnable ? current.user.browserLocation : null),
-        },
-      }));
-      toast({
-        title: canEnable
-          ? "Location sharing enabled"
-          : enabled
-            ? "Location permission not granted"
-            : "Location sharing disabled",
-        description:
-          enabled && !canEnable
-            ? "Allow location access in your browser settings to enable this feature."
-            : canEnable
-              ? "Location consent saved."
-              : "Location sharing is off.",
-      });
-    } catch (error: any) {
-      toast({
-        title: "Could not update location consent",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  };
-
-  const isClockedIn = Boolean(data?.attendanceSummary?.today?.isOpen);
-  const browserLocation = data?.user?.browserLocation;
-  const stats = [
-    {
-      label: "Attendance",
-      value: data?.summary?.attendance || "0%",
-      icon: Clock3,
-    },
-    {
-      label: "Leave balance",
-      value: data?.summary?.leaveBalance || "0 days",
-      icon: CalendarDays,
-    },
-    {
-      label: "Expenses",
-      value: <CurrencyTotals totals={data?.summary?.expenseTotals} empty="No claims yet" />,
-      icon: Wallet,
-    },
-    {
-      label: "KPI score",
-      value: data?.summary?.kpiScore || "Not scored",
-      icon: TrendingUp,
-    },
-  ];
-
-  if (dataLoading || dataError) return <ServerDataState title={`${roleName(user)} dashboard`} error={dataError} onRetry={() => void loadDashboard()} />;
-
-  return (
-    <div className='p-4 md:p-8 space-y-8'>
-      <div className='flex flex-col md:flex-row justify-between items-start md:items-center gap-4'>
-        <div>
-          <p className='text-sm uppercase tracking-[0.2em] text-primary/80'>
-            STECHAD People
-          </p>
-          <h1 className='text-2xl font-bold text-primary'>
-            Welcome, {data?.user?.name || roleName(user)}
-          </h1>
-        </div>
-        <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-          <CalendarDays className='w-4 h-4' />
-          Today: {data?.user?.today || new Date().toLocaleDateString()}
-        </div>
+    <Card className={cn("p-5", !now && "border-primary/40")}>
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-light text-primary"><Clock3 className="h-5 w-5" aria-hidden /></span>
+        <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{headline(now)}</h2><Arrival mark={now?.punctuality} /></div><Place className="mt-0.5" /></div>
+        {!now ? <ClockIn clock={clock} className="w-full sm:w-auto" /> : now.isOpen && <p className="text-[1.625rem] font-semibold tabular-nums" aria-label="Time clocked in">{elapsed}</p>}
       </div>
+      {now?.isOpen && <div className="mt-5 border-t pt-5"><ClockOut clock={clock} /></div>}
+    </Card>
 
-      <div className='grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4'>
-        {stats.map((stat) => (
-          <Card key={stat.label}>
-            <CardContent className='p-4 flex items-center justify-between'>
-              <div className='min-w-0'>
-                <p className='text-xs uppercase tracking-wide text-muted-foreground'>
-                  {stat.label}
-                </p>
-                <p className='text-2xl font-bold text-primary mt-2'>
-                  {stat.value}
-                </p>
-              </div>
-              <div className='rounded-full bg-primary/10 p-2 text-primary'>
-                <stat.icon className='w-5 h-5' />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <Figure stacked icon={Clock3} label="Attendance this month" value={`${month.attendanceRate}%`} to="/dashboard/staff/attendance"><span className="mb-1.5 block">{month.daysLogged} of {count(month.expectedDays, "working day")}</span><Meter value={month.daysLogged} total={month.expectedDays} label="Days logged" className="h-1.5" /></Figure>
+      <Figure stacked icon={CalendarDays} label="Leave left" value={count(leaveBalance.remaining, "day")} to="/dashboard/staff/leave"><span className="mb-1.5 block">{leaveBalance.used} of {leaveBalance.allowance} used</span><Meter value={leaveBalance.used} total={leaveBalance.allowance} label="Leave used" className="h-1.5" /></Figure>
+      <Figure stacked icon={Wallet} label="Expenses approved" value={<span className={summary.expenseTotals.length > 1 ? "text-lg sm:text-xl" : "max-sm:text-xl"}><CurrencyTotals totals={summary.expenseTotals} field="approved" empty="None yet" /></span>} to="/dashboard/staff/expenses">{waiting ? `${count(waiting, "recent claim")} waiting` : "No recent claims waiting"}</Figure>
+      <Figure stacked icon={TrendingUp} label="KPI score" value={summary.kpiScore} to="/dashboard/staff/kpis">{home.kpis.length ? `${home.kpis.filter((kpi) => kpi.latestScore !== null).length} of ${count(home.kpis.length, "KPI")} scored` : "No KPIs assigned yet"}</Figure>
+    </div>
 
-      <div className='grid grid-cols-1 xl:grid-cols-3 gap-6'>
-        <Card className='xl:col-span-2'>
-          <CardHeader>
-            <CardTitle className='flex items-center justify-between'>
-              <span>Attendance</span>
-              {isClockedIn ? (
-                <Button disabled={busy} variant='outline' onClick={clockOut}>
-                  Clock out
-                </Button>
-              ) : (
-                <Button
-                  disabled={busy || Boolean(data?.attendanceSummary?.today)}
-                  onClick={clockIn}
-                >
-                  {data?.attendanceSummary?.today
-                    ? data.attendanceSummary.today.status === "Cancelled"
-                      ? "Tracking cancelled"
-                      : data.attendanceSummary.today.status === "Absent"
-                      ? "Marked absent"
-                      : "Completed today"
-                    : "Clock in"}
-                </Button>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className='space-y-4'>
-            <div className='flex items-center justify-between rounded-lg border bg-red-50 p-3'>
-              <div>
-                <p className='text-sm text-muted-foreground'>Current status</p>
-                <p className='font-semibold text-primary'>
-                  {data?.attendanceSummary?.currentStatus || "Not clocked in"}
-                </p>
-              </div>
-              <CheckCircle2
-                className={`w-5 h-5 ${isClockedIn ? "text-success" : "text-muted-foreground"}`}
-              />
-            </div>
-            <AttendanceTimer
-              active={isClockedIn}
-              startedAt={data?.attendanceSummary?.today?.clockInAt}
-              compact
-            />
-            {isClockedIn && (
-              <div>
-                <label className='mb-2 block text-sm font-medium'>
-                  Daily work summary
-                </label>
-                <Textarea
-                  className='min-h-[110px]'
-                  placeholder='Summarize the work completed today...'
-                  value={workLog}
-                  onChange={(event) => setWorkLog(event.target.value)}
-                />
-                <p className='mt-2 text-xs text-muted-foreground'>
-                  This summary is required before clock-out.
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className='flex items-center justify-between'>
-              <span>Location consent</span>
-              <Switch
-                checked={Boolean(data?.user?.locationSharingEnabled)}
-                onCheckedChange={setLocationSharing}
-              />
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className='flex items-start gap-3 rounded-lg border bg-slate-50 p-3'>
-              <MapPin className='w-5 h-5 shrink-0 text-primary' />
-              <div className='text-sm'>
-                {data?.user?.locationSharingEnabled && browserLocation ? (
-                  <>
-                    <p className='font-medium text-foreground'>
-                      {browserLocation.country || "Location consent"}
-                    </p>
-                    {/* {browserLocation.formattedAddress && (
-                      <p className='mt-1 text-xs text-muted-foreground'>
-                        {browserLocation.label}
-                      </p>
-                    )} */}
-                  </>
-                ) : (
-                  <p className='text-muted-foreground'>
-                    {data?.user?.locationPermissionStatus === "granted"
-                      ? "Location consent accepted. Resolving the current address."
-                      : data?.user?.locationPermissionStatus === "denied"
-                        ? "Browser permission was denied. You can change it in browser settings; the system will not prompt again."
-                        : "Location sharing is off. No coordinates are collected."}
-                  </p>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className='grid grid-cols-1 xl:grid-cols-2 gap-6'>
-        <Card>
-          <CardHeader>
-            <CardTitle className='flex items-center justify-between'>
-              Recent leave{" "}
-              <Button asChild size='sm' variant='outline'>
-                <Link to='/dashboard/staff/leave'>Manage leave</Link>
-              </Button>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Dates</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(data?.leave || []).map((item: any) => (
-                  <TableRow key={item.id}>
-                    <TableCell>{item.type}</TableCell>
-                    <TableCell>{item.dates}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          item.status === "Approved"
-                            ? "white"
-                            : item.status === "Rejected"
-                              ? "destructive"
-                              : "secondary"
-                        }
-                      >
-                        {item.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className='flex items-center justify-between'>
-              <span className='flex items-center gap-2'>
-                <ReceiptText className='w-5 h-5' />
-                Recent expenses
-              </span>
-              <Button asChild size='sm' variant='outline'>
-                <Link to='/dashboard/staff/expenses'>Manage expenses</Link>
-              </Button>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(data?.expenses || []).map((item: any) => (
-                  <TableRow key={item.id}>
-                    <TableCell>{item.category}</TableCell>
-                    <TableCell>
-                      {item.currency} {item.amount.toLocaleString()}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          item.status === "Approved" ||
-                          item.status === "Receipt Verified"
-                            ? "white"
-                            : "secondary"
-                        }
-                      >
-                        {item.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className='grid grid-cols-1 xl:grid-cols-2 gap-6'>
-        <Card>
-          <CardHeader>
-            <CardTitle>Upcoming holidays</CardTitle>
-          </CardHeader>
-          <CardContent className='space-y-3'>
-            {(data?.holidays || []).map((item: any) => (
-              <div
-                key={item.holiday_id}
-                className='flex items-center justify-between rounded-lg border p-3'
-              >
-                <div>
-                  <p className='font-medium'>{item.name}</p>
-                  <p className='text-sm text-muted-foreground'>{item.date}</p>
-                </div>
-                <Badge variant='outline'>{item.region || item.type}</Badge>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>KPI & appraisal tracker</CardTitle>
-          </CardHeader>
-          <CardContent className='space-y-4'>
-            {(data?.kpis || []).map((item: any) => (
-              <div key={item.id} className='rounded-lg border p-4'>
-                <div className='mb-3 flex flex-wrap justify-between gap-2'>
-                  <p className='font-medium'>{item.title}</p>
-                  <Badge
-                    variant={item.currentAppraisal ? "white" : "secondary"}
-                  >
-                    {item.currentPeriod.label}:{" "}
-                    {item.currentAppraisal
-                      ? `${item.currentAppraisal.overallScore}%`
-                      : "Not scored"}
-                  </Badge>
-                </div>
-                <div className='space-y-1'>
-                  {item.criteria.map((criterion: any) => (
-                    <p
-                      key={criterion.id}
-                      className='text-sm text-muted-foreground'
-                    >
-                      • {criterion.title}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+    <div className="grid gap-6 xl:grid-cols-5">
+      <Card className="min-w-0 xl:col-span-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4"><h2 className="text-base font-semibold">My requests</h2>
+          <div className="flex gap-1.5" role="group" aria-label="Show">{["All", "Leave", "Expense"].map((kind) => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={cn("h-8 rounded-full border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", filter === kind ? "border-primary bg-primary text-white" : "bg-white hover:bg-muted")}>{kind} <span className="font-normal opacity-80">{kind === "All" ? all.length : all.filter((each) => each.kind === kind).length}</span></button>)}</div></div>
+        {rows.length ? <ul className="divide-y">{rows.slice(0, 6).map((each) => <li key={each.id} className="flex items-start gap-4 px-5 py-3.5 text-sm"><div className="min-w-0 flex-1"><p className="font-medium">{each.title}</p>{each.feedback && <p className="mt-0.5 text-text-muted">{each.feedback}</p>}</div><State>{each.status}</State></li>)}</ul> : <div className="px-5 py-4"><Quiet>Leave requests and expense claims you send appear here with their decision.</Quiet></div>}
+      </Card>
+      <div className="space-y-6 xl:col-span-2">
+        <Panel title="This week" link={<More to="/dashboard/staff/attendance">Attendance</More>}>
+          <ul className="space-y-3.5">{week.map(({ date, entry, without }) => <li key={date} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+            <span className={cn(date === today ? "font-semibold text-primary" : "text-text-muted")}>{weekday(date)}</span>
+            {entry?.workedMinutes ? <Meter value={Math.min(entry.workedMinutes, 600)} total={600} label={`${weekday(date, "long")}, ${entry.workedDuration}`} /> : <span className="h-px bg-border" />}
+            <span className="min-w-[5rem] text-right tabular-nums">{entry?.isOpen ? "Clocked in" : entry?.workedDuration || <span className="text-text-muted">{entry?.status || without}</span>}</span>
+          </li>)}</ul>
+        </Panel>
+        {payslip && <Panel title="Latest payslip" link={<More to="/dashboard/staff/payslips">Payslips</More>}><p className="text-lg font-semibold">{monthName(payslip.period)}</p>{payslip.paid_at && <p className="mt-0.5 text-sm text-text-muted">Paid {shortDate(payslip.paid_at)}</p>}</Panel>}
       </div>
     </div>
-  );
-};
 
-export default StaffDashboard;
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Panel title="My KPIs" link={<More to="/dashboard/staff/kpis">KPIs</More>}>
+        {home.kpis.length ? <ul className="space-y-4">{home.kpis.slice(0, 5).map((kpi) => <li key={kpi.id} className="text-sm"><div className="mb-1.5 flex justify-between gap-3"><span className="font-medium">{kpi.title}</span><span className="tabular-nums">{kpi.currentAppraisal ? `${kpi.currentAppraisal.overallScore}%` : <span className="text-text-muted">Not scored</span>}</span></div><Meter value={kpi.currentAppraisal?.overallScore || 0} total={100} label={kpi.title} className="h-1.5" /><p className="mt-1.5 text-xs text-text-muted">{kpi.currentPeriod.label}</p></li>)}</ul> : <Quiet>Your KPIs appear here once they are assigned.</Quiet>}
+      </Panel>
+      <Panel title="Upcoming holidays" link={<More to="/dashboard/staff/holidays">Calendar</More>}>
+        {coming.length ? <ul className="divide-y text-sm">{coming.slice(0, 4).map((each) => <li key={each.holiday_id} className="flex justify-between gap-3 py-2.5 first:pt-0"><span><span className="block font-medium">{each.name}</span><span className="text-text-muted">{weekday(each.date)} {shortDate(each.date)}</span></span><span className="text-text-muted">{until(each.date, today)}</span></li>)}</ul> : <Quiet>No holidays coming up.</Quiet>}
+      </Panel>
+    </div>
+  </div>;
+}

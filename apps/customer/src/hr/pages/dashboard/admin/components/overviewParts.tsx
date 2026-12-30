@@ -25,9 +25,10 @@ export function More({ to, children }: { to: string; children: ReactNode }) {
   if (!canVisitHRPath(user, to.split("?")[0])) return null;
   return <Link to={to} className="inline-flex shrink-0 items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{children}<ArrowRight className="h-4 w-4" aria-hidden /></Link>;
 }
-export function Figure({ icon: Icon, label, value, to, children }: { icon: LucideIcon; label: string; value: ReactNode; to: string; children: ReactNode }) {
+// `stacked` puts the icon above the text on phones, for figures that sit two in a row there.
+export function Figure({ icon: Icon, label, value, to, stacked, children }: { icon: LucideIcon; label: string; value: ReactNode; to: string; stacked?: boolean; children: ReactNode }) {
   const { user } = useAuthContext(), linked = canVisitHRPath(user, to.split("?")[0]);
-  return <Card className={cn("relative flex gap-4 p-5", linked && "transition-colors hover:border-primary/40")}>
+  return <Card className={cn("relative flex gap-4 p-5", stacked && "max-sm:flex-col max-sm:gap-3 max-sm:p-4", linked && "transition-colors hover:border-primary/40")}>
     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-light text-primary"><Icon className="h-5 w-5" aria-hidden /></span>
     <div className="min-w-0 flex-1">
       <p className="text-sm text-text-muted">{linked ? <Link to={to} className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">{label}</Link> : label}</p>
