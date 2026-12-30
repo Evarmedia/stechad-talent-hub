@@ -3,7 +3,7 @@ import { SmartLink } from '../components/ui';
 import { eyebrow, textLink, wrap } from '../components/styles';
 import { usePage } from '../lib/page';
 import { brand } from '../content/site';
-import { LEGAL_EFFECTIVE, TERMS_VERSION, privacy, terms, type LegalDocument } from '../content/legal';
+import { privacy, terms, type LegalDocument } from '../content/legal';
 
 // One reading page per legal document: a contents list beside the text on wide screens, above it on phones.
 function LegalPage({ doc, other }: { doc: LegalDocument; other: { to: string; label: string } }) {
@@ -13,7 +13,7 @@ function LegalPage({ doc, other }: { doc: LegalDocument; other: { to: string; la
     <header className="m-enter max-w-3xl">
       <p className={eyebrow}>{doc.kicker}</p>
       <h1 id={id} className="mt-4 font-montserrat text-4xl font-extrabold tracking-tight text-text-main md:text-5xl">{doc.title}</h1>
-      <p className="mt-4 text-sm font-semibold text-text-muted">Version {TERMS_VERSION} · Effective {LEGAL_EFFECTIVE}</p>
+      <p className="mt-4 text-sm font-semibold text-text-muted">Effective {doc.effective}</p>
       <p className="mt-6 text-lg leading-relaxed text-text-muted">{doc.lead}</p>
     </header>
     <div className="mt-12 grid gap-12 lg:grid-cols-[14rem_1fr]">

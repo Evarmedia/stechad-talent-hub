@@ -1,16 +1,15 @@
 // Terms and Conditions and Privacy Policy. Plain-language drafts written from what the product does;
 // they must be reviewed by a lawyer before launch.
-// TERMS_VERSION must match the backend's services/terms.js and the customer app's lib/terms.ts:
-// sign-up sends the version it showed, and the server refuses any other.
-export const TERMS_VERSION = 2;
-export const LEGAL_EFFECTIVE = '20 December 2026';
+// Change `effective` whenever what a document promises changes. When people must accept it again, also raise TERMS_VERSION in
+// the backend's services/terms.js and the customer app's lib/terms.ts together.
 
 export type LegalSection = { id: string; title: string; paragraphs: string[]; points?: string[] };
-export type LegalDocument = { kicker: string; title: string; lead: string; sections: LegalSection[] };
+export type LegalDocument = { kicker: string; title: string; lead: string; effective: string; sections: LegalSection[] };
 
 export const terms: LegalDocument = {
   kicker: 'Terms and Conditions',
   title: 'Terms and Conditions',
+  effective: '20 December 2026',
   lead: 'These terms apply when you create a STECHAD account or use STECHAD HR and the other STECHAD products. Please read them before you sign up.',
   sections: [
     { id: 'who', title: 'Who we are', paragraphs: [
@@ -57,7 +56,7 @@ export const terms: LegalDocument = {
       'Our total liability for any claim about the service is limited to the amount your organization paid us in the 12 months before the claim.',
     ] },
     { id: 'changes', title: 'Changes to these terms', paragraphs: [
-      'We may update these terms. The version and date at the top of this page show which version applies. For a change that affects your rights, we tell account owners at least 30 days before it takes effect, and may ask you to accept the new version.',
+      'We may update these terms. The date at the top of this page shows when the current terms took effect. For a change that affects your rights, we tell account owners at least 30 days before it takes effect, and may ask you to accept the new terms.',
     ] },
     { id: 'law', title: 'Law and disputes', paragraphs: [
       'These terms are governed by the laws of the Federal Republic of Nigeria. Disputes go to the courts in Abuja, unless the law where you live gives you the right to bring them elsewhere.',
@@ -69,6 +68,7 @@ export const terms: LegalDocument = {
 export const privacy: LegalDocument = {
   kicker: 'Privacy Policy',
   title: 'Privacy Policy',
+  effective: '30 December 2026',
   lead: 'What we collect, why, who else handles it, how long we keep it and the choices you have.',
   sections: [
     { id: 'roles', title: 'Who is responsible', paragraphs: [
@@ -118,7 +118,7 @@ export const privacy: LegalDocument = {
       'Organizations’ records are kept apart, access follows each person’s role, passwords are hashed and sensitive actions are logged. No system is perfectly secure; if a breach affects your data, we tell you and the regulator as the law requires.',
     ] },
     { id: 'changes', title: 'Changes to this policy', paragraphs: [
-      'When this policy changes, we update the version and date at the top of this page and, for significant changes, tell account owners by email.',
+      'When this policy changes, we update the date at the top of this page and, for significant changes, tell account owners by email.',
     ] },
     { id: 'contact', title: 'Contact', paragraphs: ['Privacy questions or requests: write to us using the address below.'] },
   ],
