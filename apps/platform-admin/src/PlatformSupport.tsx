@@ -21,7 +21,7 @@ export default function PlatformSupport({ identity, onAuthorizationChanged }: { 
   const canRequest = identity.permissions.includes('platform.support.request');
   const [grants, setGrants] = useState<SupportGrant[]>([]), [loading, setLoading] = useState(true), [reload, setReload] = useState(0);
   const [error, setError] = useState('');
-  const [organization, setOrganization] = useOrganizationParam(onAuthorizationChanged), [duration, setDuration] = useState('60'), [invalid, setInvalid] = useState(''), [requesting, setRequesting] = useState(false);
+  const [organization, setOrganization] = useOrganizationParam(onAuthorizationChanged, canRequest), [duration, setDuration] = useState('60'), [invalid, setInvalid] = useState(''), [requesting, setRequesting] = useState(false);
   const [ending, setEnding] = useState<SupportGrant | null>(null);
   const [viewing, setViewing] = useState<{ grant: SupportGrant; resource: Resource; data: unknown } | null>(null), [reading, setReading] = useState(false);
   const sequence = useRef(0), readSequence = useRef(0);

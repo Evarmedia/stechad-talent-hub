@@ -68,6 +68,21 @@ it('saves a change with the version it was read at, and deletes an unused role',
   await waitFor(() => expect(sent[1]).toEqual(['delete', '/platform/roles/finance', { reason: 'New team' }]));
 });
 
+it('shows the newer version of a role after someone else changed it', async () => {
+  api.setToken('boss'); const sent: string[] = []; let updated_at = '2026-12-30T10:00:00.000Z';
+  api.api.defaults.adapter = async config => {
+    if (config.method === 'get') return ok(config, { roles: [role({ name: 'Finance', permission_keys: ['platform.sales.read'], updated_at })], pages });
+    sent.push(JSON.parse(config.data).updated_at); updated_at = '2026-12-30T11:00:00.000Z';
+    if (sent.length === 1) throw Object.assign(new Error('changed'), { isAxiosError: true, config, response: { status: 409, data: { success: false, code: 'PLATFORM_ROLE_CHANGED', message: 'Someone else changed this role. Close this window and open it again' } } });
+    return ok(config, {});
+  };
+  render(<PlatformRoles identity={identity(['platform.grants.read', 'platform.grants.manage'])} onAuthorizationChanged={() => {}} />);
+  const change = async () => { fireEvent.click(await screen.findByRole('button', { name: 'Edit Finance' })); const dialog = screen.getByRole('alertdialog'); fireEvent.change(within(dialog).getByLabelText('Role name'), { target: { value: 'Money' } }); say(dialog); fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' })); return dialog; };
+  const dialog = await change(); expect(await within(dialog).findByText(/Someone else changed this role/)).toBeInTheDocument();
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()); fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await change(); await waitFor(() => expect(sent).toEqual(['2026-12-30T10:00:00.000Z', '2026-12-30T11:00:00.000Z']));
+});
+
 it('gives sales three pages, opening on demo requests', async () => {
   window.history.replaceState({}, '', '/platform-admin.html'); api.setToken('sales'); const denied = vi.fn(), asked: string[] = [];
   api.api.defaults.adapter = async config => { asked.push(config.url || ''); return ok(config, { requests: [], total: 0, counts: {}, plans: [], churn: [], upsell: [], organizations: [], pagination: { total: 0, total_pages: 1 } }); };

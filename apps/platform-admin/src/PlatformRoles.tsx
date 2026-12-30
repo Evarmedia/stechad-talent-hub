@@ -40,7 +40,8 @@ export default function PlatformRoles({ identity, onAuthorizationChanged }: { id
   };
   const send = async (method: 'POST' | 'PUT' | 'DELETE', id: string | null, body: Record<string, unknown>, done: string) => {
     try { await api.request(`/platform/roles${id ? `/${id}` : ''}`, { method, data: body }); notify.success(done); reload(); }
-    catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); throw cause; }
+    // Someone else may have changed or deleted it: opening it again must show that.
+    catch (cause) { if (isAuthorizationChange(cause)) onAuthorizationChanged(); else reload(); throw cause; }
   };
 
   return <div className="space-y-4">

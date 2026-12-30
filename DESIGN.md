@@ -332,13 +332,13 @@ The grant dialog's **Person** field is a search box (`role="combobox"`). From tw
 
 **Roles** (`PlatformRoles.tsx`, super admins only) lists what each STECHAD staff role can do, one row per role: "Can change" and "Can only view" name pages, never permission keys, and the last line says how many people have the role. The super admin role shows an "Always full access" badge and has no buttons. Delete appears only on roles STECHAD made itself that nobody has.
 
-New role and Edit open the same reason dialog: a name, then one group per page with plain choices. Ticking a choice also ticks what it needs; unticking one also unticks what depends on it (`rolePermissions.ts`). Risky choices have one amber line underneath. The pages, choices and warnings come from the server (`services/platformCatalog.js`), so a new permission appears here without a frontend change. Managing roles and who has them is never offered as a choice.
+New role and Edit open the same reason dialog: a name, then one group per page with plain choices. Ticking a choice also ticks what it needs; unticking one also unticks what depends on it (`rolePermissions.ts`). Risky choices have one amber line underneath. The pages, choices and warnings come from the server (`services/platformCatalog.js`), so a new permission appears here without a frontend change. Managing roles, who has them and the email copies stay with super admins and are never offered as a choice. A save refused because someone else changed the role keeps the dialog open; opening it again shows the newer version.
 
 The navigation shows only pages the role can open. A page opened without permission to change it hides its buttons. With `platform.plans.read` but not `platform.billing.read`, Billing is called **Plans and prices** and shows the plan list only. The sales role sees Demo requests, Plans and prices, and Organizations.
 
 **Email copies** (`SalesCopies.tsx`, `platform.sales.settings`): one line above the demo requests says who is emailed about a new one, with Add copies or Change copies. The dialog takes one address per line, up to 10. The main address is set on the server and only shown.
 
-Evidence, 2026-12-30 (real API, throwaway data): [roles](docs/console/platform-roles.png), [role editor](docs/console/platform-role-editor.png), [role editor, 390 px](docs/console/platform-role-editor-mobile.png), [what sales sees](docs/console/platform-sales-role.png), [email copies](docs/console/platform-sales-copies.png).
+Evidence, 2026-12-30 (real API, throwaway data): [roles](docs/console/platform-roles.png), [role editor](docs/console/platform-role-editor.png), [what sales sees](docs/console/platform-sales-role.png), [email copies](docs/console/platform-sales-copies.png).
 
 ## Phase 1–6 remediation
 
