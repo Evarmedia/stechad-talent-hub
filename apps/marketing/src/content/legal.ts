@@ -78,7 +78,7 @@ export const privacy: LegalDocument = {
     { id: 'collect', title: 'What we collect', paragraphs: [], points: [
       'Account details: name, email address, a securely hashed password (never the password itself) or your Google sign-in, and when you accepted these terms.',
       'Organization records entered by your organization: profiles, departments, attendance, leave, expense claims and receipts, KPIs and appraisals, job posts and applications.',
-      'Location, only when you turn on location sharing for attendance, and only while it is on.',
+      'Location, only when you turn on location sharing for attendance, and only while it is on. If your organization uses Interval check-in, sharing it is needed to clock in: we record where you are when you clock in and out and about every 10 minutes in between, only while the app is open. You and your organization’s admins can see it.',
       'Billing details: plan, seats, invoices and payment status. Card and bank details go straight to the payment provider.',
       'Security records: signed-in devices and sessions, and an audit log of sensitive actions.',
       'Demo and sales requests: the details you type into the form.',
@@ -94,7 +94,7 @@ export const privacy: LegalDocument = {
       'We do not sell personal data, show advertising, or add tracking or analytics cookies to our website or the app. Sign-in uses your browser’s storage only to keep you signed in. We do not send newsletters from the demo form.',
     ] },
     { id: 'share', title: 'Who else handles it', paragraphs: [
-      'We share data only with providers that help us run the service, under contracts that limit their use of it: hosting and database providers, an email delivery provider, and the payment providers Paystack, Flutterwave and FairsurePay for the payments you make with them. Some of these providers store data outside Nigeria or the United Kingdom; where they do, we rely on safeguards the law recognises.',
+      'We share data only with providers that help us run the service, under contracts that limit their use of it: hosting and database providers, an email delivery provider, a maps provider (Geoapify) that turns recorded locations into addresses and maps, and the payment providers Paystack, Flutterwave and FairsurePay for the payments you make with them. Some of these providers store data outside Nigeria or the United Kingdom; where they do, we rely on safeguards the law recognises.',
       'We disclose data to authorities only when the law requires it.',
     ] },
     { id: 'ai', title: 'AI features', paragraphs: [
@@ -106,6 +106,7 @@ export const privacy: LegalDocument = {
     ] },
     { id: 'keep', title: 'How long we keep it', paragraphs: [], points: [
       'Account and organization records: for as long as the account or organization exists, then deleted, except what we must keep by law.',
+      'Locations recorded during the working day under Interval check-in: 90 days, then deleted. The hours worked stay.',
       'Billing records: as long as tax and accounting law requires.',
       'Demo and sales requests: personal details are removed 12 months after the request is closed.',
     ] },

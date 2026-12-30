@@ -66,7 +66,7 @@ export default function AccountSettings({
       toast({
         title: enabled
           ? "Location sharing enabled"
-          : "Location sharing disabled and stored locations cleared",
+          : "Location sharing disabled",
       });
     } catch (cause) {
       setError(getErrorMessage(cause));
@@ -167,8 +167,10 @@ export default function AccountSettings({
             <div>
               <Label htmlFor='location-sharing'>Location sharing</Label>
               <p className='mt-1 text-sm text-muted-foreground'>
-                Turning this off deletes collected locations from your profile
-                and attendance history.
+                Turning this off deletes the last location on your profile and the
+                ones saved with your clock-ins. If your organization uses Interval
+                check-in, you can't clock in while it's off, and locations already
+                recorded during your working day stay until they are 90 days old.
               </p>
             </div>
             <Switch

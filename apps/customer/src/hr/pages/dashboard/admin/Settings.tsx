@@ -11,6 +11,7 @@ import { useServerState } from "../../../../hooks/useServerState";
 import { useToast } from "@stechad/ui/hooks/use-toast";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { clockTime } from "../staff/myWork";
+import AttendanceType from "./AttendanceType";
 import apiService from "@stechad/platform-client/apiService";
 
 const SystemSettings = () => {
@@ -46,6 +47,7 @@ const SystemSettings = () => {
   };
   if (loading || error) return <ServerDataState title="System settings" error={error} onRetry={() => void load()} />;
   return <div className="space-y-6">
+    <AttendanceType start={workday.start} />
     <WorkingDay saved={workday} onSaved={setWorkday} />
     <Card><CardHeader><CardTitle>System settings</CardTitle></CardHeader><CardContent>
       <form onSubmit={event => { event.preventDefault(); setConfirming(true); }} className="space-y-4">

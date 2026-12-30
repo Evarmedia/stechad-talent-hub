@@ -9,10 +9,13 @@ import { useRemoteData } from "../../../../hooks/useRemoteData";
 import { monthName } from "../../../lib/payMonths";
 import { LoadError } from "../admin/components/overviewParts";
 import { lagosDay, shortDate } from "../admin/overview";
+import { DayBar, DayRecords, Sessions } from "./components/dayParts";
+import IntervalClock from "./components/IntervalClock";
 import { Arrival, ClockIn, ClockOut, Place, State } from "./components/myWorkParts";
+import { sessionsOf } from "./sessions";
 import { addDays, arrivalName, clockTime, headline, holidayName, holidayOn, holidayScope, isWeekend, leaveOn, longDate, range, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Holiday, type Leave } from "./myWork";
 
-type Month = { month: string; today: string; first: string | null; summary: AttendanceSummary; entries: Entry[]; holidays: Holiday[]; leave: Leave[]; workday: { start: string; lateAfterMinutes: number } };
+type Month = { type?: "standard" | "interval"; month: string; today: string; first: string | null; summary: AttendanceSummary; entries: Entry[]; holidays: Holiday[]; leave: Leave[]; workday: { start: string; lateAfterMinutes: number } };
 
 // "My month": today's clock beside a calendar of work, leave and holidays, with the month's records below.
 // Everyone who clocks in uses this page. The server is asked for one month at a time, back to the first record.
@@ -61,11 +64,11 @@ export default function AttendancePage() {
       {/* Without room beside the calendar, the clock stays on top and the chosen day opens under the calendar, where it was tapped. */}
       <section aria-label="Today" className={cn(side, "order-first border-b xl:order-none xl:border-b-0", !isToday && "xl:hidden")}>
         <p className="text-sm text-text-muted">Today</p>
-        <div className="mt-1 space-y-4">
+        {summary.clock?.type === "interval" ? <div className="mt-1"><IntervalClock entry={now} rule={summary.clock} clock={clock} refresh={refresh} workday={dueToday ? workday : undefined} /></div> : <div className="mt-1 space-y-4">
           <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{headline(now)}</h2><Arrival mark={now?.punctuality} /></div>
           {!now ? <>{dueToday && <p className="text-sm text-text-muted">Work starts at {clockTime(workday.start)}. After {clockTime(workday.start, workday.lateAfterMinutes)} counts as late.</p>}<ClockIn clock={clock} className="w-full" /></> : now.isOpen ? <><p className="text-4xl font-semibold tabular-nums text-primary" aria-label="Time clocked in">{elapsed}</p><ClockOut clock={clock} /></> : <Worked entry={now} />}
           <Place />
-        </div>
+        </div>}
         {coming.length > 0 && <div className="mt-5 hidden border-t pt-5 xl:block">{comingUp}</div>}
       </section>
       {!isToday && <section aria-label="Chosen day" aria-live="polite" className={cn(side, "border-t xl:border-t-0")}>
@@ -79,19 +82,19 @@ export default function AttendancePage() {
       </section>}
       {isToday && coming.length > 0 && <div className={cn(side, "border-t xl:hidden")}>{comingUp}</div>}
     </div></Card>
-    {ready && <History month={month} entries={entries} />}
+    {ready && <History month={month} entries={entries} interval={data.type === "interval"} />}
   </div>;
 }
 
 // The same month as the calendar above, newest first: a table from xl, one block per day below that.
-const History = ({ month, entries }: { month: string; entries: Entry[] }) => {
+const History = ({ month, entries, interval }: { month: string; entries: Entry[]; interval: boolean }) => {
   const cell = "px-5 py-3.5 align-top", automatic = <Badge variant="outline" className="font-medium text-text-muted">Automatic</Badge>;
   const total = (each: Entry) => each.workedDuration || (each.isOpen ? "In progress" : "–");
   const log = (each: Entry) => each.workLog || (each.status === "Absent" ? "Clock-out missed" : each.isOpen ? "Written at clock-out" : "–");
   const marks = (each: Entry) => <div className="flex shrink-0 gap-1.5"><State>{each.status}</State><Arrival mark={each.punctuality} /></div>;
   return <Card className="min-w-0 overflow-hidden">
-    <div className="border-b px-5 py-4 md:px-6"><h2 className="text-base font-semibold">Attendance history</h2><p className="mt-0.5 text-sm text-text-muted">{monthName(month)}</p></div>
-    {!entries.length ? <p className="px-5 py-6 text-sm text-text-muted md:px-6">No attendance recorded in {monthName(month)}.</p> : <>
+    <div className="border-b px-5 py-4 md:px-6"><h2 className="text-base font-semibold">Attendance history</h2><p className="mt-0.5 text-sm text-text-muted">{monthName(month)}{interval && entries.length > 0 && ". Open a day to see its sessions and locations."}</p></div>
+    {!entries.length ? <p className="px-5 py-6 text-sm text-text-muted md:px-6">No attendance recorded in {monthName(month)}.</p> : interval ? <DayRecords entries={entries} interval path={(entry) => `staff/attendance/${entry.id}`} own /> : <>
       <table className="hidden w-full text-left text-sm xl:table"><thead><tr className="border-b text-text-muted">{["Date", "Clock in", "Clock out", "Total time", "Work summary", "Status"].map((name) => <th key={name} scope="col" className="whitespace-nowrap px-5 py-3 font-medium first:pl-6 last:pr-6">{name}</th>)}</tr></thead>
         <tbody className="divide-y">{entries.map((each) => <tr key={each.id}>
           <th scope="row" className={cn(cell, "whitespace-nowrap pl-6 font-medium")}>{weekday(each.date)} {shortDate(each.date)}</th>
@@ -110,6 +113,6 @@ const History = ({ month, entries }: { month: string; entries: Entry[] }) => {
 };
 
 const Worked = ({ entry }: { entry: Entry }) => <div className="space-y-3 text-sm">
-  {entry.clockIn && <div className="flex flex-wrap items-center gap-2 tabular-nums text-text-muted">{entry.clockOut ? `${entry.clockIn} to ${entry.clockOut}` : `Clocked in at ${entry.clockIn}`}{entry.clockOutSource === "automatic" && <Badge variant="outline" className="font-medium text-text-muted">Automatic clock-out</Badge>}</div>}
+  {entry.sessions ? <><DayBar sessions={sessionsOf(entry)} now={Date.now()} /><Sessions sessions={sessionsOf(entry)} /></> : entry.clockIn && <div className="flex flex-wrap items-center gap-2 tabular-nums text-text-muted">{entry.clockOut ? `${entry.clockIn} to ${entry.clockOut}` : `Clocked in at ${entry.clockIn}`}{entry.clockOutSource === "automatic" && <Badge variant="outline" className="font-medium text-text-muted">Automatic clock-out</Badge>}</div>}
   {entry.status === "Absent" ? <p>There was no clock-out, so this day counts as absent.</p> : entry.workLog && <div><h3 className="font-medium">Work summary</h3><p className="mt-1 whitespace-pre-line">{entry.workLog}</p></div>}
 </div>;

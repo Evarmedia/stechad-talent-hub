@@ -48,13 +48,14 @@ export const hrModules: HRModule[] = [
   },
   {
     key: 'attendance', name: 'Attendance', title: 'Clock in from any device.',
-    summary: 'Clock in and out, with location only by consent.',
+    summary: 'Clock in once a day or at set intervals, with location only by consent.',
     lead: 'Employees clock in and out from a phone or computer. HR sees who is in, hours worked and each person’s attendance history.',
     image: '/marketing/hr-attendance.png', imageAlt: 'The attendance page in STECHAD HR with the time clocked in today.',
     points: [
       { title: 'One-tap clock in and out', body: 'A running timer shows how long the current shift has lasted.' },
       { title: 'Location with consent', body: 'Location is recorded only when the employee agrees, and they can turn it off.' },
-      { title: 'Daily work summary', body: 'Each clock-out saves a short note of what was done that day.' },
+      { title: 'Two ways to record a day', body: 'Clock in once a day, or use Interval check-in: people confirm every few hours that they are still working, and their location is recorded while they are clocked in with the app open. Location is then needed to clock in.' },
+      { title: 'Daily work summary', body: 'Clocking out saves a short note of what was done that day.' },
       { title: 'History per person', body: 'Admins open any employee’s attendance record to check hours and patterns.' },
     ],
     roles: [{ who: 'Employees', does: 'clock in and out' }, { who: 'HR admins', does: 'review attendance by person' }],

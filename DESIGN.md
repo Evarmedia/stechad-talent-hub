@@ -785,9 +785,24 @@ Two pages people use for their own work. Both read only what the server sends, f
 
 **Early, On time, Late** is a second badge beside the status (Present, Completed, Absent, Cancelled), amber when late and quiet otherwise. It is set at clock-in from the organization's start time; weekends, holidays and cancelled days have none.
 - **Settings, System tab, "Working day":** the start time and the minutes allowed after it (09:00 and 15 by default), with a sentence that spells the result out in times. A change applies to new clock-ins only.
-- **A person's attendance** (`admin/UserAttendance.tsx`): an Arrival filter and, in each row, a select that corrects the mark at once. Times are shown in Nigerian time, like the mark. The clock-in time never changes and the audit log keeps the old mark. Your own rows are read-only.
+- **A person's attendance** (`admin/UserAttendance.tsx`): one month at a time, with arrows back to the first record. Five figures (Attendance, Total time, Daily average, Arrivals, and Missed days or, under Interval check-in, Automatic clock-outs) sit above one row per day, which opens to the day's bar, times and summary. The Status, Arrival and ending filters change only the rows. A select in each row corrects the arrival at once; the clock-in time never changes and the audit log keeps the old mark. Your own rows are read-only. Times are Nigerian time. The figures come from the server, worked out the same way as on the person's own page.
 
 **Evidence, 2026-12-30** (real server and database, sample people, headless Chrome): [dashboard](docs/hr/staff-dashboard.png), [clocked in](docs/hr/staff-dashboard-working.png), [390 px](docs/hr/staff-dashboard-mobile.png), [Attendance](docs/hr/attendance.png), [a chosen day](docs/hr/attendance-day.png), [390 px](docs/hr/attendance-mobile.png), [a person's attendance](docs/hr/user-attendance.png), [working day](docs/hr/working-day.png). `staff/Index.test.tsx`, `staff/Attendance.test.tsx`, `admin/UserAttendance.test.tsx` and `admin/Settings.test.tsx` cover the states above.
+
+### Interval check-in
+
+The second attendance type (rules: backend `docs/attendance.md`). `summary.clock.type` decides which clock is drawn; Standard looks as described above. Parts: `staff/components/IntervalClock.tsx`, `staff/components/dayParts.tsx`, `staff/sessions.ts` and `components/ClockReminder.tsx`.
+
+- **The clock** (staff dashboard, project manager's dashboard, Attendance): the day's total over all sessions, burgundy while it runs and black while it is paused, counted on the server's time. Under it "Next check-in by 12:02 PM", then the day as a bar and its sessions. **Clock out** is an outline button, because most sessions end by themselves; the summary box says it is needed only then.
+- **Still working?** An amber box in the last 10 minutes, with **I'm still working**. It replaces "Next check-in" beside the clock. On the other HR pages it sits at the bottom right (full width on phones) and can be hidden.
+- **Clocked out by the interval:** a dialog on whichever page is open, or the next time the app is opened that day, with **Clock back in** and **Not now**. "Not now" holds for that clock-out.
+- **Before the first clock-in** a dialog explains the check-ins, the location trail and who sees it. Clocking in is the agreement; there is no box to tick.
+- **Location off:** the clock-in button gives way to "Turn on location to clock in". A browser that blocks it is explained there, not in a passing notice.
+- **An opened day** (the person's history and the admin's record) shows its sessions with how each ended, and where it was worked: numbered places with address, times and accuracy, the times nothing was recorded, and one still map with the same numbers. If the map fails the list stays. Only the table or the list is drawn, never both, so each opened day loads its map once.
+- **Settings, System tab, "Attendance type":** two choices, the interval and finish time, and a sentence that spells the day out. Every change is confirmed, starts the next day and can be cancelled until then.
+- **Say what it can't do:** wherever location is mentioned, the text says it is recorded only while the app is open.
+
+**Evidence, 2026-12-30** (sample data, headless Chrome): [dashboard](docs/hr/interval-dashboard.png), [Attendance, last minutes](docs/hr/interval-attendance.png), [reminder at 390 px](docs/hr/interval-reminder-mobile.png), [agreement at 390 px](docs/hr/interval-agreement-mobile.png). Tests: `staff/components/IntervalClock.test.tsx`, `admin/UserAttendance.test.tsx`, `admin/Settings.test.tsx`.
 
 ## Holidays
 

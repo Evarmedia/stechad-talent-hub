@@ -47,3 +47,14 @@ export const requestBrowserLocationPermission = async (): Promise<LocationPermis
     );
   });
 };
+
+// The position sent with a clock-in or clock-out, only while the person shares it. Sharing can be turned off while the
+// browser is still looking, so it is checked again. A refusal is told apart from a device that finds nothing: Interval
+// check-in turns away the first and accepts the second.
+export const clockLocation = (shared: () => boolean) => new Promise<Partial<BrowserLocation> & { location_denied?: true }>((resolve) => {
+  if (!shared() || !navigator.geolocation) return resolve({});
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => resolve(shared() ? { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy } : {}),
+    (error) => resolve(error?.code === 1 ? { location_denied: true } : {}),
+    { enableHighAccuracy: true, timeout: 10000 });
+});
