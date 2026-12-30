@@ -80,7 +80,7 @@ export const hrModules: HRModule[] = [
     lead: 'Employees submit a claim with its category, amount and receipt. It goes through approval before anyone pays it.',
     image: '/marketing/hr-expenses.png', imageAlt: 'The expenses page in STECHAD HR with a claim form and claim history.',
     points: [
-      { title: 'Receipts on every claim', body: 'Attach the receipt when you submit; AI can fill in the amount, date and category from it.' },
+      { title: 'Receipts kept with claims', body: 'Attach a receipt when you submit; AI can fill in the amount, date and category from it.' },
       { title: 'Categories', body: 'Sort claims by category to see where money goes.' },
       { title: 'Approval before payment', body: 'Claims wait in the approvals queue until someone allowed to decide does.' },
       { title: 'Status for the employee', body: 'People see whether each claim is pending, approved or declined.' },
