@@ -7,6 +7,7 @@ import { toast } from "@stechad/ui/hooks/use-toast";
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthContext } from "../hooks/useAuthContext";
+import { GoogleTermsNote } from "../components/TermsAgreement";
 
 const Login = () => {
   const [form, setForm] = useState({ email: "", password: "", role: "" });
@@ -117,15 +118,8 @@ const Login = () => {
               <img src="https://img.icons8.com/external-those-icons-flat-those-icons/96/external-Google-logos-and-brands-those-icons-flat-those-icons.png" alt="Google" className="w-5 h-5 mr-2" />
               Google
             </button>
-            <button
-              type="button"
-              className="flex items-center px-4 py-2 border border-border rounded-md text-sm font-semibold hover:bg-muted cursor-pointer"
-              disabled={authLoading}
-            >
-              <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/linkedin/linkedin-original.svg" alt="LinkedIn" className="w-5 h-5 mr-2" />
-              LinkedIn
-            </button>
           </div>
+          <GoogleTermsNote />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button
             type="submit"

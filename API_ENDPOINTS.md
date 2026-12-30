@@ -321,7 +321,7 @@ The integrated contract and migration/rollout notes are documented in the backen
 | DELETE | `/auth/sessions/:sessionId` | Confirm before revocation; `{data:{revoked,current_session}}` determines whether to clear this browser's identity. |
 | POST | `/auth/logout` | Immediately clear local identity and submit current-session revocation using the captured Bearer token, without tenant headers. An expired access token uses one private captured-refresh rotation and revoke retry; those credentials never return to storage. |
 | POST | `/auth/logout-all` | Confirm and revoke every device, then clear the shared identity. |
-| GET | `/auth/google?code_challenge=…&return_to=…` | Create a random per-tab PKCE verifier and SHA-256 base64url challenge. Only `/google-auth` and `/platform-admin.html` are callback paths. |
+| GET | `/auth/google?code_challenge=…&return_to=…` | Create a random per-tab PKCE verifier and SHA-256 base64url challenge. Only `/google-auth`, `/google-auth/account` and `/platform-admin.html` are callback paths. A new identity joins STECHAD's talent pool only through `/google-auth` (talent sign-up). |
 | POST | `/auth/oauth/exchange` | Submit `{code,code_verifier}` once, remove the per-tab verifier and clean the callback URL before continuing. New redirect URLs contain no access or refresh tokens. |
 
 The built `/platform-admin.html` entry mounts its own shell and only the shared identity transport/design primitives. It mounts no customer AuthProvider, OrganizationBoundary, DataProvider, ChatProvider or HR sockets. All `/platform/*` requests omit `X-Organization-Id` and ignore organization revisions while retaining identity revision checks. No customer HR role causes a platform navigation link to appear.

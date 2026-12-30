@@ -22,6 +22,6 @@ it("offers the way back into the app and sign-out when signed in", async () => {
 it("offers sign-up and sign-in when signed out", async () => {
   show();
   expect(await screen.findByRole("link", { name: "Login" })).toHaveAttribute("href", "/login");
-  expect(screen.getByRole("link", { name: "Talent Signup" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Join as talent" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Go to workspace" })).not.toBeInTheDocument();
 });
