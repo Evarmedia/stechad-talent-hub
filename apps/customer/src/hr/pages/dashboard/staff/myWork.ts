@@ -10,7 +10,11 @@ import { shortDate } from "../admin/overview";
 export type Entry = { id: string; date: string; clockIn: string | null; clockInAt: string | null; clockOut: string | null; workLog: string; status: string; punctuality: string | null; isOpen: boolean; workedMinutes: number | null; workedDuration: string | null; clockOutSource?: string | null };
 export type Leave = { id: string; type: string; startDate: string; endDate: string; status: string; feedback: string; createdAt: string };
 export type Expense = { id: string; category: string; amount: number; currency: string; date: string; status: string; feedback: string; receiptName: string | null; receiptUrl: string | null; createdAt: string };
-export type Holiday = { holiday_id: string; name: string; date: string; type: string; region: string | null };
+export type Holiday = { holiday_id: string; name: string; date: string; type: string; region: string | null; expected?: boolean; public_holiday_id?: string | null };
+export const holidayName = (each: Holiday) => each.expected ? `${each.name} (expected)` : each.name; // not confirmed by the government yet
+// Who a holiday is for, when it is not everyone: "Optional", "Regional, Lagos". The rest are days off for the whole
+// organization, the only ones the server leaves out of working days and arrival marks.
+export const holidayScope = ({ type, region }: Holiday) => [["Optional", "Regional"].includes(type) || region ? type : "", region].filter(Boolean).join(", ");
 export type AttendanceSummary = { attendanceRate: number; daysLogged: number; expectedDays: number; today: Entry | null };
 
 // Dates here are calendar days ("2026-12-30"), so they are worked out in UTC and never shift with the device.
