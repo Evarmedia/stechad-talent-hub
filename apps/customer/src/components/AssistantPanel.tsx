@@ -95,7 +95,7 @@ function Assistant() {
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md" onOpenAutoFocus={event => { event.preventDefault(); box.current?.focus(); }}>
         <SheetHeader className="space-y-1 border-b px-5 py-4 pr-12 text-left">
           <SheetTitle>Stechad Assistant</SheetTitle>
-          <SheetDescription>{describe(overview)}</SheetDescription>
+          <SheetDescription>Skip the clicks. Just ask.</SheetDescription>
           {turns.length > 0 && <Button type="button" variant="outline" size="sm" className="w-fit" onClick={restart}><RotateCcw className="mr-2 h-4 w-4" aria-hidden />New conversation</Button>}
         </SheetHeader>
         <div ref={log} role="log" aria-label="Conversation" className="relative flex-1 space-y-4 overflow-y-auto px-5 py-4">
@@ -132,12 +132,6 @@ function Assistant() {
       </SheetContent>
     </Sheet>
   </>;
-}
-
-function describe({ actions }: Overview) {
-  const labels = (changes: boolean) => list(actions.filter(action => Boolean(action.changes) === changes).map(action => action.label));
-  const looks = labels(false), helps = labels(true);
-  return helps ? `Looks up ${looks} and helps with ${helps}, with your own access. Nothing changes until you press Confirm.` : `Looks up ${looks}, with your own access.`;
 }
 
 // Opens the PDF in a new tab. The tab is opened on the click itself, before the request, so popup blockers allow it.
