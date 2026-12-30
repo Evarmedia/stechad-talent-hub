@@ -767,6 +767,28 @@ People see only what they may: no approval permission, no queue (it isn't reques
 
 **Evidence, 2026-12-29** (real server and database, sample people, headless Chrome): [super admin](docs/hr/overview-super-admin.png), [admin](docs/hr/overview-admin.png), [390 px](docs/hr/overview-mobile.png), [new organization](docs/hr/overview-new-organization.png). `Index.test.tsx` covers both roles, a custom role, filtering and deciding, failed parts, an empty organization, and the paydays and pay parts.
 
+## Staff dashboard and Attendance
+
+Two pages people use for their own work. Both read only what the server sends, follow the attendance day in Lagos, refresh each minute and after the Assistant changes something. Shared helpers are in `apps/customer/src/hr/pages/dashboard/staff/myWork.ts` and `staff/components/myWorkParts.tsx`; figures, panels and bars are the ones from the HR overview.
+
+**Staff dashboard** (`staff/Index.tsx`, `/dashboard/staff`, staff and custom roles), from top to bottom:
+- **Heading:** "Welcome, Ada" and today's date, with **Request leave** and **Submit expense** as outline buttons.
+- **Clock bar:** where the day stands, the arrival mark, whether location is shared with **Change** (to the profile page, which holds the switch), and **Clock in**. Once clocked in: the running time and "What did you complete today?" with **Clock out**, disabled until it is filled. If clocking out fails the text stays.
+- **Four figures** that link to their pages: Attendance this month, Leave left, Expenses approved (per currency) and KPI score. They sit two per row on phones, with the icon above the text (`Figure stacked`).
+- **My requests** (leave and expenses together, newest first, the latest 6, chips All / Leave / Expense, with the reason a request was turned down) beside **This week** (Monday to Friday: hours as a bar, or Holiday, On leave, Not logged, Not yet) and, for people on the payroll, **Latest payslip**: the month and the date it was paid. The amount is never shown here.
+- **My KPIs** and **Upcoming holidays**. Every empty part says what will appear there.
+
+**Attendance** (`staff/Attendance.tsx`): everyone who clocks in, at `/dashboard/staff/attendance`, `/dashboard/pm/attendance` or `/attendance` (admins). Super admins have no attendance.
+- **Calendar:** one month, Monday first. A day shows its hours, "Clocked in", Absent (red), a holiday (amber), leave (teal, "waiting" until decided) or Not logged; a late day also says Late. This month's line reads "86% attendance, 19 of 22 working days so far, 2 late". The arrows go back to the first record. While another month loads, its days stay blank rather than showing as not logged. On phones a day shows a dot, with a legend below.
+- **Beside it:** today's clock and what is coming up, or the chosen day with its times, work summary, holiday or leave. Before clocking in on a working day it says when work starts and from when it counts as late. Below `xl` there is no room beside the calendar: the clock comes first and the chosen day opens under it.
+- **Attendance history:** the same month, newest first, as a table from `xl` and a list below that. Automatic clock-outs are labelled.
+
+**Early, On time, Late** is a second badge beside the status (Present, Completed, Absent, Cancelled), amber when late and quiet otherwise. It is set at clock-in from the organization's start time; weekends, holidays and cancelled days have none.
+- **Settings, System tab, "Working day":** the start time and the minutes allowed after it (09:00 and 15 by default), with a sentence that spells the result out in times. A change applies to new clock-ins only.
+- **A person's attendance** (`admin/UserAttendance.tsx`): an Arrival filter and, in each row, a select that corrects the mark at once. Times are shown in Nigerian time, like the mark. The clock-in time never changes and the audit log keeps the old mark. Your own rows are read-only.
+
+**Evidence, 2026-12-30** (real server and database, sample people, headless Chrome): [dashboard](docs/hr/staff-dashboard.png), [clocked in](docs/hr/staff-dashboard-working.png), [390 px](docs/hr/staff-dashboard-mobile.png), [Attendance](docs/hr/attendance.png), [a chosen day](docs/hr/attendance-day.png), [390 px](docs/hr/attendance-mobile.png), [a person's attendance](docs/hr/user-attendance.png), [working day](docs/hr/working-day.png). `staff/Index.test.tsx`, `staff/Attendance.test.tsx`, `admin/UserAttendance.test.tsx` and `admin/Settings.test.tsx` cover the states above.
+
 ## Data answers (was Ask your data)
 
 `apps/customer/src/hr/pages/dashboard/admin/AskData.tsx`, at `/admin/ask` ("Data answers", the last item in the admin sidebar). It needs `hr.admin` + `hr.analytics`, like the Overview. The server also needs `hr.analytics` and AI on the plan. Without them, the page shows the server's message ("Ask your data needs a plan that includes analytics and AI.").

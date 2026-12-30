@@ -26,7 +26,7 @@ export const activity = (action: string, target: string) => {
 };
 
 // The day it is in Lagos, "2026-12-29", like the attendance day on the server.
-const lagosDay = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" });
+export const lagosDay = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Lagos" });
 // The next payday from the organization's setting; a month without that day pays on its last day.
 export const nextPayday = (payday: number, today = lagosDay()) => {
   const [year, month] = today.split("-").map(Number);

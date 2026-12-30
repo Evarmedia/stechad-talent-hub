@@ -289,7 +289,12 @@ The integrated contract and migration/rollout notes are documented in the backen
 - Password changes return replacement access and refresh tokens. Save both and reconnect the socket. Sound and clock-out preferences are saved per user; the fixed automatic cutoff is 5 PM in company attendance time for non-admin roles. Admin automatic clock-out preferences are rejected with 403.
 - Run component tests with `npm test` and build with `npm run build`.
 
-- Admin and Super Admin receive 403 from personal `/staff/attendance` (including clock-in/out) and `/staff/expenses` endpoints. Attendance oversight at `/admin/users/:id/attendance` remains available. Cancelled admin sessions retain their clock-in and have no invented clock-out or duration.
+- Only the Super Admin receives 403 from personal `/staff/attendance` (including clock-in/out) and `/staff/expenses` endpoints; admins clock in and claim like everyone else.
+- `GET /staff/attendance?month=YYYY-MM` returns that month's `entries` with `holidays`, `leave` (pending and approved; both also include what is still to come), `first` (the first day ever recorded), `today`, `workday: { start, lateAfterMinutes }` and this month's `summary`. Without `month` it returns the last 60 entries and the summary.
+- Every entry has `punctuality`: `early`, `on_time`, `late`, or null (weekends, holidays, cancelled days). `status` is Present, Completed, Absent or Cancelled; "late" is no longer a status.
+- `GET /admin/users/:id/attendance?punctuality=late` filters by it, and `PATCH /admin/users/:id/attendance/:attendance_id` with `{ punctuality }` corrects someone else's (403 for your own, 409 for a day without a mark).
+- `GET/PUT /admin/settings` carry `WORK_START_TIME` ("09:00") and `LATE_AFTER_MINUTES` (0 to 120, a number). They apply to new clock-ins only.
+- Attendance oversight at `/admin/users/:id/attendance` remains available. Cancelled admin sessions retain their clock-in and have no invented clock-out or duration.
 - `PUT /workforce/management/users/:user_id` accepts admin-only `employee_id` alongside employment fields in one transaction; requires `manage_staff`. It rejects talent targets and rejects Employee ID writes by delegated non-admin callers. Workforce People includes seeded non-talent and custom roles. The dedicated admin Employee ID endpoint remains for compatibility and also rejects talent targets.
 
 ### Workforce approval navigation
