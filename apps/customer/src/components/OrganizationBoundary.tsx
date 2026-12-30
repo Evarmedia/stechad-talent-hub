@@ -30,7 +30,7 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
   const { pathname, search, hash } = useLocation(), navigate = useNavigate();
   const managementPath = isWorkspacePath(pathname);
   const globalAccountPath = pathname === "/settings";
-  const publicPath = /^\/(accept-invite|forgot-password|reset-password|verify-otp|google-auth|talent-signup|talent|login|get-started)(\/|$)/.test(pathname);
+  const publicPath = /^\/(accept-invite|forgot-password|reset-password|google-auth|talent-signup|talent|login|get-started)(\/|$)/.test(pathname);
   const surface = managementPath ? "workspace" : publicPath ? "public" : "hr";
   const activeOrganization = (organizations as PoolOrganization[] | null)?.find((org) => org.organization_id === activeOrganizationId);
   const pool = activeOrganization?.talent_pool?.status;

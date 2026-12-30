@@ -230,30 +230,15 @@ export const AuthProvider = ({ children }) => {
     catch { /* Local logout is immediate; a network failure cannot restore credentials. */ }
   };
 
-  const sendOtp = async (email, purpose = "password_reset") => {
+  // The page that asks for a code says where it went, or why it could not be sent.
+  const sendOtp = (email, purpose = "password_reset") =>
     // password_reset or email_verification
-    try {
-      await apiService.post("auth/send-otp", { email: email.trim().toLowerCase(), purpose });
-      toast({
-        title: "Verification Code Sent",
-        description: "A 6-digit verification code has been sent to your email.",
-      });
-      return true;
-    } catch (error) {
-      // console.log("Send OTP error:", error);
-      toast({
-        title: "Error sending OTP",
-        description: error?.message || "Error sending OTP",
-        variant: "destructive",
-      });
-      throw error;
-    }
-  };
+    apiService.post("auth/send-otp", { email: email.trim().toLowerCase(), purpose });
 
   const resetPassword = async (payload) => {
     const response = await apiService.post("auth/reset-password", payload);
     if (!response.success) throw new Error(response.message || "Password reset failed");
-    toast({ title: "Success", description: "Password reset successful! Please log in." });
+    toast({ title: "Password changed", description: "Sign in with your new password." });
     return response;
   };
 

@@ -1,203 +1,62 @@
-import { PasswordFeedback } from "../components/PasswordFeedback";
-import PasswordInput from "@stechad/ui/PasswordInput";
-import { passwordError } from "../lib/authValidation";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@stechad/ui/button";
-import { Input } from "@stechad/ui/input";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@stechad/ui/input-otp";
-import { toast } from "@stechad/ui/hooks/use-toast";
-import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { getErrorMessage } from "@stechad/platform-client/errors";
+import AuthField from "../components/AuthField";
+import SplitScreen from "../components/SplitScreen";
 import { useAuthContext } from "../hooks/useAuthContext";
+import { MIN_PASSWORD_LENGTH, passwordError } from "../lib/authValidation";
+
+const empty = { otp: "", new_password: "", confirm_password: "" };
+const ids = { otp: "verification-code", new_password: "new-password", confirm_password: "confirm-password" };
+const link = "inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline";
 
 const ResetPassword = () => {
   const { resetPassword } = useAuthContext();
-  const [canResend, setCanResend] = useState(false);
-  const [countdown, setCountdown] = useState(30);
-  const [formData, setFormData] = useState({
-    otp: "",
-    new_password: "",
-    confirm_password: ""
-  });
+  const navigate = useNavigate();
+  const email: string | undefined = useLocation().state?.email;
+  const [form, setForm] = useState(empty);
+  const [errors, setErrors] = useState(empty);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const navigate = useNavigate();
+  const field = (key: keyof typeof form) => ({
+    id: ids[key], value: form[key], error: errors[key],
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setError(""); setErrors((current) => ({ ...current, [key]: "" })); setForm((current) => ({ ...current, [key]: event.target.value })); },
+  });
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          setCanResend(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  // Handle OTP change
-  const handleOTPChange = (newValue: string) => {
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
     setError("");
-    setFormData({
-      ...formData,
-      otp: newValue,  // Handle OTP input change
-    });
-  };
-
-  // Handle input change (for password and confirmPassword)
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setError("");
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value, // Dynamically set password or confirmPassword
-    });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-
-    if (passwordError(formData.new_password)) {
-      toast({
-        title: "Password Too Short",
-        description: passwordError(formData.new_password),
-        variant: "destructive"
-      });
-      return;
-    }
-
-    if (formData.new_password !== formData.confirm_password) {
-      toast({
-        title: "Passwords Don't Match",
-        description: "Please make sure both passwords are identical.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    if (!/^\d{6}$/.test(formData.otp)) {
-      setError("Enter the 6-digit verification code");
-      return;
-    }
+    const payload = { ...form, otp: form.otp.trim() };
+    const found = {
+      otp: /^\d{6}$/.test(payload.otp) ? "" : "Enter the 6-digit code from your email",
+      new_password: passwordError(form.new_password),
+      confirm_password: form.new_password === form.confirm_password ? "" : "Passwords do not match",
+    };
+    setErrors(found);
+    const first = (Object.keys(found) as (keyof typeof found)[]).find((key) => found[key]);
+    if (first) { document.getElementById(ids[first])?.focus(); return; }
     setLoading(true);
     try {
-      await resetPassword(formData);
+      await resetPassword(payload);
       navigate("/login");
-    } catch (error) {
-      setError(error.message || "Password reset failed. Please try again.");
+    } catch (cause) {
+      setError(getErrorMessage(cause, "Could not change your password. Try again."));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleResend = () => {
-    setCanResend(false);
-    setCountdown(30);
-    navigate("/forgot-password");
-  };
-
-  return (
-    <>
-      <div className="min-h-[80vh] flex flex-col items-center justify-center px-4">
-        <div className="w-full max-w-md bg-white shadow-smooth rounded-xl p-8 flex flex-col items-center">
-          <h1 className="text-2xl font-bold text-primary mb-2 text-center">Reset Password</h1>
-          <p className="text-center text-text-main mb-8 text-sm">
-            Please enter your OTP and new password below.
-          </p>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full">
-            <div className="space-y-2">
-              {/* OTP input */}
-              <div className="flex flex-col gap-6 w-full items-center">
-                <div className="space-y-2">
-                  <InputOTP
-                    maxLength={6}
-                    pattern="[0-9]*"
-                    aria-label="Verification code"
-                    value={formData.otp}
-                    onChange={handleOTPChange}  // Call the OTP-specific handler
-                    disabled={loading}
-                  >
-                    <InputOTPGroup>
-                      <InputOTPSlot index={0} />
-                      <InputOTPSlot index={1} />
-                      <InputOTPSlot index={2} />
-                      <InputOTPSlot index={3} />
-                      <InputOTPSlot index={4} />
-                      <InputOTPSlot index={5} />
-                    </InputOTPGroup>
-                  </InputOTP>
-                  <p className="text-xs text-muted-foreground text-center text-red-600">
-                    Code Expires in 10 mins
-                  </p>
-                </div>
-              </div>
-
-              <label htmlFor="new-password" className="text-sm font-medium">New Password</label>
-              <PasswordInput
-                id="new-password"
-                name="new_password"
-                autoComplete="new-password"
-                aria-describedby="password-feedback"
-                aria-invalid={Boolean(formData.new_password && passwordError(formData.new_password))}
-                placeholder="Enter new password"
-                value={formData.new_password}
-                onChange={handleInputChange}  // Call the input change handler
-                disabled={loading}
-              />
-
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="confirm-password" className="text-sm font-medium">Confirm Password</label>
-              <PasswordInput
-                id="confirm-password"
-                name="confirm_password"
-                autoComplete="new-password"
-                aria-describedby="password-feedback"
-                aria-invalid={Boolean(formData.confirm_password && formData.new_password !== formData.confirm_password)}
-                placeholder="Confirm new password"
-                value={formData.confirm_password}
-                onChange={handleInputChange}  // Call the input change handler
-                disabled={loading} revealLabel="confirmation password"
-              />
-            </div>
-
-            <PasswordFeedback password={formData.new_password} confirmation={formData.confirm_password} reset />
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button
-              type="submit"
-              className="w-full mt-4 text-white"
-              disabled={loading || Boolean(passwordError(formData.new_password)) || formData.new_password !== formData.confirm_password || !/^\d{6}$/.test(formData.otp)}
-            >
-              {loading ? "Updating Password..." : "Update Password"}
-            </Button>
-          </form>
-
-          {/* resend code */}
-          <div className="mt-6 text-center">
-            {canResend ? (
-              <button
-                onClick={handleResend}
-                className="text-sm text-primary underline font-semibold"
-              >
-                Resend Code
-              </button>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Resend code in {countdown}s
-              </p>
-            )}
-          </div>
-
-          <Link to="/login" className="mt-6 text-sm text-primary underline font-semibold">
-            Back to sign in
-          </Link>
-        </div>
-      </div>
-    </>
-  );
+  return <SplitScreen title="Choose a new password" lead={`Enter the 6-digit code we sent to ${email || "your email"}. It works for 10 minutes.`}>
+    <form noValidate className="space-y-5" onSubmit={handleSubmit}>
+      <AuthField label="Verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus {...field("otp")} />
+      <AuthField label="New password" type="password" autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters, and different from your current password`} {...field("new_password")} />
+      <AuthField label="Confirm new password" type="password" revealLabel="confirmation password" autoComplete="new-password" {...field("confirm_password")} />
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>{loading ? "Changing password…" : "Change password"}</Button>
+    </form>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm"><Link to="/forgot-password" state={{ email }} className={link}>Send a new code</Link><Link to="/login" className={link}>Back to sign in</Link></div>
+  </SplitScreen>;
 };
 
 export default ResetPassword;
