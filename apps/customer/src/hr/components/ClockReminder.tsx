@@ -9,7 +9,7 @@ import { hasPersonalWorkforce } from "../lib/permissions";
 import { announceWorkforceChange, onClockChange } from "../lib/workforceChanged";
 import { LocationOff, StillWorking } from "../pages/dashboard/staff/components/IntervalClock";
 import { useClock, useLocationMissing, type AttendanceSummary } from "../pages/dashboard/staff/myWork";
-import { lastOf, length, time, useServerNow, worked } from "../pages/dashboard/staff/sessions";
+import { lastOf, length, time, useReadAt, useServerNow, worked } from "../pages/dashboard/staff/sessions";
 
 const KEY = "stechad:clock-reminder"; // the clock-out or deadline this person closed the reminder for
 const closed = () => { try { return sessionStorage.getItem(KEY) || ""; } catch { return ""; } };
@@ -31,7 +31,7 @@ export default function ClockReminder() {
   const now = useServerNow(rule, Boolean(ends)), warn = Boolean(warning) && now >= warning! && now < ends!;
   // Read again when the question is due, in case it was answered on another device, and when the interval has run out.
   const next = ends ? warn || now >= ends ? ends + 1500 : warning : null;
-  useEffect(() => { if (!next) return; const timer = window.setTimeout(() => void refresh(), Math.max(1000, next - now)); return () => window.clearTimeout(timer); }, [next, rule?.now]); // eslint-disable-line react-hooks/exhaustive-deps -- `now` changes every second
+  useReadAt(next, now, rule?.now, refresh);
 
   const hide = (key: string) => { try { sessionStorage.setItem(KEY, key); } catch { /* private window: hidden until the page is loaded again */ } setHidden(key); };
   if (!interval || !entry) return null;

@@ -50,13 +50,22 @@ it("needs a summary only from people who clock out themselves, and keeps the one
 it("pauses after an interval, and stops for the day at the finish time", async () => {
   const view = show(paused); expect(screen.getByRole("heading", { name: "Clocked out at 12:02 PM" })).toBeInTheDocument(); expect(screen.getByLabelText("Total time today")).toHaveTextContent("03:00:00");
   await click("Clock back in"); expect(state.post).toHaveBeenCalledWith("staff/attendance/clock-in", { latitude: 9.05, longitude: 7.49, accuracy: 12 });
-  view.unmount(); show(paused, rule({ dayEnded: true })); expect(screen.getByText("No work summary. Your hours still count.")).toBeInTheDocument(); expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  view.unmount(); show(paused, rule({ dayEnded: true })); expect(screen.queryByRole("button", { name: /Clock/ })).not.toBeInTheDocument(); expect(screen.getByPlaceholderText("Optional. Your hours count without it.")).toBeInTheDocument();
+});
+it("keeps a summary being written when the session ends by itself, and can still save it", async () => {
+  const page = (now: Entry, how = rule()) => <MemoryRouter><Page now={now} how={how} /></MemoryRouter>, view = render(page(entry()));
+  fireEvent.change(screen.getByLabelText("What did you complete today?"), { target: { value: "Stock count" } });
+  view.rerender(page(paused)); expect(button("Clock back in")).toBeInTheDocument(); expect(screen.getByLabelText("What did you complete today?")).toHaveValue("Stock count");
+  view.rerender(page(paused, rule({ dayEnded: true }))); await click("Save summary"); expect(state.post).toHaveBeenCalledWith("staff/attendance/clock-out", expect.objectContaining({ work_log: "Stock count" }));
+  view.rerender(page({ ...paused, workLog: "Stock count" }, rule({ dayEnded: true }))); expect(button("Save summary")).toBeDisabled();
 });
 it("turns location on where it is needed, and explains a browser that blocks it", async () => {
   state.user.location_sharing_enabled = false; show(null); expect(screen.queryByRole("button", { name: "Clock in" })).not.toBeInTheDocument();
   state.locate.mockImplementationOnce((_: PositionCallback, refuse: PositionErrorCallback) => refuse({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError));
   await click("Turn on location"); expect(screen.getByRole("alert")).toHaveTextContent("Your browser is blocking location for this site."); expect(state.put).not.toHaveBeenCalled();
-  state.put.mockResolvedValue({ data: { user: { role: "staff", location_sharing_enabled: true } } }); await click("Turn on location");
+  state.put.mockResolvedValue({ data: { user: { role: "staff", location_sharing_enabled: true } } });
+  state.locate.mockImplementationOnce((_: PositionCallback, fail: PositionErrorCallback) => fail({ code: 2, PERMISSION_DENIED: 1 } as GeolocationPositionError)); // allowed, but not found
+  await click("Turn on location"); expect(state.put).toHaveBeenLastCalledWith("staff/location-sharing", { enabled: true, permission_status: "granted" }); await click("Turn on location");
   expect(state.put).toHaveBeenCalledWith("staff/location-sharing", { enabled: true, permission_status: "granted", latitude: 9.05, longitude: 7.49, accuracy: 12 }); expect(state.update).toHaveBeenCalledWith({ role: "staff", location_sharing_enabled: true });
 });
 it("says the browser refused, and shows how to turn location back on", async () => {
@@ -72,6 +81,10 @@ it("asks on the other pages when the time comes, and can be hidden", async () =>
   expect(screen.getByRole("alert")).toHaveTextContent("Still working? You'll be clocked out at 12:02 PM"); expect(state.get).toHaveBeenCalledTimes(2);
   await click("I'm still working"); expect(state.post).toHaveBeenCalledWith("staff/attendance/still-working", expect.anything());
   await click("Hide"); expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+it("asks again every half minute, not every second, while there is no answer after the interval", async () => {
+  await reminder(entry(), rule); clock("11:01"); await act(async () => { vi.advanceTimersByTime(52 * 60_000); }); state.get.mockRejectedValue(new Error("No connection")); state.get.mockClear();
+  await act(async () => { vi.advanceTimersByTime(3 * 60_000); }); expect(state.get.mock.calls.length).toBeGreaterThan(2); expect(state.get.mock.calls.length).toBeLessThan(9);
 });
 it("leaves the question to the clock on pages that have one", async () => {
   clock("10:55"); await reminder(entry(), rule, "/dashboard/staff"); expect(screen.queryByRole("alert")).not.toBeInTheDocument();

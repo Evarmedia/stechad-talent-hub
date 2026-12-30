@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertTriangle, MapPin, MapPinOff } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@stechad/ui/dialog";
 import { cn } from "@stechad/ui/lib/utils";
 import { clockTime, headline, useLocationMissing, useOrganizationName, type Clock, type ClockRule, type Entry } from "../myWork";
-import { dayTime, digits, intervalName, lastOf, length, sessionsOf, time, useServerNow, worked } from "../sessions";
+import { dayTime, digits, intervalName, lastOf, length, sessionsOf, time, useReadAt, useServerNow, worked } from "../sessions";
 import { DayBar, Sessions } from "./dayParts";
 import { Arrival, Busy, ClockOut } from "./myWorkParts";
 
@@ -12,7 +12,7 @@ const main = "bg-primary text-white hover:bg-primary/90";
 
 export function LocationOff({ clock, doing }: { clock: Clock; doing: string }) {
   const organization = useOrganizationName();
-  return <div className="space-y-3 rounded-lg border bg-white p-4 text-sm"><p className="font-medium">Turn on location to {doing}</p><p className="text-text-muted">{organization} records where people work while they are clocked in.</p>
+  return <div className="space-y-3 rounded-lg border bg-white p-4 text-sm"><p className="font-medium">Turn on location to {doing}</p><p className="text-text-muted">{organization} records where people work while they are clocked in and the app is open.</p>
     <Button variant="outline" className="w-full" disabled={clock.busy} onClick={() => void clock.shareLocation()}>{clock.busy && <Busy />}Turn on location</Button>
     {clock.shareProblem && <p role="alert" className="text-red-700">{clock.shareProblem}</p>}</div>;
 }
@@ -28,9 +28,7 @@ export function StillWorking({ clock, ends, now, className }: { clock: Clock; en
 export default function IntervalClock({ entry, rule, clock, refresh, workday, wide = false }: { entry: Entry | null; rule: ClockRule; clock: Clock; refresh: () => Promise<void>; workday?: { start: string; lateAfterMinutes: number }; wide?: boolean }) {
   const open = Boolean(entry?.isOpen), at = useServerNow(rule, open), ends = open && entry?.autoClockOutAt ? Date.parse(entry.autoClockOutAt) : null, now = ends ? Math.min(at, ends) : at;
   const [asking, setAsking] = useState(false), draft = useState<string | null>(null), organization = useOrganizationName(), missing = useLocationMissing(clock);
-  // The server ends the session; the page is read again just after, so the clock stops on time.
-  const wait = ends ? ends - at : 0;
-  useEffect(() => { if (!ends) return; const timer = window.setTimeout(() => void refresh(), Math.max(1000, wait + 1000)); return () => window.clearTimeout(timer); }, [ends, rule.now]); // eslint-disable-line react-hooks/exhaustive-deps -- `wait` changes every second
+  useReadAt(ends && ends + 1000, at, rule.now, refresh); // just after the server ends the session, so the clock stops on time
   if (entry && ["Absent", "Cancelled"].includes(entry.status)) return <h2 className="text-lg font-semibold">{headline(entry)}</h2>;
 
   const sessions = entry ? sessionsOf(entry) : [], last = lastOf(sessions), over = rule.dayEnded, dayEnd = dayTime(rule.workEnd), warn = Boolean(ends) && entry?.endsWith === "interval" && ends! - now <= rule.warnMinutes * 6e4;
@@ -45,9 +43,8 @@ export default function IntervalClock({ entry, rule, clock, refresh, workday, wi
       {!open && !over && (missing ? <LocationOff clock={clock} doing="clock in" /> : <Button disabled={clock.busy} className={cn("w-full", main, wide && "sm:w-auto")} onClick={() => rule.agreed ? void clock.clockIn() : setAsking(true)}>{clock.busy && <Busy />}{last ? "Clock back in" : "Clock in"}</Button>)}
     </div>
     {last && <div className={cn("min-w-0 space-y-4", wide && "lg:row-span-2")}><DayBar sessions={sessions} now={now} />{(wide || sessions.length > 1) && <Sessions sessions={sessions} />}</div>}
-    {open && <div className={cn("border-t pt-4", wide && "min-w-0")}><ClockOut clock={clock} saved={entry?.workLog} draft={draft} placeholder="Needed only when you clock out yourself" quiet /></div>}
-    {!open && over && last && <p className="whitespace-pre-line text-sm text-text-muted">{entry?.workLog ? `Work summary: ${entry.workLog}` : "No work summary. Your hours still count."}</p>}
-    <p className={cn("flex items-start gap-1.5 text-sm text-text-muted", wide && last && "lg:col-span-2")}>{missing ? <><MapPinOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Location is off.</> : <><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{open ? "Location is recorded every 10 minutes while this app is open." : "Location is recorded only while you are clocked in."}</>}</p>
+    {last && (open || over || draft[0] !== null) && <div className="min-w-0 border-t pt-4"><ClockOut clock={clock} saved={entry?.workLog} draft={draft} placeholder={open ? "Needed only when you clock out yourself" : "Optional. Your hours count without it."} quiet ended={!open} /></div>}
+    <p className={cn("flex items-start gap-1.5 text-sm text-text-muted", wide && last && "lg:col-span-2")}>{missing ? <><MapPinOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Location is off.</> : <><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{open ? "Location is recorded every 10 minutes while this app is open." : "Location is recorded only while you are clocked in and this app is open."}</>}</p>
 
     <Dialog open={asking} onOpenChange={setAsking}><DialogContent><DialogHeader><DialogTitle>Before you clock in</DialogTitle><DialogDescription>{organization} uses Interval check-in. This is how it works.</DialogDescription></DialogHeader>
       <dl className="space-y-4 text-sm">{[[`You check in every ${intervalName(rule.intervalMinutes)}`, "The app asks if you're still working. If you don't answer, you're clocked out. Your time is kept and continues when you clock back in."], ["Your location is recorded", "When you clock in and out, and every 10 minutes while the app is open. Nothing is recorded while you're clocked out or the app is closed."], ["You and your admins can see it", "Locations are deleted after 90 days. You can turn location off at any time, but then you can't clock in, and what was already recorded stays until then."]].map(([term, text]) => <div key={term}><dt className="font-medium">{term}</dt><dd className="mt-0.5 text-text-muted">{text}</dd></div>)}</dl>

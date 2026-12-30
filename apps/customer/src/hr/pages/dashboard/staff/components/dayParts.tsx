@@ -12,20 +12,21 @@ import { dayTime, endedBy, lastOf, length, sessionsOf, time, worked, type Stretc
 import { Arrival, State } from "./myWorkParts";
 
 const minuteOf = (at: string) => Math.floor((Date.parse(at) + 36e5) / 6e4) % 1440; // since midnight in Nigeria
+const span = (each: Stretch) => each.to || !each.by ? `${time(each.from)} to ${each.to ? time(each.to) : "now"}` : `From ${time(each.from)}`;
 // The working day as a bar, from 8 to 6 or wider when someone worked outside that: burgundy while clocked in.
 export function DayBar({ sessions, now, className }: { sessions: Stretch[]; now: number; className?: string }) {
   if (!sessions.length) return null;
-  const parts = sessions.map((each) => { const from = minuteOf(each.from); return { from, to: from + ((each.to ? Date.parse(each.to) : now) - Date.parse(each.from)) / 6e4 }; });
+  const parts = sessions.map((each) => { const from = minuteOf(each.from); return { from, to: from + ((each.to ? Date.parse(each.to) : each.by ? Date.parse(each.from) : now) - Date.parse(each.from)) / 6e4 }; });
   const start = Math.min(480, Math.floor(parts[0].from / 60) * 60), end = Math.max(1080, Math.ceil(Math.max(...parts.map((each) => each.to)) / 60) * 60), at = (minutes: number) => `${(minutes - start) / (end - start) * 100}%`;
   return <div className={className}>
-    <div role="img" aria-label={sessions.map((each) => `${time(each.from)} to ${each.to ? time(each.to) : "now"}`).join(", ")} className="relative h-3 overflow-hidden rounded-full bg-primary/10">{parts.map((each) => <span key={each.from} className="absolute inset-y-0 rounded-sm bg-primary" style={{ left: at(each.from), width: `max(3px, calc(${at(each.to)} - ${at(each.from)}))` }} />)}</div>
+    <div role="img" aria-label={sessions.map(span).join(", ")} className="relative h-3 overflow-hidden rounded-full bg-primary/10">{parts.map((each) => <span key={each.from} className="absolute inset-y-0 rounded-sm bg-primary" style={{ left: at(each.from), width: `max(3px, calc(${at(each.to)} - ${at(each.from)}))` }} />)}</div>
     <div aria-hidden className="relative mt-1.5 h-4 text-xs tabular-nums text-text-muted">{[180, 360, 540, 720, 900, 1080, 1260].filter((mark) => mark > start + 30 && mark < end - 30).map((mark) => <span key={mark} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: at(mark) }}>{dayTime("00:00", mark).replace(":00", "")}</span>)}</div>
   </div>;
 }
 
 export const Sessions = ({ sessions }: { sessions: Stretch[] }) => <ol className="divide-y text-sm">{sessions.map((each) => <li key={each.from} className="grid grid-cols-[1fr_auto] gap-x-3 py-2.5 first:pt-0 last:pb-0">
-  <span className="tabular-nums">{time(each.from)} to {each.to ? time(each.to) : "now"}</span><span className="text-right font-medium tabular-nums">{each.to && length((Date.parse(each.to) - Date.parse(each.from)) / 1000)}</span>
-  <span className="text-text-muted">{each.by ? endedBy[each.by] : "Clocked in"}</span>
+  <span className="tabular-nums">{span(each)}</span><span className="text-right font-medium tabular-nums">{each.to && length((Date.parse(each.to) - Date.parse(each.from)) / 1000)}</span>
+  <span className="text-text-muted">{each.by ? endedBy[each.by] || "No clock-out" : "Clocked in"}</span>
 </li>)}</ol>;
 
 type Place = { number: number; latitude: number; longitude: number; address: string | null };
@@ -47,7 +48,7 @@ export function Trail({ path }: { path: string }) {
         <div className="min-w-0"><p className="font-medium"><span className="sr-only">Place {place.number}: </span>{place.address || `${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}`}</p><p className="tabular-nums text-text-muted">{when}</p>
           <p className="text-text-muted">{count(stop.points || 1, "point")}{stop.accuracy ? `, within ${Math.max(1, Math.round(stop.accuracy))} m` : ""}</p>
           <a className="mt-0.5 inline-flex items-center gap-1.5 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href={`https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}`} target="_blank" rel="noreferrer">Open in map<ExternalLink className="h-3.5 w-3.5" aria-hidden /></a></div></li>
-        : <li key={i} className="ml-3 border-l border-dashed border-slate-300 py-2 pl-6 text-text-muted"><span className="block tabular-nums">{when}</span>{stop.kind === "gap" ? "App closed, nothing recorded" : `Location unavailable ${moment[stop.during || ""] || ""}`}</li>; })}</ol>
+        : <li key={i} className="ml-3 border-l border-dashed border-slate-300 py-2 pl-6 text-text-muted"><span className="block tabular-nums">{when}</span>{stop.kind === "gap" ? "Nothing recorded. The app was closed or had no location." : `Location unavailable ${moment[stop.during || ""] || ""}`}</li>; })}</ol>
     {places.length > 0 && <DayMap path={path} places={places.length} />}
   </div>;
 }

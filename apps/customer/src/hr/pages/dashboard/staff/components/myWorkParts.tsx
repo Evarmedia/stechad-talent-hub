@@ -26,13 +26,13 @@ export function Place({ className }: { className?: string }) {
 export const Busy = () => <Loader2 className="animate-spin" aria-hidden />;
 export const ClockIn = ({ clock, className }: { clock: Clock; className?: string }) => <Button disabled={clock.busy} className={cn("bg-primary text-white hover:bg-primary/90", className)} onClick={() => void clock.clockIn()}>{clock.busy && <Busy />}Clock in</Button>;
 // Clocking out needs the day's summary, so the button waits for it. Under Interval check-in the box starts with the summary
-// already saved today, and `draft` keeps what is being written when the interval ends before it is sent.
+// already saved today, and `draft` keeps what is being written when the session ends by itself. `ended`: only the text is sent.
 export type Draft = [string | null, (text: string | null) => void];
-export function ClockOut({ clock, saved = "", draft, placeholder = "Needed before you clock out", quiet = false }: { clock: Clock; saved?: string; draft?: Draft; placeholder?: string; quiet?: boolean }) {
+export function ClockOut({ clock, saved = "", draft, placeholder = "Needed before you clock out", quiet = false, ended = false }: { clock: Clock; saved?: string; draft?: Draft; placeholder?: string; quiet?: boolean; ended?: boolean }) {
   const own = useState<string | null>(null), [written, setWritten] = draft || own, text = written ?? saved;
-  return <form className="space-y-3" onSubmit={async (event) => { event.preventDefault(); if (text.trim() && await clock.clockOut(text)) setWritten(null); }}>
+  return <form className="space-y-3" onSubmit={async (event) => { event.preventDefault(); if (text.trim() && await (ended ? clock.saveSummary : clock.clockOut)(text)) setWritten(null); }}>
     <label className="block text-sm font-medium" htmlFor="work-summary">What did you complete today?</label>
     <WorkSummaryBox id="work-summary" rows={3} value={text} disabled={clock.busy} onChange={setWritten} placeholder={placeholder} />
-    <div className="flex justify-end"><Button type="submit" variant={quiet ? "outline" : "default"} disabled={clock.busy || !text.trim()} className={quiet ? "" : "bg-primary text-white hover:bg-primary/90"}>{clock.busy && <Busy />}Clock out</Button></div>
+    <div className="flex justify-end"><Button type="submit" variant={quiet ? "outline" : "default"} disabled={clock.busy || !text.trim() || (ended && text === saved)} className={quiet ? "" : "bg-primary text-white hover:bg-primary/90"}>{clock.busy && <Busy />}{ended ? "Save summary" : "Clock out"}</Button></div>
   </form>;
 }

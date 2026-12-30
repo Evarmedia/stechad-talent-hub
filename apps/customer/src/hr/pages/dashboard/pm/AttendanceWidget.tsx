@@ -106,7 +106,7 @@ const ProjectManagerAttendanceWidget = () => {
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading today&apos;s attendance...
           </div>
-        ) : loadError ? <ServerDataState title="Attendance" error={loadError} onRetry={() => { setLoading(true); void loadAttendance(); }} /> : summary.clock?.type === "interval" ? <IntervalClock entry={summary.today || null} rule={summary.clock} clock={clock} refresh={refresh} wide /> : isOpen ? (
+        ) : loadError && !summary.clock ? <ServerDataState title="Attendance" error={loadError} onRetry={() => { setLoading(true); void loadAttendance(); }} /> : summary.clock?.type === "interval" ? <IntervalClock entry={summary.today || null} rule={summary.clock} clock={clock} refresh={refresh} wide /> : isOpen ? (
           <>
             <AttendanceTimer active startedAt={summary.today.clockInAt} compact />
             <WorkSummaryBox

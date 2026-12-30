@@ -59,7 +59,7 @@ export function useFollow(refresh: () => Promise<void>) {
   }, [refresh]);
 }
 
-export type Clock = { busy: boolean; refused: string; shareProblem: string; shareLocation: () => Promise<void>; clockIn: (agreed?: boolean) => Promise<boolean>; stillWorking: () => Promise<boolean>; clockOut: (workLog: string) => Promise<boolean> };
+export type Clock = { busy: boolean; refused: string; shareProblem: string; shareLocation: () => Promise<void>; clockIn: (agreed?: boolean) => Promise<boolean>; stillWorking: () => Promise<boolean>; clockOut: (workLog: string) => Promise<boolean>; saveSummary: (workLog: string) => Promise<boolean> };
 // Clocks in and out with the browser's location, sent only while the person shares it. `refresh` reads the page again.
 export function useClock(refresh: () => Promise<void>): Clock {
   const { toast } = useToast(), { user, updateUser } = useAuthContext();
@@ -81,7 +81,8 @@ export function useClock(refresh: () => Promise<void>): Clock {
     } catch (cause) { setShareProblem(getErrorMessage(cause)); }
     finally { setBusy(false); }
   };
-  return { busy, refused, shareProblem, shareLocation, clockIn: (agreed) => send("clock-in", agreed ? { agreed: true } : {}, "Clocked in", "Clock-in failed"), stillWorking: () => send("still-working", {}, "A new interval has started", "Could not start a new interval"), clockOut: (workLog) => send("clock-out", { work_log: workLog.trim() }, "Clocked out", "Clock-out failed") };
+  return { busy, refused, shareProblem, shareLocation, clockIn: (agreed) => send("clock-in", agreed ? { agreed: true } : {}, "Clocked in", "Clock-in failed"), stillWorking: () => send("still-working", {}, "A new interval has started", "Could not start a new interval"), clockOut: (workLog) => send("clock-out", { work_log: workLog.trim() }, "Clocked out", "Clock-out failed"),
+    saveSummary: (workLog) => send("clock-out", { work_log: workLog.trim() }, "Work summary saved", "Could not save the summary") }; // on a day that is already closed the server keeps only the text
 }
 export const useOrganizationName = () => { const { organizations, activeOrganizationId } = useAuthContext(); return organizations?.find((row) => row.organization_id === activeOrganizationId)?.name || "Your organization"; };
 // Sharing is off, or the browser refused it at the last attempt.

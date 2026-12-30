@@ -54,7 +54,7 @@ it("opens an Interval check-in day to its sessions, places and one map", async (
   fireEvent.click(screen.getByRole("button", { name: "Open Tue 29 Dec" }));
   expect(await screen.findByText("Central Area, Abuja")).toBeInTheDocument();
   for (const text of ["Interval ended", "Day ended"]) expect(screen.getByText(text, { selector: "li span" })).toBeInTheDocument();
-  for (const text of ["No summary", "7 points, within 12 m", "App closed, nothing recorded", "Location unavailable at clock-in"]) expect(screen.getByText(text)).toBeInTheDocument();
+  for (const text of ["No summary", "7 points, within 12 m", "Nothing recorded. The app was closed or had no location.", "Location unavailable at clock-in"]) expect(screen.getByText(text)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open in map" })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=9.05785,7.49508");
   expect(await screen.findByRole("img", { name: "Map of the day with 1 place, numbered as in the list" })).toHaveAttribute("src", "blob:map"); expect(state.map).toHaveBeenCalledOnce(); expect(state.map).toHaveBeenCalledWith("/admin/users/ada/attendance/2026-12-29/map", { responseType: "blob" });
   fireEvent.click(screen.getByRole("button", { name: "Close Tue 29 Dec" })); expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:map");
@@ -69,4 +69,9 @@ it("keeps the places when the map can't be loaded, and says when they were delet
 it("shows your own arrivals without a way to change them", async () => {
   show("BOSS"); // the address may be typed in capitals
   expect(await screen.findByRole("cell", { name: "Late" })).toBeInTheDocument(); expect(screen.queryByRole("combobox", { name: /Arrival on/ })).not.toBeInTheDocument();
+});
+it("doesn't count until now for someone removed while clocked in", async () => {
+  const left = days.standard; days.standard = [entry("2026-12-22", { isOpen: true, clockOut: null, clockOutAt: null, status: "Present", workedSeconds: 0 })]; show("ada");
+  fireEvent.click(await screen.findByRole("button", { name: "Open Tue 22 Dec" })); days.standard = left;
+  expect(within(screen.getByRole("table")).getAllByRole("row")[1]).toHaveTextContent("Tue 22 Dec9:40 AM–0h 00m"); expect(screen.getByText("From 9:40 AM")).toBeInTheDocument(); expect(screen.getByText("No clock-out")).toBeInTheDocument();
 });
