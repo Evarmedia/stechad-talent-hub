@@ -690,7 +690,7 @@ The customer app can be installed to the home screen on Android (Chrome, Edge, S
 
 **Evidence, 2026-12-22** (mocked API, real component, headless Chrome): [manager](docs/ai/platform-ai-settings.png), [off](docs/ai/platform-ai-settings-off.png), [viewer](docs/ai/platform-ai-settings-viewer.png), [390 px](docs/ai/platform-ai-settings-mobile.png). Chosen from three prototypes (branch `prototype/platform-ai-variants`): layout A with the header from B.
 
-**Plan editor:** the `hr.ai` feature has one field, "AI requests per organization a month". Leaving it blank applies the platform default cap. AI requests never take an overage price, and the server refuses one. `hr.payroll` has two: "People included each month (blank means none)" and "Price per person paid (kobo)". Unlike elsewhere, blank isn't unlimited, and it has no hard limit, so a plan can never stop anyone's pay; the editor says so. Every HR feature is listed by name (`featureNames` in `packages/platform-client/src/contracts/billing.ts`, also used on the billing page) and all of them are sent, because the server saves a missing one as off. Talent page, AI features and Payroll are newer than some plans: a plan that doesn't mention one starts with it on, except the free plan. On the free plan AI features and Payroll can't be ticked ("paid plans only"). Payroll has no price field yet.
+**Plan editor:** the `hr.ai` feature has one field, "AI requests per organization a month". Leaving it blank applies the platform default cap, except on the free plan, where a limit of at least 1 is needed (ticking AI there starts it at 20). AI requests never take an overage price, and the server refuses one. `hr.payroll` has two: "People included each month (blank means none)" and "Price per person paid (kobo)". Unlike elsewhere, blank isn't unlimited, and it has no hard limit, so a plan can never stop anyone's pay; the editor says so. Every HR feature is listed by name (`featureNames` in `packages/platform-client/src/contracts/billing.ts`, also used on the billing page) and all of them are sent, because the server saves a missing one as off. Talent page, AI features and Payroll are newer than some plans: a plan that doesn't mention one starts with it on, except the free plan. On the free plan Payroll can't be ticked ("paid plans only"). Payroll has no price field yet.
 
 **Organization settings → AI features** (`apps/customer/src/workspace/OrganizationAI.tsx`), visible to every member, after Organization details:
 - **Content:** a short explanation that a person reviews every result and that providers are listed in the Privacy Policy. Then the state in one line: on, off, paused by STECHAD, or not in your plan.
@@ -896,6 +896,16 @@ Since 2026-12-22 (Q71-Q75) questions are asked only in the **Stechad Assistant**
 - **Empty and errors:** "No accounts at risk." and "No accounts near their plan limits."; "Checking accounts…" while it loads; the server's message in red if the check fails (the table still works).
 
 **Evidence, 2026-12-22** (mocked API, real workspace, headless Chrome): [page](docs/ai/accounts-to-watch.png), [organization chosen](docs/ai/accounts-to-watch-shown.png), [390 px](docs/ai/accounts-to-watch-mobile.png). `AccountsToWatch.test.tsx` covers the reasons, the empty panel, choosing an organization and an inline error.
+
+## Improve with AI (clock-out summary)
+
+`apps/customer/src/hr/components/WorkSummaryBox.tsx`: the "What did you complete today?" box on both clock-out forms, the staff one (dashboard and Attendance page) and the project manager's.
+- **When it shows:** only when AI is available for the organization (`useAiAvailable`). Without AI the box is unchanged.
+- **Button:** outline, small, under the box; disabled until 20 characters are typed ("Type at least 20 characters to improve it with AI.") and while the box holds exactly what AI gave back. One click is one AI request.
+- **No preview, unlike the other AI actions:** the better text replaces what is in the box, with **Undo** beside the button and "Check it before you clock out." It can be edited, and nothing is saved until **Clock out**, which stays usable while AI works.
+- **Errors** show in red under the button; the typed text stays.
+
+`WorkSummaryBox.test.tsx` covers the minimum, improving, Undo, errors, a late answer and staying hidden without AI.
 
 ## Draft with AI (HR broadcast notifications)
 

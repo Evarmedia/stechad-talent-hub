@@ -107,7 +107,7 @@ it('corrects or deletes a version nothing has used', async () => {
   expect(requests[1]).toEqual({ method: 'delete', url: 'platform/billing/plans/p-pro', data: { reason: 'Never used' } });
 });
 
-it('keeps payroll, talent pages and AI in a new version of a paid plan that never mentioned them, and off the free plan', async () => {
+it('keeps payroll, talent pages and AI in a new version of a paid plan that never mentioned them, and off in one of the free plan', async () => {
   const requests: { method?: string; url?: string; data?: Record<string, unknown> }[] = []; editable(requests);
   const box = (feature: string) => within(screen.getByRole('group', { name: feature })).getByRole('checkbox');
   const publish = async (name: string) => {
@@ -125,7 +125,7 @@ it('keeps payroll, talent pages and AI in a new version of a paid plan that neve
   expect(Object.keys(pro.features).sort()).toEqual(['hr.ai', 'hr.analytics', 'hr.chat', 'hr.core', 'hr.payroll', 'hr.performance', 'hr.projects', 'hr.recruitment', 'hr.talent_page']);
 
   fireEvent.click(await screen.findByRole('button', { name: 'New version of HR Free' }));
-  expect(box('Payroll')).not.toBeChecked(); expect(box('Payroll')).toBeDisabled(); expect(box('AI features')).toBeDisabled();
+  expect(box('Payroll')).not.toBeChecked(); expect(box('Payroll')).toBeDisabled(); expect(box('AI features')).not.toBeChecked(); expect(box('AI features')).toBeEnabled();
   expect(box('Talent page')).not.toBeChecked(); expect(box('Talent page')).toBeEnabled();
   expect(await publish('Free')).toMatchObject({ plan_key: 'free', features: { 'hr.payroll': feature(false), 'hr.talent_page': feature(false), 'hr.ai': feature(false) } });
 });
@@ -139,9 +139,23 @@ it('leaves payroll off in a new version when the saved plan says so, and off a f
   fireEvent.click(await screen.findByRole('button', { name: 'New version of Pro' }));
   expect((await publish())['hr.payroll'].enabled).toBe(false);
   fireEvent.click(await screen.findByRole('button', { name: 'Publish a new plan' }));
-  fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Free' } });
+  fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Free' } }); fireEvent.click(within(screen.getByRole('group', { name: 'AI features' })).getByRole('checkbox'));
   const features = await publish();
   expect(features['hr.payroll'].enabled).toBe(false); expect(features['hr.ai'].enabled).toBe(false); expect(features['hr.projects'].enabled).toBe(true);
+});
+
+it('puts AI on the free plan only with a monthly limit, starting at 20', async () => {
+  const requests: { method?: string; url?: string; data?: Record<string, unknown> }[] = []; editable(requests);
+  fireEvent.click(await screen.findByRole('button', { name: 'New version of HR Free' }));
+  const ai = within(screen.getByRole('group', { name: 'AI features' })), limit = ai.getByLabelText('AI requests per organization a month (needed on the free plan)');
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'AI on Free' } }); fireEvent.click(ai.getByRole('checkbox')); expect(limit).toHaveValue(20);
+  for (const value of ['', '0']) {
+    fireEvent.change(limit, { target: { value } }); fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' }));
+    expect(ai.getByRole('alert')).toHaveTextContent('needs a monthly limit'); expect(limit).toHaveFocus();
+  }
+  expect(requests.filter(request => request.method === 'post')).toEqual([]);
+  fireEvent.change(limit, { target: { value: '15' } }); fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' }));
+  await waitFor(() => expect(requests.at(-1)?.data).toMatchObject({ plan_key: 'free', features: { 'hr.ai': { enabled: true, included_units: 15, hard_limit: null, unit_amount_minor: 0 } } }));
 });
 
 it('prices payroll for each person paid, without a hard limit, and never on the free plan', async () => {
@@ -161,7 +175,7 @@ it('keeps the payroll price of the saved plan in a new version that never touche
   render(<PlatformBilling identity={identity(['platform.billing.read', 'platform.billing.manage'])} onAuthorizationChanged={() => {}} />);
   const publish = async () => { sent = undefined; fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Reviewed' } }); fireEvent.click(screen.getByRole('button', { name: 'Publish plan version' })); await waitFor(() => expect(sent).toBeDefined()); await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()); return sent!.features['hr.payroll']; };
   fireEvent.click(await screen.findByRole('button', { name: 'New version of Pro' })); expect(await publish()).toEqual(price);
-  fireEvent.click(await screen.findByRole('button', { name: 'Publish a new plan' })); fireEvent.change(screen.getByLabelText('Price per person paid (kobo)'), { target: { value: '500' } }); fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Free' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Publish a new plan' })); fireEvent.change(screen.getByLabelText('Price per person paid (kobo)'), { target: { value: '500' } }); fireEvent.change(screen.getByLabelText('Plan name'), { target: { value: 'Free' } }); fireEvent.click(within(screen.getByRole('group', { name: 'AI features' })).getByRole('checkbox'));
   expect(await publish()).toEqual({ enabled: false, included_units: null, hard_limit: null, unit_amount_minor: 0 });
 });
 

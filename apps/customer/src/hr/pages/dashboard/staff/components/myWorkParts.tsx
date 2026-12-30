@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import { Loader2, MapPin } from "lucide-react";
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
-import { Textarea } from "@stechad/ui/textarea";
 import { cn } from "@stechad/ui/lib/utils";
 import { useAuthContext } from "../../../../../hooks/useAuthContext";
+import WorkSummaryBox from "../../../../components/WorkSummaryBox";
 import { personalBasePath } from "../../../../lib/permissions";
 import { arrivalName, type Clock } from "../myWork";
 
@@ -30,7 +30,7 @@ export function ClockOut({ clock }: { clock: Clock }) {
   const [text, setText] = useState("");
   return <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void clock.clockOut(text); }}>
     <label className="block text-sm font-medium" htmlFor="work-summary">What did you complete today?</label>
-    <Textarea id="work-summary" rows={3} value={text} disabled={clock.busy} onChange={(event) => setText(event.target.value)} placeholder="Needed before you clock out" />
+    <WorkSummaryBox id="work-summary" rows={3} value={text} disabled={clock.busy} onChange={setText} placeholder="Needed before you clock out" />
     <div className="flex justify-end"><Button type="submit" disabled={clock.busy || !text.trim()} className="bg-primary text-white hover:bg-primary/90">{clock.busy && <Busy />}Clock out</Button></div>
   </form>;
 }
