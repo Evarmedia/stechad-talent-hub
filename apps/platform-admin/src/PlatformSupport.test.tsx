@@ -10,12 +10,14 @@ const organizationId = '11111111-2222-4333-8444-555555555555';
 const grant = (status: SupportGrant['status']): SupportGrant => ({ grant_id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', organization_id: organizationId, reason: 'Ticket 42: payroll export', duration_minutes: 30, status, requested_at: '2026-12-11T10:00:00Z', decided_at: null, expires_at: '2026-12-11T10:30:00Z', ended_at: null, organization: { organization_id: organizationId, name: 'Acme', slug: 'acme' } });
 
 it('shows grants read-only to support viewers', async () => {
+  window.history.replaceState({}, '', `/platform-admin.html?view=support&organization=${organizationId}`); // They may not look organizations up.
   api.setToken('support-viewer');
   api.api.defaults.adapter = async config => { expect(config.url).toBe('/platform/support-access'); return ok(config, { grants: [grant('active')] }); };
   render(<PlatformSupport identity={identity(['platform.support.read'])} onAuthorizationChanged={() => {}} />);
   expect(await screen.findByRole('heading', { name: 'Acme · active' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Request access' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'People' })).not.toBeInTheDocument();
+  window.history.replaceState({}, '', '/platform-admin.html');
 });
 
 it('validates and sends a request with a reason, then reads an approved resource', async () => {

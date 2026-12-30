@@ -13,19 +13,20 @@ export async function findOrganizations(text: string): Promise<OrganizationOptio
   return response.data.organizations;
 }
 
-// The chosen organization lives in ?organization=<id> so a refresh or a shared link reopens it.
-export function useOrganizationParam(onAuthorizationChanged: () => void) {
+// The chosen organization lives in ?organization=<id> so a refresh or a shared link reopens it. Not `enabled`: someone who may see
+// the page but no organization on it.
+export function useOrganizationParam(onAuthorizationChanged: () => void, enabled = true) {
   const [organization, setOrganization] = useState<OrganizationOption | null>(null);
-  const [resolving, setResolving] = useState(() => UUID.test(new URLSearchParams(window.location.search).get(PARAM) || ''));
+  const [resolving, setResolving] = useState(() => enabled && UUID.test(new URLSearchParams(window.location.search).get(PARAM) || ''));
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get(PARAM) || '';
-    if (!UUID.test(id)) return;
+    if (!enabled || !UUID.test(id)) return;
     let live = true;
     void findOrganizations(id).then(rows => { if (live) setOrganization(rows[0] || null); })
       .catch(cause => { if (live && isAuthorizationChange(cause)) onAuthorizationChanged(); })
       .finally(() => { if (live) setResolving(false); });
     return () => { live = false; };
-  }, [onAuthorizationChanged]);
+  }, [onAuthorizationChanged, enabled]);
   const choose = (next: OrganizationOption | null) => {
     const url = new URL(window.location.href);
     if (next) url.searchParams.set(PARAM, next.organization_id); else url.searchParams.delete(PARAM);

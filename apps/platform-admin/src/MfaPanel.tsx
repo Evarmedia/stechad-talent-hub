@@ -48,7 +48,7 @@ export default function MfaPanel({ identity, onVerified, replacement = false, re
     document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
   };
   return <Card className="mx-auto max-w-xl"><CardHeader><CardTitle>{recoveryCodes.length ? 'Save recovery codes' : setup ? 'Set up platform MFA' : 'Verify platform access'}</CardTitle></CardHeader><CardContent className="space-y-4">
-    <p className="text-sm text-muted-foreground">{recoveryCodes.length ? 'Keep these one-use codes somewhere safe. They are shown only now. Losing your authenticator and these codes can lock you out.' : 'Use an authenticator app to protect internal administration. Verification lasts 15 minutes for this signed-in session.'}</p>
+    <p className="text-sm text-muted-foreground">{recoveryCodes.length ? 'Keep these one-use codes somewhere safe. They are shown only now. Losing your authenticator and these codes can lock you out.' : 'Use an authenticator app to protect internal administration. Verification lasts 30 minutes for this signed-in session.'}</p>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {expired && <p role="alert">Setup expired. Start a new setup.</p>}
     {recoveryCodes.length > 0 ? <><SecretField id="recovery-codes" label="Recovery codes" value={recoveryCodes.join('  ')} readOnly /><div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={downloadRecoveryCodes}>Download as .txt</Button><Button onClick={() => { setRecoveryCodes([]); onVerified(); }}>I have saved my recovery codes</Button></div></> : <>

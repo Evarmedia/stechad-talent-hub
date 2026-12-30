@@ -83,3 +83,21 @@ it('shows no triage button to read-only staff', async () => {
   await screen.findByRole('heading', { name: 'Example Ltd · Demo' });
   expect(screen.queryByRole('button', { name: 'Triage with AI' })).not.toBeInTheDocument();
 });
+
+it('lets a super admin copy new request emails to more addresses', async () => {
+  api.setToken('boss'); const saved: unknown[] = []; let copy_to = ['ola@example.test'];
+  api.api.defaults.adapter = async config => {
+    if (config.url !== '/platform/sales/settings') return ok(config, { requests: [], total: 0, counts: {} });
+    if (config.method === 'put') { const body = JSON.parse(config.data); saved.push(body); copy_to = body.copy_to; }
+    return ok(config, { main_address: 'sales@example.test', copy_to, max: 10, updated_at: '2026-12-30T10:00:00.000Z' });
+  };
+  render(<PlatformSales identity={identity(['platform.sales.read', 'platform.sales.settings'])} onAuthorizationChanged={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Change copies' }));
+  const dialog = screen.getByRole('alertdialog');
+  expect(within(dialog).getByLabelText('Email addresses')).toHaveValue('ola@example.test');
+  fireEvent.change(within(dialog).getByLabelText('Email addresses'), { target: { value: 'ola@example.test\n ben@example.test, ' } });
+  fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Ben joined sales' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save copies' }));
+  await waitFor(() => expect(saved).toEqual([{ copy_to: ['ola@example.test', 'ben@example.test'], updated_at: '2026-12-30T10:00:00.000Z', reason: 'Ben joined sales' }]));
+  expect(await screen.findByText(/with a copy to ola@example.test, ben@example.test/)).toBeInTheDocument();
+});

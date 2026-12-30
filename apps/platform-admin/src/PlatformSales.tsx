@@ -9,6 +9,7 @@ import { notify } from '@stechad/ui/sonner';
 import { isAuthorizationChange } from './authorizationChange';
 import type { PlatformIdentity } from './PlatformApp';
 import DemoTriage from './DemoTriage';
+import SalesCopies from './SalesCopies';
 
 // Demo and sales requests sent from the public marketing sites.
 export type DemoRequest = {
@@ -66,6 +67,7 @@ export default function PlatformSales({ identity, onAuthorizationChanged }: { id
   }, [status, query, reload, onAuthorizationChanged]);
   return <Card><CardHeader><h1 tabIndex={-1} className="text-2xl font-semibold">Demo requests</h1></CardHeader><CardContent className="space-y-6">
     <p className="text-sm text-muted-foreground">Requests from the public website. Reply within one working day, then mark the request as contacted. Personal details are removed a year after a request is closed.</p>
+    {identity.permissions.includes('platform.sales.settings') && <SalesCopies onAuthorizationChanged={onAuthorizationChanged} />}
     <div className="flex flex-wrap items-end gap-3">
       <div role="radiogroup" aria-label="Status" className="flex flex-wrap gap-2">{[...statuses, ['', 'All'] as const].map(([key, label]) => <Button key={key || 'all'} type="button" role="radio" aria-checked={status === key} size="sm" variant={status === key ? 'default' : 'outline'} onClick={() => setStatus(key)}>{label}{key && counts[key] !== undefined ? ` (${counts[key]})` : ''}</Button>)}</div>
       <form noValidate className="flex min-w-0 flex-1 items-end gap-2" onSubmit={event => { event.preventDefault(); setQuery(search.trim()); }}>
