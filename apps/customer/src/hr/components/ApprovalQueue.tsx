@@ -79,7 +79,7 @@ export default function ApprovalQueue() {
                         }
                         onClick={() => review(item, action)}
                       >
-                        {approvalLabel(action)}
+                        {approvalLabel(action, item)}
                       </Button>
                     ))}
                   </TableCell>

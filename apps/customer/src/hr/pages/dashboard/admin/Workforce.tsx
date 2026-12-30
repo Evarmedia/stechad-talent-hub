@@ -40,7 +40,7 @@ type Department = { department_id: string; name: string; code?: string; descript
 type PermissionRow = { id: string; key: string; name: string } & Record<string, unknown>;
 type Approval = {
   id: string; type: string; item: string; owner: string; status: string;
-  receipt_url?: string; receiptUrl?: string; url?: string; receipt?: { url?: string } | null;
+  receipt_url?: string; receipt_name?: string | null; receiptUrl?: string; url?: string; receipt?: { url?: string } | null;
   description?: string; notes?: string; note?: string; details?: string; meta?: Notes | null; payload?: Notes | null;
 };
 type Holiday = { holiday_id: string; name: string; date: string; type?: string; region?: string };
@@ -421,7 +421,7 @@ const AdminWorkforce = () => {
                   <TableCell>{receiptUrl ? <a href={receiptUrl} target="_blank" rel="noreferrer" className="text-sm text-primary underline">View receipt</a> : "—"}</TableCell>
                   <TableCell>{info ? <p className="text-sm text-muted-foreground">{info}</p> : "—"}</TableCell>
                   <TableCell className="space-x-2">
-                    {nextActions(item).map((action) => <Button key={action} size="sm" variant={action === "rejected" || action === "disputed" ? "destructive" : "default"} disabled={!can(user, approvalPermission(item.type, action))} onClick={() => reviewApproval(item, action)}>{approvalLabel(action)}</Button>)}
+                    {nextActions(item).map((action) => <Button key={action} size="sm" variant={action === "rejected" || action === "disputed" ? "destructive" : "default"} disabled={!can(user, approvalPermission(item.type, action))} onClick={() => reviewApproval(item, action)}>{approvalLabel(action, item)}</Button>)}
                   </TableCell>
                 </TableRow>
               );
@@ -496,6 +496,7 @@ const AdminWorkforce = () => {
       <ReviewActionDialog
         open={Boolean(approvalDialog)}
         action={approvalDialog?.action || ""}
+        actionLabel={approvalLabel(approvalDialog?.action || "review", approvalDialog?.item)}
         requestLabel={approvalDialog ? `${approvalDialog.item.owner}: ${approvalDialog.item.item}` : ""}
         notes={reviewNotes}
         busy={busy}

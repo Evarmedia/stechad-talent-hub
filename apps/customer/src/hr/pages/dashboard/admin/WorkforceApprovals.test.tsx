@@ -8,13 +8,13 @@ vi.mock("@stechad/platform-client/apiService", () => ({ default: { get: state.ge
 const row = (id: string, type: string, status: string) => ({ id, type, status, item: `${id} request`, owner: "Ada Obi" });
 beforeEach(() => {
   vi.clearAllMocks(); state.put.mockResolvedValue({ success: true });
-  state.disputed = []; state.get.mockImplementation(async (path: string) => path === "staff/approvals/disputed" ? { data: state.disputed } : { data: { approvalsQueue: [row("leave", "leave", "Pending"), row("claim", "expense", "Pending"), row("receipt", "expense", "Approved – receipt verification"), row("new", "invoice", "Pending"), row("approved", "invoice", "Approved"), row("older", "invoice", "Accounts Approved")] } });
+  state.disputed = []; state.get.mockImplementation(async (path: string) => path === "staff/approvals/disputed" ? { data: state.disputed } : { data: { approvalsQueue: [row("leave", "leave", "Pending"), row("claim", "expense", "Pending"), { ...row("receipt", "expense", "Approved – receipt verification"), receipt_name: "taxi.pdf" }, row("bare", "expense", "Approved – receipt verification"), row("new", "invoice", "Pending"), row("approved", "invoice", "Approved"), row("older", "invoice", "Accounts Approved")] } });
 });
 it("offers each request only what its step allows, with one approval for an invoice, and marks it paid", async () => {
   render(<MemoryRouter initialEntries={["/admin/workforce?tab=approvals"]}><AdminWorkforce /></MemoryRouter>);
   const buttons = (name: string) => within(screen.getByText(`${name} request`).closest("tr")!).getAllByRole("button").map((button) => button.textContent);
   await screen.findByText("leave request");
-  expect(["leave", "claim", "receipt", "new", "approved", "older"].map(buttons)).toEqual([["Approve", "Reject"], ["Approve", "Reject"], ["Verify receipt"], ["Approve", "Dispute"], ["Mark as paid", "Dispute"], ["Mark as paid"]]);
+  expect(["leave", "claim", "receipt", "bare", "new", "approved", "older"].map(buttons)).toEqual([["Approve", "Reject"], ["Approve", "Reject"], ["Verify receipt"], ["Verify claim"], ["Approve", "Dispute"], ["Mark as paid", "Dispute"], ["Mark as paid"]]);
   expect(screen.queryByRole("tab", { name: "Zoho" })).not.toBeInTheDocument();
   fireEvent.click(within(screen.getByText("approved request").closest("tr")!).getByRole("button", { name: "Mark as paid" }));
   const dialog = await screen.findByRole("dialog", { name: "Mark as paid" });

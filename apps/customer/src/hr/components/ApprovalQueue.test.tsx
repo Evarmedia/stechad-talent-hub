@@ -23,6 +23,15 @@ it("renders only rows and actions matching current permissions", async () => {
   await screen.findByRole("button", { name: "Verify receipt" });
   expect(screen.queryByText("Annual leave")).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
 });
+it("asks to verify the claim, not a receipt, when none was attached", async () => {
+  state.get.mockResolvedValue({ data: [{ ...expense, receipt_url: null, receipt_name: null }, { ...expense, id: "expense-2", owner: "Bola", receipt_url: null, receipt_name: "taxi.pdf" }] });
+  render(<ApprovalQueue />);
+  fireEvent.click(await screen.findByRole("button", { name: "Verify claim" }));
+  const dialog = screen.getByRole("dialog", { name: "Verify claim request" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Verify claim" }));
+  await waitFor(() => expect(state.put).toHaveBeenCalledWith("staff/approvals/expense", "expense-1", { action: "receipt_verified", notes: "" }));
+  expect(screen.getByRole("button", { name: "Verify receipt", hidden: true })).toBeInTheDocument(); // it has a receipt whose link could not be made
+});
 it("closes an open review when its permission is revoked and reloads the remaining queue", async () => {
   const view = render(<ApprovalQueue />); await screen.findByText("Annual leave");
   fireEvent.click(screen.getByRole("button", { name: "Approve" })); expect(screen.getByRole("dialog")).toBeInTheDocument();

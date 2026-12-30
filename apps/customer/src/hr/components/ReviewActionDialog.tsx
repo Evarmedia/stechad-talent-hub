@@ -13,6 +13,7 @@ import { Textarea } from "@stechad/ui/textarea";
 interface ReviewActionDialogProps {
   open: boolean;
   action: string;
+  actionLabel: string;
   requestLabel?: string;
   notes: string;
   busy?: boolean;
@@ -21,22 +22,10 @@ interface ReviewActionDialogProps {
   onConfirm: () => void | Promise<void>;
 }
 
-const actionLabels: Record<string, string> = {
-  approved: "Approve",
-  rejected: "Reject",
-  disputed: "Dispute",
-  receipt_verified: "Verify receipt",
-  paid: "Mark as paid",
-};
-
-const formatAction = (action: string) => actionLabels[action] || action
-  .split("_")
-  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-  .join(" ");
-
 const ReviewActionDialog = ({
   open,
   action,
+  actionLabel,
   requestLabel,
   notes,
   busy = false,
@@ -45,7 +34,6 @@ const ReviewActionDialog = ({
   onConfirm,
 }: ReviewActionDialogProps) => {
   const destructive = action === "rejected" || action === "disputed";
-  const actionLabel = formatAction(action || "review");
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !busy && onOpenChange(nextOpen)}>
