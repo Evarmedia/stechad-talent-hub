@@ -57,9 +57,9 @@ it("keeps new-account acceptance and offers sign-in with the full invitation ret
 it("returns from existing-account sign-in with the invitation bearer intact", async () => {
   show();
   fireEvent.click(await screen.findByRole("link", { name: "Sign in to accept invitation" }));
-  fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "sam@example.test" } });
-  fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "Existing123!" } });
-  fireEvent.click(screen.getByRole("button", { name: "Login" }));
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@example.test" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Existing123!" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   fireEvent.click(await screen.findByRole("button", { name: "Accept invitation" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: "Joined organization" })).toBeInTheDocument());
   expect(acceptanceUrl).toBe(`/auth/accept-invite/${token}`);

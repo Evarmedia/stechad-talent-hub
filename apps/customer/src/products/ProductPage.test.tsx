@@ -490,13 +490,13 @@ it("returns a signed-out product deep link to that product after sign-in", async
   };
   render(<App />);
   fireEvent.change(
-    await screen.findByRole("textbox", { name: "Email address" }),
+    await screen.findByRole("textbox", { name: "Email" }),
     { target: { value: "owner@example.test" } },
   );
-  fireEvent.change(screen.getByPlaceholderText("Password"), {
+  fireEvent.change(screen.getByLabelText("Password"), {
     target: { value: "valid-password" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Login" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(await screen.findByRole("heading", { name: "HR" })).toBeInTheDocument();
   expect(window.location.pathname + window.location.search).toBe(
     "/organization/products/hr/access?source=direct",
