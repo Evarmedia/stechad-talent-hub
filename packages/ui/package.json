@@ -60,6 +60,7 @@
     "./TypedConfirmDialog": "./src/TypedConfirmDialog.tsx",
     "./CodeConfirmDialog": "./src/CodeConfirmDialog.tsx",
     "./LoadingScreen": "./src/LoadingScreen.tsx",
+    "./HolidayCalendar": "./src/HolidayCalendar.tsx",
     "./SecretField": "./src/SecretField.tsx",
     "./PasswordInput": "./src/PasswordInput.tsx",
     "./assets/stechad.png": "./src/assets/stechad.png",

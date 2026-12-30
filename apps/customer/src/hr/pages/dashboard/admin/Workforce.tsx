@@ -2,7 +2,7 @@ import EmploymentEditor, { type EmploymentPerson } from "../../../components/Emp
 import { Link, useSearchParams } from "react-router-dom";
 import { can, approvalPermission } from "../../../lib/permissions";
 import { approvalLabel } from "../../../hooks/useApprovals";
-import DisputedInvoices from "../../../components/DisputedInvoices"; import { onWorkforceChange } from "../../../lib/workforceChanged";
+import HolidaysTab from "./components/HolidaysTab"; import type { Holiday } from "../staff/myWork"; import DisputedInvoices from "../../../components/DisputedInvoices"; import { onWorkforceChange } from "../../../lib/workforceChanged";
 import ReviewActionDialog from "../../../components/ReviewActionDialog"; import HRRolePermissionMatrix from "../../../../products/HRRolePermissionMatrix";
 import ServerDataState from "../../../../components/ServerDataState";
 import { Badge } from "@stechad/ui/badge";
@@ -26,7 +26,6 @@ import { useEffect, useState } from "react";
 
 const emptyInvite = { first_name: "", last_name: "", email: "", department_id: "", job_title: "", role: "staff" };
 const emptyDepartment = { name: "", code: "", description: "", location: "", manager_user_id: "" };
-const emptyHoliday = { name: "", date: "", type: "Public holiday", region: "" };
 const createCriterion = (): Criterion => ({ id: globalThis.crypto?.randomUUID?.() || `criterion-${Date.now()}-${Math.random()}`, title: "" });
 const createEmptyKpi = () => ({ assigned_to_user_id: "", title: "", description: "", review_cycle: "Monthly", criteria: [createCriterion()] });
 
@@ -43,7 +42,6 @@ type Approval = {
   receipt_url?: string; receipt_name?: string | null; receiptUrl?: string; url?: string; receipt?: { url?: string } | null;
   description?: string; notes?: string; note?: string; details?: string; meta?: Notes | null; payload?: Notes | null;
 };
-type Holiday = { holiday_id: string; name: string; date: string; type?: string; region?: string };
 type Criterion = { id: string; title: string };
 type CriterionScore = { criterionId: string; score: number };
 type KpiAppraisal = { id: string; periodLabel?: string; overallScore?: number; notes?: string; criteriaScores?: CriterionScore[] };
@@ -76,7 +74,6 @@ const AdminWorkforce = () => {
   const [invite, setInvite] = useState(emptyInvite);
   const [inviteOpen, setInviteOpen] = useState(() => params.has("invite") && can(user, "manage_staff")); // the dashboard's Invite member
   useEffect(() => { if (params.has("invite")) setParams({}, { replace: true }); }, [params, setParams]);
-  const [holiday, setHoliday] = useState(emptyHoliday);
   const [department, setDepartment] = useState(emptyDepartment);
   const [kpi, setKpi] = useState(createEmptyKpi);
   const [editingKpiId, setEditingKpiId] = useState<string | null>(null);
@@ -198,12 +195,6 @@ const AdminWorkforce = () => {
     );
     if (saved) setApprovalDialog(null);
     if (saved && approvalDialog.action === "disputed") setDisputes((count) => count + 1);
-  };
-
-  const handleHoliday = async (event: React.FormEvent) => {
-    event.preventDefault();
-    await mutate(() => apiService.post("admin/holidays", holiday), "Holiday added and everyone notified");
-    setHoliday(emptyHoliday);
   };
 
   const handleKpi = async (event: React.FormEvent) => {
@@ -430,10 +421,7 @@ const AdminWorkforce = () => {
           {!approvals.length && <p className="py-8 text-center text-muted-foreground">There are no open approvals.</p>}
         </CardContent></Card><DisputedInvoices key={disputes} /></TabsContent>
 
-        <TabsContent value="holidays"><div className="grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-6">
-          <Card><CardHeader><CardTitle>Company holiday calendar</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Date</TableHead><TableHead>Scope</TableHead><TableHead /></TableRow></TableHeader><TableBody>{holidays.map((item) => <TableRow key={item.holiday_id}><TableCell>{item.name}</TableCell><TableCell>{item.date}</TableCell><TableCell>{item.region || item.type}</TableCell><TableCell><Button size="sm" variant="destructive" onClick={() => mutate(() => apiService.delete("admin/holidays", item.holiday_id), "Holiday deleted")}>Delete</Button></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
-          <Card><CardHeader><CardTitle>Add holiday</CardTitle></CardHeader><CardContent><form onSubmit={handleHoliday} className="space-y-3"><Input required placeholder="Holiday name" value={holiday.name} onChange={(e) => setHoliday((p) => ({ ...p, name: e.target.value }))} /><Input required type="date" value={holiday.date} onChange={(e) => setHoliday((p) => ({ ...p, date: e.target.value }))} /><select value={holiday.type} onChange={(e) => setHoliday((p) => ({ ...p, type: e.target.value }))} className="w-full rounded-md border px-3 py-2 text-sm"><option>Public holiday</option><option>Regional</option><option>Optional</option></select><Input placeholder="Region (optional)" value={holiday.region} onChange={(e) => setHoliday((p) => ({ ...p, region: e.target.value }))} /><Button className="w-full" disabled={busy}>Save and notify everyone</Button></form></CardContent></Card>
-        </div></TabsContent>
+        <TabsContent value="holidays"><HolidaysTab holidays={holidays} onChanged={loadWorkforce} /></TabsContent>
 
         {can(user, "manage_kpis") && <TabsContent value="kpis"><div className="grid grid-cols-1 xl:grid-cols-[1.25fr_0.75fr] gap-6">
           <Card><CardHeader><CardTitle>KPI and appraisal assignments</CardTitle></CardHeader><CardContent className="space-y-4">

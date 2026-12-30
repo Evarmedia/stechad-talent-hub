@@ -10,7 +10,7 @@ import { monthName } from "../../../lib/payMonths";
 import { LoadError } from "../admin/components/overviewParts";
 import { lagosDay, shortDate } from "../admin/overview";
 import { Arrival, ClockIn, ClockOut, Place, State } from "./components/myWorkParts";
-import { addDays, arrivalName, clockTime, headline, isWeekend, leaveOn, longDate, range, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Holiday, type Leave } from "./myWork";
+import { addDays, arrivalName, clockTime, headline, holidayScope, isWeekend, leaveOn, longDate, range, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Holiday, type Leave } from "./myWork";
 
 type Month = { month: string; today: string; first: string | null; summary: AttendanceSummary; entries: Entry[]; holidays: Holiday[]; leave: Leave[]; workday: { start: string; lateAfterMinutes: number } };
 
@@ -30,7 +30,7 @@ export default function AttendancePage() {
   const open = (date: string) => setChosen(date === today ? null : date);
   const move = (by: number) => { const next = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1 + by, 1)).toISOString().slice(0, 7); open(next === thisMonth ? today : `${next}-01`); };
   const on = (date: string) => ({ entry: entries.find((each) => each.date === date), holiday: data.holidays.find((each) => each.date === date), leave: leaveOn(data.leave, date) });
-  const { entry, holiday, leave } = on(day), dueToday = !isWeekend(today) && !data.holidays.some((each) => each.date === today);
+  const { entry, holiday, leave } = on(day), dueToday = !isWeekend(today) && !data.holidays.some((each) => each.date === today && !holidayScope(each));
   const coming = [...data.holidays.filter((each) => each.date >= today).map((each) => ({ name: each.name, start: each.date, end: each.date })), ...data.leave.filter((each) => each.endDate >= today).map((each) => ({ name: `${each.type}${each.status === "Pending" ? ", waiting" : ""}`, start: each.startDate, end: each.endDate }))].sort((a, b) => a.start.localeCompare(b.start)).slice(0, 4);
 
   const side = "bg-muted/40 p-5 md:p-6 xl:border-l";
@@ -41,7 +41,7 @@ export default function AttendancePage() {
     <Card className="overflow-hidden"><div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 p-4 md:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
-          <div><h2 className="text-lg font-semibold" aria-live="polite">{monthName(month)}</h2>{month === thisMonth && <p className="mt-0.5 text-sm text-text-muted"><span className="font-medium text-foreground">{summary.attendanceRate}%</span> attendance, {summary.daysLogged} of {summary.expectedDays} working days so far{late > 0 && `, ${late} late`}</p>}</div>
+          <div><h2 className="text-lg font-semibold" aria-live="polite">{monthName(month)}</h2>{month === thisMonth && !summary.expectedDays && <p className="mt-0.5 text-sm text-text-muted">No working days yet this month</p>}{month === thisMonth && summary.expectedDays > 0 && <p className="mt-0.5 text-sm text-text-muted"><span className="font-medium text-foreground">{summary.attendanceRate}%</span> attendance, {summary.daysLogged} of {summary.expectedDays} working days so far{late > 0 && `, ${late} late`}</p>}</div>
           <div className="flex gap-1">{!isToday && <Button size="sm" variant="ghost" className="h-10" onClick={() => open(today)}>Today</Button>}<Button size="icon" variant="ghost" aria-label="Previous month" disabled={month <= started.slice(0, 7)} onClick={() => move(-1)}><ChevronLeft className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label="Next month" onClick={() => move(1)}><ChevronRight className="h-4 w-4" /></Button></div>
         </div>
         {!ready && page.error && <div className="mb-4"><LoadError message={page.error} onRetry={page.reload} /></div>}
