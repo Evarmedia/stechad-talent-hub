@@ -23,7 +23,7 @@ const PublicLayout: React.FC = () => {
               <Link to="/workspace" className="flex min-h-11 items-center font-medium text-primary hover:underline">Go to workspace</Link>
               <button type="button" onClick={() => void logout()} className="min-h-11 border-0 bg-transparent p-0 font-medium text-text-main shadow-none hover:underline">Sign out</button>
             </> : <>
-              <Link to="/talent-signup" className="flex min-h-11 items-center font-medium text-primary hover:underline">Talent Signup</Link>
+              <Link to="/talent-signup" className="flex min-h-11 items-center font-medium text-primary hover:underline">Join as talent</Link>
               <Link to="/login" className="flex min-h-11 items-center font-medium text-text-main hover:underline">Login</Link>
             </>}
           </nav>

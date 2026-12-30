@@ -147,7 +147,7 @@ const TalentSignup = () => {
               type="button"
               className="flex items-center px-4 py-2 border border-border rounded-md text-sm font-semibold hover:bg-muted cursor-pointer"
               disabled={authLoading}
-              onClick={googleLogin}
+              onClick={() => void googleLogin('/workspace', '/google-auth')}
             >
               <img src="https://img.icons8.com/external-those-icons-flat-those-icons/96/external-Google-logos-and-brands-those-icons-flat-those-icons.png" alt="Google" className="w-5 h-5 mr-2" />
               Google

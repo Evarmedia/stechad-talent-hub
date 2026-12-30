@@ -11,7 +11,7 @@ export function takeGoogleDestination() {
   return customerDestination(value);
 }
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-// /google-auth/account is business sign-up: a new Google identity joins no talent pool.
+// Only /google-auth (talent sign-up) adds a new Google identity to STECHAD's talent pool.
 export async function googleSignInUrl(returnTo: '/google-auth' | '/google-auth/account' | '/platform-admin.html' = '/google-auth', destination = '/workspace') {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));

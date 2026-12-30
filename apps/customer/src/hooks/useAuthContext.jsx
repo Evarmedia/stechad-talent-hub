@@ -97,8 +97,9 @@ export const AuthProvider = ({ children }) => {
   // --------------------------
   // GOOGLE LOGIN (REDIRECT FLOW)
   // --------------------------
-  const googleLogin = async (destination = '/workspace') => {
-    window.location.assign(await googleSignInUrl('/google-auth', destination));
+  // Only the talent sign-up passes '/google-auth', which adds a new person to STECHAD's talent pool.
+  const googleLogin = async (destination = '/workspace', returnTo = '/google-auth/account') => {
+    window.location.assign(await googleSignInUrl(returnTo, destination));
   };
 
   const updateUser = useCallback((updatedUser) => {
