@@ -40,7 +40,7 @@ it("sends a code, changes the password and returns to sign-in", async () => {
   expect(sent.map((call) => call.url)).toEqual(["auth/send-otp"]);
   type("Confirm new password", "secret-pass"); press("Change password");
   expect(await screen.findByRole("heading", { name: "Sign in page" })).toBeInTheDocument();
-  expect(sent.map((call) => call.body)).toEqual([{ email: "ada@example.test", purpose: "password_reset" }, { otp: "123456", new_password: "secret-pass", confirm_password: "secret-pass" }]);
+  expect(sent.map((call) => call.body)).toEqual([{ email: "ada@example.test", purpose: "password_reset" }, { email: "ada@example.test", otp: "123456", new_password: "secret-pass", confirm_password: "secret-pass" }]);
 });
 
 it("shows a refused code and goes back for a new one with the email filled in", async () => {
@@ -52,6 +52,11 @@ it("shows a refused code and goes back for a new one with the email filled in", 
   expect(await screen.findByRole("alert")).toHaveTextContent("Invalid or expired OTP");
   fireEvent.click(screen.getByRole("link", { name: "Send a new code" }));
   expect(await screen.findByLabelText("Email")).toHaveValue("ada@example.test");
+});
+
+it("starts at the email step when opened without one", async () => {
+  show("/reset-password");
+  expect(await screen.findByRole("heading", { name: "Reset your password" })).toBeInTheDocument();
 });
 
 it("stays on the email step when the code can't be sent", async () => {

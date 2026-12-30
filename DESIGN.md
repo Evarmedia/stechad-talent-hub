@@ -403,7 +403,7 @@ Expense claims can be in different currencies, so totals are shown per currency 
 - **Order:** email form first, then "or", then Continue with Google with its terms note (`GoogleSignIn`). "Forgot password?" sits beside the Password label.
 - **Fields** use `AuthField`: a visible label, 44px height, and the hint or the error under the field. Submitting shows every problem at once and moves focus to the first. Server errors show above the button as an alert.
 - **Sign-up has one password field.** The eye button is the check, as on talent pages. Resetting and changing a password still ask twice.
-- **Resetting a password:** `/forgot-password` asks for the email, then `/reset-password` names that address and asks for the code and the new password twice, in one form. "Send a new code" goes back with the email filled in. There is no separate code page.
+- **Resetting a password:** `/forgot-password` asks for the email, then `/reset-password` names that address and asks for the code and the new password twice, in one form. "Send a new code" goes back with the email filled in, and opening `/reset-password` without an email starts at `/forgot-password`. There is no separate code page.
 - **Wording:** "Sign in", never "Login" or "Log in".
 - Screenshots: `docs/organizations/sign-in*.png`, `sign-up*.png`, `sign-up-verify.png`, `sign-up-company.png`, `password-*.png`.
 

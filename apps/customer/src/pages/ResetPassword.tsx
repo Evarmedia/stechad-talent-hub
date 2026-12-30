@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@stechad/ui/button";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import AuthField from "../components/AuthField";
@@ -27,7 +27,7 @@ const ResetPassword = () => {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    const payload = { ...form, otp: form.otp.trim() };
+    const payload = { ...form, email, otp: form.otp.trim() };
     const found = {
       otp: /^\d{6}$/.test(payload.otp) ? "" : "Enter the 6-digit code from your email",
       new_password: passwordError(form.new_password),
@@ -47,7 +47,9 @@ const ResetPassword = () => {
     }
   };
 
-  return <SplitScreen title="Choose a new password" lead={`Enter the 6-digit code we sent to ${email || "your email"}. It works for 10 minutes.`}>
+  // The server checks the code against the email, so a visit that skipped that step starts there.
+  if (!email) return <Navigate to="/forgot-password" replace />;
+  return <SplitScreen title="Choose a new password" lead={`Enter the 6-digit code we sent to ${email}. It works for 10 minutes.`}>
     <form noValidate className="space-y-5" onSubmit={handleSubmit}>
       <AuthField label="Verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus {...field("otp")} />
       <AuthField label="New password" type="password" autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters, and different from your current password`} {...field("new_password")} />
