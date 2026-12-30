@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import HolidayCalendar from './HolidayCalendar';
 
 const holidays = [
@@ -28,4 +28,12 @@ it('moves only between years that have something, and says when there is nothing
   expect(screen.getByRole('heading', { name: '1 holiday in 2026' })).toBeInTheDocument(); expect(day('Previous year')).toBeDisabled();
   rerender(<HolidayCalendar today="2026-12-30" holidays={[]} />);
   expect(screen.getByText('No holidays coming up')).toBeInTheDocument(); expect(screen.getByText('No holidays in 2026.')).toBeInTheDocument();
+});
+it('starts the phone strip at the next holiday again after folding', () => {
+  // jsdom has no layout: every month is 100 wide.
+  const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return this.parentElement?.getAttribute('role') === 'group' ? [...this.parentElement.children].indexOf(this) * 100 : 0; });
+  render(<HolidayCalendar collapsible today="2027-01-02" holidays={holidays} />); const strip = () => screen.getByRole('group');
+  expect(strip().scrollLeft).toBe(200); // March
+  fireEvent.click(day('Holiday calendar')); expect(screen.queryByRole('group')).not.toBeInTheDocument();
+  fireEvent.click(day('Holiday calendar')); expect(strip().scrollLeft).toBe(200); left.mockRestore();
 });
