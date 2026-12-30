@@ -396,15 +396,16 @@ Expense claims can be in different currencies, so totals are shown per currency 
 
 ## Sign-in and business sign-up screens
 
-`/login` and `/get-started` share `apps/customer/src/components/SplitScreen.tsx` and sit outside `PublicLayout`. Chosen on 2026-12-30 from three prototypes (local branch `prototype/auth-pages`).
+`/login`, `/get-started`, `/forgot-password` and `/reset-password` share `apps/customer/src/components/SplitScreen.tsx` and sit outside `PublicLayout`. Chosen on 2026-12-30 from three prototypes (local branch `prototype/auth-pages`).
 
 - **Left half:** the brand and one account link ("New here? Create an account", "Have an account? Sign in", or "Go to workspace · Sign out" when signed in), then the form in a 25rem column, then "Looking for work? Join as talent" when signed out.
-- **Right half, from 1024px:** solid burgundy. Sign-in, and adding or joining an organization, show "One place for your team." with the six parts of HR. Creating an account, confirming the email and naming the company show "Ready in three steps." with the current step filled and finished steps ticked. Narrower screens show the form only.
+- **Right half, from 1024px:** solid burgundy. Sign-in, resetting a password, and adding or joining an organization show "One place for your team." with the six parts of HR. Creating an account, confirming the email and naming the company show "Ready in three steps." with the current step filled and finished steps ticked. Narrower screens show the form only.
 - **Order:** email form first, then "or", then Continue with Google with its terms note (`GoogleSignIn`). "Forgot password?" sits beside the Password label.
 - **Fields** use `AuthField`: a visible label, 44px height, and the hint or the error under the field. Submitting shows every problem at once and moves focus to the first. Server errors show above the button as an alert.
 - **Sign-up has one password field.** The eye button is the check, as on talent pages. Resetting and changing a password still ask twice.
+- **Resetting a password:** `/forgot-password` asks for the email, then `/reset-password` names that address and asks for the code and the new password twice, in one form. "Send a new code" goes back with the email filled in. There is no separate code page.
 - **Wording:** "Sign in", never "Login" or "Log in".
-- Screenshots: `docs/organizations/sign-in*.png`, `sign-up*.png`, `sign-up-verify.png`, `sign-up-company.png`.
+- Screenshots: `docs/organizations/sign-in*.png`, `sign-up*.png`, `sign-up-verify.png`, `sign-up-company.png`, `password-*.png`.
 
 ## Creating the organization during sign-up
 

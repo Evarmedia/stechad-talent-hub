@@ -21,7 +21,6 @@ import Index from "./pages/Index";
 import GetStarted from "./pages/GetStarted";
 import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
-import VerifyOTP from "./pages/VerifyOTP";
 import { lazy, Suspense } from "react";
 import InstallPrompt from "./pwa/InstallPrompt";
 
@@ -50,11 +49,10 @@ const App = () => (
                   <Route path="/talent/:slug/jobs/:jobId" element={<TalentJobScreen />} />
                   <Route path="/get-started" element={<GetStarted />} />
                   <Route path="/login" element={<Login />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
                   <Route element={<PublicLayout />}>
                     <Route path="/talent-signup" element={<TalentSignup />} />
-                    <Route path="/forgot-password" element={<ForgotPassword />} />
-                    <Route path="/verify-otp" element={<VerifyOTP />} />
-                  <Route path="/reset-password" element={<ResetPassword />} />
                   <Route path="/accept-invite" element={<AcceptInvite />} />
                       <Route path="/google-auth" element={<GoogleAuthHandler />} />
                       <Route path="/google-auth/account" element={<GoogleAuthHandler />} />

@@ -1,68 +1,45 @@
-import { emailError } from "../lib/authValidation";
-
-import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Button } from "@stechad/ui/button";
+import { getErrorMessage } from "@stechad/platform-client/errors";
+import AuthField from "../components/AuthField";
+import SplitScreen from "../components/SplitScreen";
 import { useAuthContext } from "../hooks/useAuthContext";
+import { emailError } from "../lib/authValidation";
 
 const ForgotPassword = () => {
   const { sendOtp } = useAuthContext();
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
   const navigate = useNavigate();
+  // "Send a new code" on the next page comes back here with the address already filled in.
+  const [email, setEmail] = useState<string>(useLocation().state?.email || "");
+  const [loading, setLoading] = useState(false);
+  const [invalid, setInvalid] = useState("");
+  const [error, setError] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    if (emailError(email)) {
-      setError(emailError(email));
-      return;
-    }
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(""); setInvalid(emailError(email));
+    if (emailError(email)) { document.getElementById("email")?.focus(); return; }
     setLoading(true);
     try {
-      await sendOtp(email.trim().toLowerCase());
-      navigate("/reset-password");
-    } catch (error) {
-      setError(error.message || "Unable to send verification code");
+      const address = email.trim().toLowerCase();
+      await sendOtp(address);
+      navigate("/reset-password", { state: { email: address } });
+    } catch (cause) {
+      setError(getErrorMessage(cause, "Could not send the code. Try again."));
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-[80vh] flex flex-col items-center justify-center px-2">
-      <div className="w-full max-w-md bg-white shadow-smooth rounded-xl p-8 flex flex-col items-center">
-        <h1 className="text-2xl font-bold text-primary mb-6 w-full text-center">Forgot Password?</h1>
-        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4 w-full">
-          <input
-            type="email"
-            name="email"
-            placeholder="Your Email"
-            autoFocus
-            value={email}
-            onChange={(e) => { setEmail(e.target.value); setError(""); }}
-            aria-label="Email address"
-            aria-describedby="email-error"
-            aria-invalid={Boolean(email && emailError(email))}
-            autoComplete="email"
-            autoCapitalize="none"
-            className="p-3"
-            disabled={loading}
-          />
-          {email && emailError(email) && <p id="email-error" className="text-sm text-destructive" aria-live="polite">{emailError(email)}</p>}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <button
-            type="submit"
-            className={`mt-2 bg-primary text-white font-bold rounded-md p-3 transition ${loading ? "opacity-60" : "hover:bg-primary-faint"}`}
-            disabled={loading}
-          >
-            {loading ? "Sending..." : "Send Verification Code"}
-          </button>
-        </form>
-        <Link to="/login" className="mt-6 text-sm text-primary underline font-semibold">Back to sign in</Link>
-      </div>
-    </div>
-  );
+  return <SplitScreen title="Reset your password" lead="Enter your email and we'll send you a 6-digit code.">
+    <form noValidate className="space-y-5" onSubmit={handleSubmit}>
+      <AuthField id="email" label="Email" type="email" autoComplete="email" autoCapitalize="none" autoFocus value={email} error={invalid} onChange={(event) => { setEmail(event.target.value); setInvalid(""); setError(""); }} />
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>{loading ? "Sending…" : "Send code"}</Button>
+    </form>
+    <Link to="/login" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">Back to sign in</Link>
+  </SplitScreen>;
 };
 
 export default ForgotPassword;
