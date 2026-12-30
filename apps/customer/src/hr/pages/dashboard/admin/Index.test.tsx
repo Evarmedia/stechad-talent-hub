@@ -20,7 +20,7 @@ const leave = { id: "l1", type: "leave", owner: "Tunde Bakare", item: "Annual le
 const claim = { id: "e1", type: "expense", owner: "Ada Obi", item: "Travel: NGN 48500.00", title: "Travel", amount: 48500, currency: "NGN", status: "Approved", actions: ["receipt_verified"], receipt_url: "https://example.test/receipt" };
 const run = { id: "r1", period: "2026-12", status: "submitted", hold: null, totals: { people: 20, gross_minor: 1000000, net_minor: 800000, paye_minor: 100000, pension_employee_minor: 80000, pension_employer_minor: 100000, nhf_minor: 0, wallet_people: 20, wallet_net_minor: 800000 } };
 const open = { enabled: true, included: true, can_prepare: true, can_approve: true, is_payee: false, wallet: null } as PayrollStatus;
-const show = (payroll: PayrollStatus | null = null, error = "", reload = () => {}) => render(<MemoryRouter><PayrollContext.Provider value={{ data: payroll, loading: false, error, reload }}><AdminDashboard /></PayrollContext.Provider></MemoryRouter>);
+const show = (payroll: PayrollStatus | null = null, error = "", loading = false) => render(<MemoryRouter><PayrollContext.Provider value={{ data: payroll, loading, error, reload: () => {} }}><AdminDashboard /></PayrollContext.Provider></MemoryRouter>);
 const asked = () => state.get.mock.calls.map(([path]) => path);
 
 beforeEach(() => {
@@ -77,10 +77,14 @@ it("keeps the page when approvals, payroll and the audit log fail, and lets each
   expect(screen.getByRole("heading", { name: "Overview" })).toBeInTheDocument(); expect(await screen.findByRole("link", { name: "Review payroll" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Leave 0" })).toHaveAttribute("aria-pressed", "true"); // the rest of the page stayed as it was
 });
-it("says when payroll's own status can't be loaded, but only to people payroll is for", async () => {
-  const reload = vi.fn(); state.user = { role: "super_admin", effective_permissions: ["*"] }; const view = show(null, "Payroll status is down", reload);
-  fireEvent.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" })); expect(reload).toHaveBeenCalled(); view.unmount();
-  state.user = { role: "admin", effective_permissions: ["*"] }; show(null, "Payroll status is down"); await screen.findByRole("heading", { name: "Applications" }); expect(screen.queryByText("Payroll summary")).not.toBeInTheDocument();
+it.each<[string, PayrollStatus | null, string, boolean]>([
+  ["is off", { ...open, enabled: false }, "", false], ["isn't in the plan", { ...open, included: false }, "", false],
+  ["can't be read", null, "Payroll status is down", false], ["is still loading", null, "", true],
+])("shows applications instead of payroll when payroll %s", async (_, status, error, loading) => {
+  state.user = { role: "super_admin", effective_permissions: ["*"] }; show(status, error, loading);
+  expect(await screen.findByRole("heading", { name: "Applications" })).toBeInTheDocument();
+  for (const text of ["Payroll summary", "Payroll, take-home"]) expect(screen.queryByText(text)).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument(); expect(asked()).not.toContain("payroll/runs"); expect(asked()).not.toContain("payroll/settings");
 });
 it("leaves recruitment out when the plan doesn't include it", async () => {
   state.answers["admin/dashboard"] = { ...overview, applications: null, statistics: { ...overview.statistics, totalJobs: null, openJobs: null, newJobsThisMonth: null, totalApplications: null, newApplicationsThisMonth: null } }; show();

@@ -11,7 +11,7 @@ import { useRemoteData } from "../../../../hooks/useRemoteData";
 import type { AdminOverview } from "../../../../types/dashboard";
 import { useApprovals } from "../../../hooks/useApprovals";
 import { canOpenPayroll, usePayroll } from "../../../hooks/usePayroll";
-import { can, canAny, canUseHRSurface, hasPersonalWorkforce, payrollPermissions } from "../../../lib/permissions";
+import { can, canUseHRSurface, hasPersonalWorkforce } from "../../../lib/permissions";
 import { monthName } from "../../../lib/payMonths";
 import { onWorkforceChange } from "../../../lib/workforceChanged";
 import DecisionList from "./components/DecisionList";
@@ -31,7 +31,7 @@ export default function AdminDashboard() {
   const overview = useRemoteData<AdminOverview>("admin/dashboard"), { refresh } = overview;
   useEffect(() => onWorkforceChange(refresh), [refresh]); // the Assistant can clock someone in while this page is open
   const approvals = useApprovals();
-  const payroll = usePayroll(), payrollOpen = canOpenPayroll(payroll.data);
+  const payrollOpen = canOpenPayroll(usePayroll().data);
   const runs = useRemoteData<RunsPage>(payrollOpen ? "payroll/runs" : null, { page: 1, size: 6 });
   const pay = useRemoteData<{ payday: number }>(payrollOpen ? "payroll/settings" : null);
   const logs = useRemoteData<Logs>(superAdmin ? "admin/audit-logs" : null, { page: 1 });
@@ -39,12 +39,13 @@ export default function AdminDashboard() {
   if (!overview.data) return <ServerDataState title="Overview" error={overview.error} onRetry={overview.reload} />;
 
   const { statistics: totals, people, applications, recentActivity } = overview.data;
-  const run = runs.data?.runs.find((each) => each.status !== "cancelled");
+  const run = payrollOpen ? runs.data?.runs.find((each) => each.status !== "cancelled") : undefined;
   const runPath = `/admin/payroll/runs/${run?.id}`;
   const organization = organizations?.find((each: { organization_id: string; name: string }) => each.organization_id === activeOrganizationId)?.name;
   // Payroll takes the place of applications for people who can open it, once there is one.
-  const payrollError = !canAny(user, payrollPermissions) ? null : payroll.error ? payroll : runs.error ? runs : null;
-  const payrollLoading = !payrollError && canAny(user, payrollPermissions) && (payroll.loading || (payrollOpen && !runs.data));
+  // Nothing about pay shows until its status says it is on: an unreadable status may well mean it is off.
+  const payrollError = payrollOpen && runs.error ? runs : null;
+  const payrollLoading = payrollOpen && !payrollError && !runs.data;
   const showPayroll = Boolean(run || payrollError || payrollLoading);
   const showApplications = applications && (!showPayroll || !approvals.canReview);
   const figures = 2 + Number(approvals.canReview) + Number(showPayroll) + Number(Boolean(showApplications));
