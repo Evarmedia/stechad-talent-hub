@@ -177,10 +177,11 @@ it('redirects hosts only when hostnames are configured', () => {
   expect(hostConfig({ VITE_APP_ORIGIN: 'http://evil.example' }).appOrigin).toBe('');
 });
 
-it('shows the Terms and the Privacy Policy with their version, contents and links to each other', () => {
+it('shows the Terms and the Privacy Policy with their own dates, contents and links to each other', () => {
   const { unmount } = render(<MarketingApp pathname="/terms" config={paths} />);
   expect(screen.getByRole('heading', { level: 1, name: 'Terms and Conditions' })).toBeInTheDocument();
-  expect(screen.getByText(/Version 2 · Effective/)).toBeInTheDocument();
+  expect(screen.getByText('Effective 20 December 2026')).toBeInTheDocument();
+  expect(screen.queryByText(/version/i)).not.toBeInTheDocument();
   const contents = screen.getByRole('navigation', { name: 'On this page' });
   expect(within(contents).getByRole('link', { name: 'Plans, trials and payment' })).toHaveAttribute('href', '#plans');
   expect(screen.getByRole('heading', { level: 2, name: 'Law and disputes' })).toBeInTheDocument();
@@ -188,6 +189,8 @@ it('shows the Terms and the Privacy Policy with their version, contents and link
   unmount();
   render(<MarketingApp pathname="/privacy" config={paths} />);
   expect(screen.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeInTheDocument();
+  expect(screen.getByText('Effective 30 December 2026')).toBeInTheDocument();
+  expect(screen.queryByText(/version/i)).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 2, name: 'What we do not do' })).toBeInTheDocument();
   const footer = screen.getByRole('contentinfo');
   expect(within(footer).getByRole('link', { name: 'Terms and Conditions' })).toHaveAttribute('href', '/terms');

@@ -1,6 +1,6 @@
 import { marketingOrigin } from './hosts';
 
-// Must match the backend's services/terms.js and the marketing site's content/legal.ts.
+// Must match the backend's services/terms.js.
 // Sign-up sends this with accept_terms; the server refuses any other version.
 export const TERMS_VERSION = 2;
 export const termsUrl = () => `${marketingOrigin()}/terms`;
