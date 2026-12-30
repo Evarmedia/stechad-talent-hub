@@ -795,7 +795,8 @@ One calendar on three pages: `@stechad/ui/HolidayCalendar`. Staff see it on Holi
 
 - **A year at a time:** twelve small months, Monday first, and the list of that year's holidays. It opens on the year of the next holiday, which is named under the heading. The arrows stop at the first and last year that has a holiday (or today).
 - **Days:** a holiday is filled amber; an unconfirmed one has a dashed amber outline, and an **Expected** badge in the list. Today is a burgundy circle; weekends and past days are quiet. Only days with a holiday are buttons. Choosing one marks its row, and choosing a row marks its day.
-- **Widths:** the list sits beside the months from 1400 px and under them below that, in as many columns as fit. Below `lg` the months are one strip to swipe, which starts at the chosen day or the next holiday.
+- **Widths:** the list sits beside the months from 1400 px and under them below that, in as many columns as fit. At most four months stand in a row. Below `lg` the months are one strip to swipe, which starts at the chosen day or the next holiday.
+- **Folding:** on the staff page the calendar and Upcoming birthdays each fold with the chevron at their top right (`FoldButton`), down to the heading and one line: the next holiday, or how many birthdays are coming. Both are open on each visit.
 - **Who it is for:** a row says "Optional" or "Regional, Lagos" when the day is not for everyone. Only days for everyone clear arrival marks and leave the working days (`holidayScope` in `staff/myWork.ts`).
 - **Admins** add, edit and delete in dialogs. Nigerian public holidays are there already; editing one says that STECHAD's corrections stop reaching it. Adding notifies everyone; editing and deleting do not.
 - **STECHAD** adds, edits, confirms (the edit form with "The government has confirmed this date" ticked) and removes. Each row says how many organizations have the day. Only `platform.holidays.manage` (super admins) sees the buttons.
