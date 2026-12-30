@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AttendancePage from "./Attendance";
+import { holidayOn } from "./myWork";
 
 const state = vi.hoisted(() => ({ user: {} as Record<string, unknown>, get: vi.fn(), post: vi.fn(), now: null as unknown }));
 vi.mock("../../../../hooks/useAuthContext", () => ({ useAuthContext: () => ({ user: state.user }) }));
@@ -68,4 +69,9 @@ it("clocks an admin in, with their own way to change location sharing", async ()
   fireEvent.click(await screen.findByRole("button", { name: "Clock in" }));
   expect(await screen.findByText("Clocked in since 10:00 AM")).toBeInTheDocument(); expect(state.post).toHaveBeenCalledWith("staff/attendance/clock-in", {});
   expect(screen.getByRole("link", { name: "Change location sharing" })).toHaveAttribute("href", "/settings");
+});
+it("counts the holiday for everyone before a regional one on the same date", () => {
+  const day = (name: string, type: string, region: string | null = null) => ({ holiday_id: name, name, date: "2027-03-10", type, region });
+  const regional = day("Eko day", "Regional", "Lagos"), everyone = day("Eid-el-Fitr", "Public holiday");
+  expect(holidayOn([regional, everyone], "2027-03-10")).toBe(everyone); expect(holidayOn([regional], "2027-03-10")).toBe(regional); expect(holidayOn([regional], "2027-03-11")).toBeUndefined();
 });

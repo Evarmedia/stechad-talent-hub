@@ -15,6 +15,8 @@ export const holidayName = (each: Holiday) => each.expected ? `${each.name} (exp
 // Who a holiday is for, when it is not everyone: "Optional", "Regional, Lagos". The rest are days off for the whole
 // organization, the only ones the server leaves out of working days and arrival marks.
 export const holidayScope = ({ type, region }: Holiday) => [["Optional", "Regional"].includes(type) || region ? type : "", region].filter(Boolean).join(", ");
+// Two can share a date: the one that gives everyone the day off counts before an optional or regional one.
+export const holidayOn = (holidays: Holiday[], date: string) => { const there = holidays.filter((each) => each.date === date); return there.find((each) => !holidayScope(each)) || there[0]; };
 export type AttendanceSummary = { attendanceRate: number; daysLogged: number; expectedDays: number; today: Entry | null };
 
 // Dates here are calendar days ("2026-12-30"), so they are worked out in UTC and never shift with the device.

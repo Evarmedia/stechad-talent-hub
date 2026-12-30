@@ -10,7 +10,7 @@ import { monthName } from "../../../lib/payMonths";
 import { LoadError } from "../admin/components/overviewParts";
 import { lagosDay, shortDate } from "../admin/overview";
 import { Arrival, ClockIn, ClockOut, Place, State } from "./components/myWorkParts";
-import { addDays, arrivalName, clockTime, headline, holidayName, holidayScope, isWeekend, leaveOn, longDate, range, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Holiday, type Leave } from "./myWork";
+import { addDays, arrivalName, clockTime, headline, holidayName, holidayOn, holidayScope, isWeekend, leaveOn, longDate, range, until, useClock, useElapsed, useFollow, weekday, type AttendanceSummary, type Entry, type Holiday, type Leave } from "./myWork";
 
 type Month = { month: string; today: string; first: string | null; summary: AttendanceSummary; entries: Entry[]; holidays: Holiday[]; leave: Leave[]; workday: { start: string; lateAfterMinutes: number } };
 
@@ -29,7 +29,7 @@ export default function AttendancePage() {
   const firstDay = `${month}-01`, offset = (new Date(firstDay).getUTCDay() + 6) % 7, size = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate(), started = data.first || today;
   const open = (date: string) => setChosen(date === today ? null : date);
   const move = (by: number) => { const next = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1 + by, 1)).toISOString().slice(0, 7); open(next === thisMonth ? today : `${next}-01`); };
-  const on = (date: string) => ({ entry: entries.find((each) => each.date === date), holiday: data.holidays.find((each) => each.date === date), leave: leaveOn(data.leave, date) });
+  const on = (date: string) => ({ entry: entries.find((each) => each.date === date), holiday: holidayOn(data.holidays, date), leave: leaveOn(data.leave, date) });
   const { entry, holiday, leave } = on(day), dueToday = !isWeekend(today) && !data.holidays.some((each) => each.date === today && !holidayScope(each));
   const coming = [...data.holidays.filter((each) => each.date >= today).map((each) => ({ name: holidayName(each), start: each.date, end: each.date })), ...data.leave.filter((each) => each.endDate >= today).map((each) => ({ name: `${each.type}${each.status === "Pending" ? ", waiting" : ""}`, start: each.startDate, end: each.endDate }))].sort((a, b) => a.start.localeCompare(b.start)).slice(0, 4);
 
