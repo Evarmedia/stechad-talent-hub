@@ -1,144 +1,60 @@
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Button } from "@stechad/ui/button";
+import { toast } from "@stechad/ui/hooks/use-toast";
+import { getErrorMessage } from "@stechad/platform-client/errors";
+import AuthField from "../components/AuthField";
+import GoogleSignIn from "../components/GoogleSignIn";
+import SplitScreen from "../components/SplitScreen";
+import { useAuthContext } from "../hooks/useAuthContext";
 import { emailError } from "../lib/authValidation";
 
-import PasswordInput from "@stechad/ui/PasswordInput";
-import { Button } from "@stechad/ui/button";
-import { Input } from "@stechad/ui/input";
-import { toast } from "@stechad/ui/hooks/use-toast";
-import React, { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useAuthContext } from "../hooks/useAuthContext";
-import { GoogleTermsNote } from "../components/TermsAgreement";
-
 const Login = () => {
-  const [form, setForm] = useState({ email: "", password: "", role: "" });
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
-  const { login, authLoading, user, googleLogin } = useAuthContext();
+  const { login, authLoading, googleLogin } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = location.state?.from ? `${location.state.from.pathname}${location.state.from.search || ""}${location.state.from.hash || ""}` : "/";
 
-  React.useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const r = params.get("role");
-    if (r === "talent" || r === "project_manager" || r === "admin" || r === "super_admin" || r === "staff") {
-      setForm((f) => ({ ...f, role: r }));
-    }
-  }, [location.search]);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setError("");
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    setError(""); setErrors((current) => ({ ...current, [key]: "" }));
+    setForm((current) => ({ ...current, [key]: event.target.value }));
   };
 
-  const validate = () => {
-    if (emailError(form.email)) return emailError(form.email);
-    if (!form.password) return "Password is required";
-    return "";
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
     setError("");
-    const err = validate();
-    if (err) {
-      setError(err);
-      return;
-    }
+    const found = { email: emailError(form.email), password: form.password ? "" : "Enter your password" };
+    setErrors(found);
+    if (found.email || found.password) { document.getElementById(found.email ? "email" : "password")?.focus(); return; }
 
     try {
-      const response = await login(form.email, form.password, form.role);
-      toast({ title: `Welcome ${response.data?.user?.first_name} ${response.data?.user?.last_name}`, description: "Login successful!" });
+      const response = await login(form.email, form.password);
+      toast({ title: `Welcome ${response.data?.user?.first_name} ${response.data?.user?.last_name}`, description: "You're signed in." });
 
       // HR sign-in continues to organization setup, or to the products page where HR is turned on.
       const product = new URLSearchParams(location.search).get("product");
       const organizations = response.data?.organizations;
       const productHome = Array.isArray(organizations) && !organizations.length ? "/get-started?product=hr" : "/organization/products";
       navigate(from !== '/' ? from : product === "hr" ? productHome : '/workspace', { replace: true });
-    } catch (error) {
-      setError(error.message || "Invalid credentials");
-      // Keep user on page to edit credentials; avoid throwing to React boundary
-      return;
+    } catch (cause) {
+      setError(getErrorMessage(cause, "Could not sign you in. Try again."));
     }
   };
 
-  return (
-    <div className="min-h-[80vh] flex flex-col items-center justify-center px-2">
-      <div className="w-full max-w-md bg-white shadow-smooth rounded-xl p-8">
-        <h1 className="text-2xl font-bold text-primary mb-8">Login to STECHAD</h1>
-        <form noValidate className="flex flex-col gap-5" onSubmit={handleSubmit}>
-          <select
-            name="role"
-            value={form.role}
-            onChange={handleChange}
-            className="p-3 mb-2 border border-border rounded"
-            disabled={authLoading}
-            style={{ display: 'none'}}
-          >
-            <option value="talent">Talent</option>
-            <option value="project_manager">Manager</option>
-            <option value="staff">Staff</option>
-            <option value="admin">Admin</option>
-            <option value="super_admin">Super Admin</option>
-          </select>
-          <Input
-            type="email"
-            name="email"
-            placeholder="jane.doe@example.com"
-            aria-label="Email address"
-            aria-describedby="login-email-error"
-            aria-invalid={Boolean(form.email && emailError(form.email))}
-            autoComplete="username"
-            autoCapitalize="none"
-            value={form.email}
-            onChange={handleChange}
-            className="p-3"
-            disabled={authLoading}
-            autoFocus
-            // autoComplete="username"
-          />
-          {form.email && emailError(form.email) && <p id="login-email-error" className="text-xs text-destructive" aria-live="polite">{emailError(form.email)}</p>}
-          <PasswordInput
-            name="password"
-            placeholder="Password"
-            value={form.password}
-            onChange={handleChange}
-            className="p-3"
-            disabled={authLoading}
-            // autoComplete="current-password"
-          />
-          {/* Social signup */}
-          <div className="flex gap-3 justify-center pt-1">
-            <button
-              type="button"
-              className="flex items-center px-4 py-2 border border-border rounded-md text-sm font-semibold hover:bg-muted cursor-pointer"
-              disabled={authLoading}
-              onClick={() => void googleLogin(from !== '/' ? from : '/workspace')}
-            >
-              <img src="https://img.icons8.com/external-those-icons-flat-those-icons/96/external-Google-logos-and-brands-those-icons-flat-those-icons.png" alt="Google" className="w-5 h-5 mr-2" />
-              Google
-            </button>
-          </div>
-          <GoogleTermsNote />
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button
-            type="submit"
-            className={`w-full mt-2 bg-primary text-white font-bold rounded-md p-3 transition ${authLoading ? "opacity-60" : "hover:bg-primary-faint"}`}
-            disabled={authLoading}
-          >
-            {authLoading ? "Logging in..." : "Login"}
-          </Button>
-        </form>
-        <div className="flex flex-col md:flex-row items-center justify-between text-sm text-text-muted mt-4 gap-2">
-          <Link to="/forgot-password" className="text-primary font-semibold underline text-center">Forgot password?</Link>
-          <div className="text-center md:text-right">
-            <div>New to STECHAD? <Link to="/get-started?product=hr" className="text-primary font-semibold underline">Create an account</Link></div>
-            <div>Looking for work? <Link to="/talent-signup" className="text-primary font-semibold underline">Join as talent</Link></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  return <SplitScreen title="Welcome back" lead="Sign in to your STECHAD workspace.">
+    <form noValidate className="space-y-5" onSubmit={handleSubmit}>
+      <AuthField id="email" label="Email" type="email" autoComplete="username" autoCapitalize="none" autoFocus value={form.email} error={errors.email} onChange={set("email")} />
+      <AuthField id="password" label="Password" type="password" autoComplete="current-password" value={form.password} error={errors.password} onChange={set("password")}
+        aside={<Link to="/forgot-password" className="rounded-sm text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Forgot password?</Link>} />
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button type="submit" className="h-11 w-full font-semibold" disabled={authLoading}>{authLoading ? "Signing in…" : "Sign in"}</Button>
+    </form>
+    <GoogleSignIn disabled={authLoading} onClick={() => void googleLogin(from !== '/' ? from : '/workspace')} />
+  </SplitScreen>;
 };
 
 export default Login;

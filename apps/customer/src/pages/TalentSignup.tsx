@@ -175,7 +175,7 @@ const TalentSignup = () => {
         <div className="text-center text-sm text-text-muted mt-4">
           Already have an account?{" "}
           <Link to="/login" className="text-primary font-semibold underline">
-            Login here
+            Sign in
           </Link>
         </div>
       </div>

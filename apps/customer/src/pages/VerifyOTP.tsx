@@ -110,7 +110,7 @@ const VerifyOTP = () => {
         </div>
 
         <Link to="/login" className="mt-4 text-sm text-primary underline font-semibold">
-          Back to Login
+          Back to sign in
         </Link>
       </div>
     </div>

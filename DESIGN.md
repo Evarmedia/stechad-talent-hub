@@ -390,9 +390,21 @@ Expense claims can be in different currencies, so totals are shown per currency 
 ## Adding an organization and the free-trial notice
 
 - **Create or join from inside the app:** a "+" button beside the organization switcher (labelled "Create or join an organization") and a "Create or join another organization" link on the Choose an organization screen. Both open `/get-started?product=hr&add=1`, which starts on Create new / Join with a code.
-- **Public header when signed in:** "Go to workspace · Sign out" instead of "Join as talent · Login". The header links show on phones too; below `sm` only the logo mark shows.
+- **Public header when signed in:** "Go to workspace · Sign out" instead of "Join as talent · Sign in". The header links show on phones too; below `sm` only the logo mark shows.
 - **Free trial already used:** each person gets one free trial. Get started asks `GET /api/billing/account` and, when a chosen plan has a trial, says "You've already used your free trial, so this plan starts paid." On Organization billing the plan card reads "Free trial already used", and the checkout explains why there's no trial button: "This organization has already had its free trial." or "You've already used your free trial in another organization, so this plan starts paid."
 - Screenshots in `docs/organizations/` (dev server with a faked signed-in session).
+
+## Sign-in and business sign-up screens
+
+`/login` and `/get-started` share `apps/customer/src/components/SplitScreen.tsx` and sit outside `PublicLayout`. Chosen on 2026-12-30 from three prototypes (local branch `prototype/auth-pages`).
+
+- **Left half:** the brand and one account link ("New here? Create an account", "Have an account? Sign in", or "Go to workspace · Sign out" when signed in), then the form in a 25rem column, then "Looking for work? Join as talent" when signed out.
+- **Right half, from 1024px:** solid burgundy. Sign-in, and adding or joining an organization, show "One place for your team." with the six parts of HR. Creating an account, confirming the email and naming the company show "Ready in three steps." with the current step filled and finished steps ticked. Narrower screens show the form only.
+- **Order:** email form first, then "or", then Continue with Google with its terms note (`GoogleSignIn`). "Forgot password?" sits beside the Password label.
+- **Fields** use `AuthField`: a visible label, 44px height, and the hint or the error under the field. Submitting shows every problem at once and moves focus to the first. Server errors show above the button as an alert.
+- **Sign-up has one password field.** The eye button is the check, as on talent pages. Resetting and changing a password still ask twice.
+- **Wording:** "Sign in", never "Login" or "Log in".
+- Screenshots: `docs/organizations/sign-in*.png`, `sign-up*.png`, `sign-up-verify.png`, `sign-up-company.png`.
 
 ## Creating the organization during sign-up
 

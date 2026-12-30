@@ -48,10 +48,10 @@ const App = () => (
                   <Route path="/" element={<Index />} />
                   <Route path="/talent/:slug" element={<TalentPageScreen />} />
                   <Route path="/talent/:slug/jobs/:jobId" element={<TalentJobScreen />} />
+                  <Route path="/get-started" element={<GetStarted />} />
+                  <Route path="/login" element={<Login />} />
                   <Route element={<PublicLayout />}>
-                    <Route path="/get-started" element={<GetStarted />} />
                     <Route path="/talent-signup" element={<TalentSignup />} />
-                    <Route path="/login" element={<Login />} />
                     <Route path="/forgot-password" element={<ForgotPassword />} />
                     <Route path="/verify-otp" element={<VerifyOTP />} />
                   <Route path="/reset-password" element={<ResetPassword />} />

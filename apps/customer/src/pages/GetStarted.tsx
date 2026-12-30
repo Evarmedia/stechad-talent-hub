@@ -2,16 +2,16 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@stechad/ui/button";
 import LoadingScreen from "@stechad/ui/LoadingScreen";
-import { Input } from "@stechad/ui/input";
-import { Label } from "@stechad/ui/label";
-import PasswordInput from "@stechad/ui/PasswordInput";
 import apiService from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { googleSignInUrl } from "@stechad/platform-client/identityAuth";
 import { useAuthContext } from "../hooks/useAuthContext";
-import { emailError, passwordError } from "../lib/authValidation";
+import { emailError, MIN_PASSWORD_LENGTH, passwordError } from "../lib/authValidation";
 import { TERMS_REQUIRED, termsAcceptance } from "../lib/terms";
-import { GoogleTermsNote, TermsAgreement } from "../components/TermsAgreement";
+import AuthField from "../components/AuthField";
+import GoogleSignIn from "../components/GoogleSignIn";
+import SplitScreen from "../components/SplitScreen";
+import { TermsAgreement } from "../components/TermsAgreement";
 
 // Business sign-up for a product: account (with the company name) → email check → the organization
 // is set up with HR on and the founder as administrator → the plan's trial, checkout or the workspace.
@@ -91,55 +91,54 @@ function PlanSummary({ plan }: { plan: ChosenPlan | null }) {
   return <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><span className="font-semibold">{plan.name || "Your chosen plan"} · {plan.seats} {plan.seats === 1 ? "person" : "people"}.</span> {next}</p>;
 }
 
-function Panel({ title, lead, plan, children }: { title: string; lead?: string; plan?: ChosenPlan | null; children: ReactNode }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, [title]);
-  return <main className="flex min-h-screen items-start justify-center bg-muted px-4 py-12">
-    <section className="w-full max-w-md space-y-5 rounded-lg border border-border bg-background p-6 shadow-smooth" aria-labelledby="get-started-title">
-      <div><p className="text-sm font-semibold text-primary">STECHAD HR</p><h1 id="get-started-title" ref={heading} tabIndex={-1} className="mt-1 text-xl font-semibold focus:outline-none">{title}</h1>{lead && <p className="mt-2 text-sm text-text-muted">{lead}</p>}</div>
-      <PlanSummary plan={plan ?? null} />
-      {children}
-    </section>
-  </main>;
+function Panel({ title, lead, plan, step, children }: { title: string; lead?: string; plan?: ChosenPlan | null; step?: 1 | 2 | 3; children: ReactNode }) {
+  return <SplitScreen title={title} lead={lead} step={step} focusTitle>
+    <PlanSummary plan={plan ?? null} />
+    {children}
+  </SplitScreen>;
 }
+const action = "h-11 w-full font-semibold";
 const Alert = ({ message }: { message: string }) => message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null;
 
+const noErrors = { first_name: "", email: "", company_name: "", password: "" };
 function AccountStep({ plan }: { plan: ChosenPlan | null }) {
   const { signup, authLoading } = useAuthContext();
-  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company_name: "", password: "", confirm_password: "" });
+  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", company_name: "", password: "" });
+  const [errors, setErrors] = useState(noErrors);
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [termsError, setTermsError] = useState("");
-  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => { setError(""); setForm((current) => ({ ...current, [key]: event.target.value })); };
+  // The props of one field: its id is the key with a hyphen, like "first-name".
+  const field = (key: keyof typeof form) => ({
+    id: key.replace("_", "-"), value: form[key], error: (errors as Record<string, string>)[key],
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setError(""); setErrors((current) => ({ ...current, [key]: "" })); setForm((current) => ({ ...current, [key]: event.target.value })); },
+  });
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const problem = !form.first_name.trim() ? "Enter your first name" : emailError(form.email) || companyError(form.company_name) || passwordError(form.password) || (form.password !== form.confirm_password ? "Passwords do not match" : "");
-    if (problem) { setError(problem); return; }
-    if (!accepted) { setTermsError(TERMS_REQUIRED); document.getElementById("accept-terms")?.focus(); return; }
+    const found = { first_name: form.first_name.trim() ? "" : "Enter your first name", email: emailError(form.email), company_name: companyError(form.company_name), password: passwordError(form.password) };
+    const first = (Object.keys(found) as (keyof typeof found)[]).find((key) => found[key]);
+    setErrors(found); setTermsError(accepted ? "" : TERMS_REQUIRED);
+    if (first || !accepted) { document.getElementById(first ? first.replace("_", "-") : "accept-terms")?.focus(); return; }
     try {
-      await signup({ ...form, ...termsAcceptance(), first_name: form.first_name.trim(), last_name: form.last_name.trim(), company_name: form.company_name.trim(), role: "account" });
+      await signup({ ...form, confirm_password: form.password, ...termsAcceptance(), first_name: form.first_name.trim(), last_name: form.last_name.trim(), company_name: form.company_name.trim(), role: "account" });
       await apiService.post("auth/send-otp", { email: form.email.trim().toLowerCase(), purpose: "email_verification" }).catch(() => undefined);
     } catch (cause) { setError(getErrorMessage(cause, "Could not create your account. Try again.")); }
   };
   const google = async () => { window.location.assign(await googleSignInUrl("/google-auth/account", destination)); };
-  return <Panel title="Create your account" lead={plan ? undefined : "HR is free for teams of up to 5 people."} plan={plan}>
-    <Button type="button" variant="outline" className="w-full" onClick={() => void google()}>Continue with Google</Button>
-    <GoogleTermsNote />
-    <p className="text-center text-xs uppercase tracking-wide text-text-muted">or use your email</p>
+  return <Panel step={1} title="Set up HR for your company" lead={plan ? undefined : "Free for teams of up to 5 people. No card needed."} plan={plan}>
     <form noValidate onSubmit={submit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1"><Label htmlFor="first-name">First name</Label><Input id="first-name" autoComplete="given-name" value={form.first_name} onChange={set("first_name")} /></div>
-        <div className="space-y-1"><Label htmlFor="last-name">Last name</Label><Input id="last-name" autoComplete="family-name" value={form.last_name} onChange={set("last_name")} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <AuthField label="First name" autoComplete="given-name" {...field("first_name")} />
+        <AuthField label="Last name" autoComplete="family-name" {...field("last_name")} />
       </div>
-      <div className="space-y-1"><Label htmlFor="email">Work email</Label><Input id="email" type="email" autoComplete="email" value={form.email} onChange={set("email")} /></div>
-      <div className="space-y-1"><Label htmlFor="company-name">Company name</Label><Input id="company-name" autoComplete="organization" maxLength={200} value={form.company_name} onChange={set("company_name")} /></div>
-      <div className="space-y-1"><Label htmlFor="password">Password</Label><PasswordInput id="password" autoComplete="new-password" value={form.password} onChange={set("password")} /></div>
-      <div className="space-y-1"><Label htmlFor="confirm-password">Confirm password</Label><PasswordInput id="confirm-password" revealLabel="confirmation password" autoComplete="new-password" value={form.confirm_password} onChange={set("confirm_password")} /></div>
+      <AuthField label="Work email" type="email" autoComplete="email" {...field("email")} />
+      <AuthField label="Company name" autoComplete="organization" maxLength={200} {...field("company_name")} />
+      <AuthField label="Password" type="password" autoComplete="new-password" hint={`At least ${MIN_PASSWORD_LENGTH} characters`} {...field("password")} />
       <TermsAgreement checked={accepted} error={termsError} disabled={authLoading} onChange={(checked) => { setAccepted(checked); setTermsError(""); }} />
       <Alert message={error} />
-      <Button type="submit" className="w-full" disabled={authLoading}>{authLoading ? "Creating account…" : "Create account"}</Button>
+      <Button type="submit" className={action} disabled={authLoading}>{authLoading ? "Creating account…" : "Create account"}</Button>
     </form>
-    <p className="text-sm text-text-muted">Already have an account? <Link className="font-semibold text-primary underline" to="/login?product=hr">Sign in</Link></p>
+    <GoogleSignIn disabled={authLoading} onClick={() => void google()} />
   </Panel>;
 }
 
@@ -162,11 +161,11 @@ function VerifyStep({ email, plan }: { email: string; plan: ChosenPlan | null })
     try { await apiService.post("auth/send-otp", { email, purpose: "email_verification" }); setNotice("We sent a new code."); }
     catch (cause) { setError(getErrorMessage(cause, "Could not send a code. Try again shortly.")); }
   };
-  return <Panel title="Check your email" lead={`Enter the 6-digit code we sent to ${email}.`} plan={plan}>
+  return <Panel step={2} title="Check your email" lead={`Enter the 6-digit code we sent to ${email}.`} plan={plan}>
     <form noValidate onSubmit={submit} className="space-y-4">
-      <div className="space-y-1"><Label htmlFor="verification-code">Verification code</Label><Input id="verification-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => { setError(""); setCode(event.target.value); }} /></div>
+      <AuthField id="verification-code" label="Verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => { setError(""); setCode(event.target.value); }} />
       <Alert message={error} />{notice && <p role="status" className="text-sm text-text-muted">{notice}</p>}
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Checking…" : "Verify email"}</Button>
+      <Button type="submit" className={action} disabled={busy}>{busy ? "Checking…" : "Verify email"}</Button>
     </form>
     <div className="flex flex-wrap gap-3"><Button type="button" variant="ghost" onClick={() => void resend()}>Send a new code</Button><Button type="button" variant="ghost" onClick={() => void logout()}>Use a different account</Button></div>
   </Panel>;
@@ -205,11 +204,11 @@ function SetupStep({ name: saved, plan }: { name: string; plan: ChosenPlan | nul
   latestRun.current = run;
   useEffect(() => { if (!started.current) { started.current = true; void latestRun.current(saved); } }, [saved]);
   if (busy && !error) return <LoadingScreen label={`Setting up ${saved}`} />;
-  return <Panel title="Finish setting up your organization" lead="We couldn't create it yet. Check the name and try again." plan={plan}>
+  return <Panel step={3} title="Finish setting up your organization" lead="We couldn't create it yet. Check the name and try again." plan={plan}>
     <form noValidate onSubmit={(event) => { event.preventDefault(); void run(name); }} className="space-y-4">
-      <div className="space-y-1"><Label htmlFor="company-name">Company name</Label><Input id="company-name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); }} /></div>
+      <AuthField id="company-name" label="Company name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); }} />
       <Alert message={error} />
-      <Button type="submit" className="w-full" disabled={busy && !error}>Try again</Button>
+      <Button type="submit" className={action} disabled={busy && !error}>Try again</Button>
     </form>
   </Panel>;
 }
@@ -233,11 +232,11 @@ function CompanyStep({ plan, onJoin }: { plan: ChosenPlan | null; onJoin: () => 
     try { await apiService.delete("organizations/join-requests", requestId); await load(); }
     catch (cause) { setError(getErrorMessage(cause)); }
   };
-  return <Panel title="What's your company called?" lead="We'll create your organization with HR turned on, and you'll be its administrator." plan={plan}>
+  return <Panel step={3} title="What's your company called?" lead="We'll create your organization with HR turned on, and you'll be its administrator." plan={plan}>
     <form noValidate onSubmit={submit} className="space-y-4">
-      <div className="space-y-1"><Label htmlFor="company-name">Company name</Label><Input id="company-name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); }} /></div>
+      <AuthField id="company-name" label="Company name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); }} />
       <Alert message={error} />
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Setting up…" : plan ? "Create organization and continue" : "Create organization"}</Button>
+      <Button type="submit" className={action} disabled={busy}>{busy ? "Setting up…" : plan ? "Create organization and continue" : "Create organization"}</Button>
     </form>
     <p className="text-sm text-text-muted">Is your company already on STECHAD? <button type="button" className="font-semibold text-primary underline" onClick={onJoin}>Join with a code</button></p>
     <PendingRequests requests={requests} onCancel={(id) => void cancel(id)} />
@@ -292,15 +291,15 @@ function OrganizationStep({ plan, joining }: { plan: ChosenPlan | null; joining:
       {(["create", "join"] as const).map((value) => <Button key={value} type="button" role="radio" aria-checked={mode === value} variant={mode === value ? "default" : "outline"} onClick={() => { setMode(value); setError(""); }}>{value === "create" ? "Create new" : "Join with a code"}</Button>)}
     </div>
     {mode === "create" ? <form noValidate onSubmit={create} className="space-y-4">
-      <div className="space-y-1"><Label htmlFor="organization-name">Organization name</Label><Input id="organization-name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} /></div>
-      <div className="space-y-1"><Label htmlFor="organization-slug">Web address</Label><Input id="organization-slug" value={slug} aria-describedby="organization-slug-help" onChange={(event) => { setError(""); setSlugEdited(true); setSlug(event.target.value.toLowerCase()); }} /><p id="organization-slug-help" className="text-xs text-text-muted">Lowercase letters, numbers and hyphens. You can change the name later.</p></div>
+      <AuthField id="organization-name" label="Organization name" autoComplete="organization" maxLength={200} value={name} onChange={(event) => { setError(""); setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} />
+      <AuthField id="organization-slug" label="Web address" hint="Lowercase letters, numbers and hyphens. You can change the name later." value={slug} onChange={(event) => { setError(""); setSlugEdited(true); setSlug(event.target.value.toLowerCase()); }} />
       <Alert message={error} />
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Creating…" : plan ? "Create organization and continue" : "Create organization"}</Button>
+      <Button type="submit" className={action} disabled={busy}>{busy ? "Creating…" : plan ? "Create organization and continue" : "Create organization"}</Button>
       <p className="text-xs text-text-muted">HR is turned on for it, and you become its administrator.</p>
     </form> : <form noValidate onSubmit={join} className="space-y-4">
-      <div className="space-y-1"><Label htmlFor="join-code">Join code</Label><Input id="join-code" autoComplete="off" placeholder="ABCDE-12345" value={code} onChange={(event) => { setError(""); setCode(event.target.value.toUpperCase()); }} /><p className="text-xs text-text-muted">Ask an owner or admin of your organization for the code. They approve your request before you get access.</p></div>
+      <AuthField id="join-code" label="Join code" hint="Ask an owner or admin of your organization for the code. They approve your request before you get access." autoComplete="off" placeholder="ABCDE-12345" value={code} onChange={(event) => { setError(""); setCode(event.target.value.toUpperCase()); }} />
       <Alert message={error} />
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Sending…" : "Request to join"}</Button>
+      <Button type="submit" className={action} disabled={busy}>{busy ? "Sending…" : "Request to join"}</Button>
     </form>}</>}
     <PendingRequests requests={requests} onCancel={(id) => void cancel(id)} />
   </Panel>;

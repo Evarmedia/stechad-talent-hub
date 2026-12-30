@@ -49,16 +49,22 @@ const headingsSeen = () => {
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   return { seen, stop: () => observer.disconnect() };
 };
-const fillAccount = () => { type("First name", "Ada"); type("Work email", "Ada@Example.test"); type("Company name", "  Kora Studio "); type("Password", "secret-pass"); type("Confirm password", "secret-pass"); };
+const fillAccount = () => { type("First name", "Ada"); type("Work email", "Ada@Example.test"); type("Company name", "  Kora Studio "); type("Password", "secret-pass"); };
 
 it("creates a business account with its company, verifies email and lands in the new organization's workspace", async () => {
   show();
-  await screen.findByRole("heading", { name: "Create your account" });
+  await screen.findByRole("heading", { name: "Set up HR for your company" });
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Enter your first name");
-  type("First name", "Ada"); type("Work email", "Ada@Example.test"); type("Password", "secret-pass"); type("Confirm password", "secret-pass");
+  // Every problem shows under its own field, and the first one gets the focus.
+  expect(screen.getByLabelText("First name")).toHaveAccessibleDescription("Enter your first name");
+  expect(screen.getByLabelText("First name")).toHaveFocus();
+  expect(screen.getByLabelText("Work email")).toHaveAccessibleDescription("Enter a valid email address");
+  expect(screen.getByLabelText("Company name")).toHaveAccessibleDescription("Enter your company name");
+  expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Password must be at least 6 characters long");
+  type("First name", "Ada"); type("Work email", "Ada@Example.test"); type("Password", "secret-pass");
+  expect(screen.getByLabelText("First name")).not.toHaveAttribute("aria-invalid");
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Enter your company name");
+  expect(screen.getByLabelText("Company name")).toHaveFocus();
   type("Company name", "  Kora Studio ");
   fireEvent.click(screen.getByRole("button", { name: "Show password" }));
   expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
@@ -72,7 +78,8 @@ it("creates a business account with its company, verifies email and lands in the
   fireEvent.click(agreement);
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   await screen.findByRole("heading", { name: "Check your email" });
-  expect(server.calls.find((call) => call.url === "auth/signup")?.body).toMatchObject({ role: "account", email: "ada@example.test", first_name: "Ada", company_name: "Kora Studio", accept_terms: true, terms_version: TERMS_VERSION });
+  expect(screen.getByText("Confirm your email").closest("li")).toHaveAttribute("aria-current", "step");
+  expect(server.calls.find((call) => call.url === "auth/signup")?.body).toMatchObject({ role: "account", email: "ada@example.test", first_name: "Ada", company_name: "Kora Studio", password: "secret-pass", confirm_password: "secret-pass", accept_terms: true, terms_version: TERMS_VERSION });
   expect(server.calls.find((call) => call.url === "auth/send-otp")?.body).toEqual({ email: "ada@example.test", purpose: "email_verification" });
   expect(setupCalls()).toHaveLength(0);
   const watch = headingsSeen();
@@ -110,6 +117,7 @@ it("joins with a code as a pending request that grants nothing until approved", 
   fireEvent.click(screen.getByRole("button", { name: "Join with a code" }));
   await screen.findByRole("heading", { name: "Set up your organization" });
   expect(screen.getByRole("radio", { name: "Join with a code" })).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByText("One place for your team.")).toBeInTheDocument(); // the setup steps promise an administrator role, which joining doesn't give
   type("Join code", "abc");
   fireEvent.click(screen.getByRole("button", { name: "Request to join" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("10 letters and numbers");
@@ -151,7 +159,7 @@ it("says before checkout when this person has already used their free trial", as
 
 it("carries a plan chosen on the pricing page through sign-up and ends on its checkout when no trial starts", async () => {
   show(`/get-started?product=hr&plan=${planId}&seats=8`);
-  await screen.findByRole("heading", { name: "Create your account" });
+  await screen.findByRole("heading", { name: "Set up HR for your company" });
   expect(screen.getByText(/8 people\./)).toBeInTheDocument();
   expect(await screen.findByText("Your 14-day free trial starts as soon as your organization is set up. No payment needed now.")).toBeInTheDocument();
   fillAccount();

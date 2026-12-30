@@ -59,7 +59,7 @@ const ForgotPassword = () => {
             {loading ? "Sending..." : "Send Verification Code"}
           </button>
         </form>
-        <Link to="/login" className="mt-6 text-sm text-primary underline font-semibold">Back to Login</Link>
+        <Link to="/login" className="mt-6 text-sm text-primary underline font-semibold">Back to sign in</Link>
       </div>
     </div>
   );
