@@ -10,7 +10,7 @@ import { personalBasePath } from "../../../../lib/permissions";
 import { arrivalName, type Clock } from "../myWork";
 
 const look = (status: string) => /reject|absent/i.test(status) ? "border-destructive/50 text-red-700" : /approved|verified|paid/i.test(status) ? "border-emerald-600/40 text-emerald-700" : /pending|late/i.test(status) ? "border-amber-600/40 text-amber-700" : "text-text-muted";
-export const State = ({ children }: { children: string }) => <Badge variant="outline" className={cn("whitespace-nowrap font-medium", look(children))}>{children === "Pending" ? "Waiting" : children === "Receipt Verified" ? "Receipt verified" : children}</Badge>;
+export const State = ({ children }: { children: string }) => <Badge variant="outline" className={cn("whitespace-nowrap font-medium", look(children))}>{children === "Pending" ? "Waiting" : children.replace(" Verified", " verified")}</Badge>;
 // Early, On time or Late, beside the status. Weekends, holidays and cancelled days have none.
 export const Arrival = ({ mark }: { mark: string | null | undefined }) => arrivalName(mark) ? <State>{arrivalName(mark)}</State> : null;
 

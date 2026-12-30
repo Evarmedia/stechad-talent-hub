@@ -35,7 +35,7 @@ export default function StaffDashboard() {
 function Dashboard({ home, payslip, refresh }: { home: Home; payslip?: Payslip; refresh: () => Promise<void> }) {
   const { attendanceSummary: month, leaveBalance, summary } = home, { today } = home.user, now = month.today;
   const clock = useClock(refresh), elapsed = useElapsed(now?.isOpen ? now.clockInAt : null);
-  const [filter, setFilter] = useState("All"), all = requests(home.leave, home.expenses), rows = all.filter((each) => filter === "All" || each.kind === filter);
+  const [filter, setFilter] = useState("All"), all = requests(home.leave, home.expenses).slice(0, 6), rows = all.filter((each) => filter === "All" || each.kind === filter);
   const waiting = home.expenses.filter((each) => each.status === "Pending").length;
   const monday = addDays(today, -((new Date(today).getUTCDay() + 6) % 7)), coming = home.holidays.filter((each) => each.date >= today);
   const week = Array.from({ length: 5 }, (_, i) => addDays(monday, i)).map((date) => {
@@ -69,7 +69,7 @@ function Dashboard({ home, payslip, refresh }: { home: Home; payslip?: Payslip; 
       <Card className="min-w-0 xl:col-span-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4"><h2 className="text-base font-semibold">My requests</h2>
           <div className="flex gap-1.5" role="group" aria-label="Show">{["All", "Leave", "Expense"].map((kind) => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={cn("h-8 rounded-full border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", filter === kind ? "border-primary bg-primary text-white" : "bg-white hover:bg-muted")}>{kind} <span className="font-normal opacity-80">{kind === "All" ? all.length : all.filter((each) => each.kind === kind).length}</span></button>)}</div></div>
-        {rows.length ? <ul className="divide-y">{rows.slice(0, 6).map((each) => <li key={each.id} className="flex items-start gap-4 px-5 py-3.5 text-sm"><div className="min-w-0 flex-1"><p className="font-medium">{each.title}</p>{each.feedback && <p className="mt-0.5 text-text-muted">{each.feedback}</p>}</div><State>{each.status}</State></li>)}</ul> : <div className="px-5 py-4"><Quiet>Leave requests and expense claims you send appear here with their decision.</Quiet></div>}
+        {rows.length ? <ul className="divide-y">{rows.map((each) => <li key={each.id} className="flex items-start gap-4 px-5 py-3.5 text-sm"><div className="min-w-0 flex-1"><p className="font-medium">{each.title}</p>{each.feedback && <p className="mt-0.5 text-text-muted">{each.feedback}</p>}</div><State>{each.status}</State></li>)}</ul> : <div className="px-5 py-4"><Quiet>Leave requests and expense claims you send appear here with their decision.</Quiet></div>}
       </Card>
       <div className="space-y-6 xl:col-span-2">
         <Panel title="This week" link={<More to="/dashboard/staff/attendance">Attendance</More>}>

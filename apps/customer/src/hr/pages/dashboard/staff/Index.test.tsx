@@ -17,7 +17,7 @@ const home = (now: unknown = null) => ({
   summary: { kpiScore: "80%", expenseTotals: [{ currency: "NGN", claims: 1, amount: 5000, approved: 5000 }] },
   attendance: [...(now ? [now] : []), day("2026-12-29")], attendanceSummary: { attendanceRate: 86, daysLogged: 19, expectedDays: 22, today: now },
   leave: [{ id: "l", type: "Annual leave", startDate: "2026-12-31", endDate: "2026-12-31", status: "Approved", feedback: "", createdAt: "2026-12-20T10:00:00Z" }], leaveBalance: { allowance: 20, used: 5, remaining: 15 },
-  expenses: [{ id: "e", category: "Travel", amount: 5000, currency: "NGN", date: "2026-12-22", status: "Rejected", feedback: "No receipt" }],
+  expenses: [{ id: "e", category: "Travel", amount: 5000, currency: "NGN", date: "2026-12-22", status: "Rejected", feedback: "No receipt", receiptName: null, receiptUrl: null, createdAt: "2026-12-23T10:00:00Z" }],
   kpis: [{ id: "k", title: "Response time", currentPeriod: { label: "Q4 2026" }, currentAppraisal: { overallScore: 80 }, latestScore: 80 }],
   holidays: [{ holiday_id: "h0", name: "Boxing Day", date: "2026-12-28", type: "Public holiday", region: null }, { holiday_id: "h1", name: "New Year", date: "2027-01-01", type: "Public holiday", region: null }],
   user: { name: "Ada Obi", today },
@@ -39,6 +39,15 @@ it("shows the figures, requests with their reason, the week and upcoming holiday
   fireEvent.click(screen.getByRole("button", { name: /^Expense/ }));
   expect(screen.queryByText(/^Annual leave/)).not.toBeInTheDocument(); expect(screen.getByText(/^Travel/)).toBeInTheDocument();
   expect(state.get).not.toHaveBeenCalledWith("payroll/me/payslips", expect.anything()); // not on the payroll: nothing about pay is asked for
+});
+it("lists the six latest requests by when they were sent, and calls a claim without a receipt verified", async () => {
+  const claim = (id: string, createdAt: string, extra = {}) => ({ id, category: id, amount: 10, currency: "NGN", date: "2026-10-01", status: "Pending", feedback: "", receiptName: null, receiptUrl: null, createdAt, ...extra });
+  state.home = { ...home(), expenses: [claim("Newest", "2026-12-29T10:00:00Z", { status: "Receipt Verified" }), claim("Scanned", "2026-12-28T10:00:00Z", { status: "Receipt Verified", receiptName: "taxi.pdf" }), ...["C", "D", "E", "F"].map((id, i) => claim(id, `2026-12-0${5 - i}T10:00:00Z`))] };
+  show();
+  const list = (await screen.findByText(/^Newest/)).closest("ul") as HTMLElement;
+  expect(within(list).getAllByRole("listitem").map((row) => row.textContent?.split(",")[0])).toEqual(["Newest", "Scanned", "Annual leave", "C", "D", "E"]);
+  expect(within(list).getByText("Claim verified")).toBeInTheDocument(); expect(within(list).getByText("Receipt verified")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "All 6" })).toBeInTheDocument();
 });
 it("clocks in without a location unless it is shared, then shows how the arrival was marked", async () => {
   const where = vi.fn((found: (position: unknown) => void) => found({ coords: { latitude: 6.5, longitude: 3.4, accuracy: 10 } }));

@@ -29,3 +29,13 @@ it("submits a claim with or without a receipt", async () => {
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(sent[1].get("receipt")).toBe(receipt);
 });
+
+it("says the claim was verified when it has no receipt", async () => {
+  api.setToken("identity");
+  const claim = { category: "Travel", amount: 20, currency: "NGN", status: "Receipt Verified" };
+  api.api.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({ config, status: 200, statusText: "OK", headers: {}, data: { success: true, data: [{ ...claim, id: "1", receiptName: null, receiptUrl: null }, { ...claim, id: "2", receiptName: "taxi.pdf", receiptUrl: null }] } });
+  render(<Expenses />);
+  expect(await screen.findByText("Claim Verified")).toBeInTheDocument();
+  expect(screen.getByText("Receipt Verified")).toBeInTheDocument();
+  expect(screen.getAllByText("₦40")).toHaveLength(2); // both still count as approved
+});

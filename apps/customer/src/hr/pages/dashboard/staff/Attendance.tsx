@@ -33,12 +33,12 @@ export default function AttendancePage() {
   const { entry, holiday, leave } = on(day), dueToday = !isWeekend(today) && !data.holidays.some((each) => each.date === today);
   const coming = [...data.holidays.filter((each) => each.date >= today).map((each) => ({ name: each.name, start: each.date, end: each.date })), ...data.leave.filter((each) => each.endDate >= today).map((each) => ({ name: `${each.type}${each.status === "Pending" ? ", waiting" : ""}`, start: each.startDate, end: each.endDate }))].sort((a, b) => a.start.localeCompare(b.start)).slice(0, 4);
 
-  const side = "bg-muted/40 p-5 md:p-6 lg:border-l";
+  const side = "bg-muted/40 p-5 md:p-6 xl:border-l";
   const comingUp = <><h2 className="text-sm font-semibold">Coming up</h2><ul className="mt-1.5 text-sm">{coming.map((each) => <li key={each.name + each.start}><button type="button" onClick={() => open(each.start)} className="-mx-2 flex w-[calc(100%+1rem)] justify-between gap-3 rounded-md border-0 bg-transparent px-2 py-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span><span className="block">{each.name}</span><span className="text-text-muted">{range(each.start, each.end)}</span></span><span className="shrink-0 text-text-muted">{until(each.start, today)}</span></button></li>)}</ul></>;
 
   return <div className="mx-auto max-w-[90rem] space-y-6 p-4 md:p-8">
     <div><h1 className="text-2xl font-bold tracking-tight text-primary">Attendance</h1><p className="mt-1 text-sm text-text-muted">{longDate(today)}</p></div>
-    <Card className="overflow-hidden"><div className="grid lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <Card className="overflow-hidden"><div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 p-4 md:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div><h2 className="text-lg font-semibold" aria-live="polite">{monthName(month)}</h2>{month === thisMonth && <p className="mt-0.5 text-sm text-text-muted"><span className="font-medium text-foreground">{summary.attendanceRate}%</span> attendance, {summary.daysLogged} of {summary.expectedDays} working days so far{late > 0 && `, ${late} late`}</p>}</div>
@@ -58,17 +58,17 @@ export default function AttendancePage() {
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted sm:hidden">{[["bg-primary", "Worked"], ["bg-teal-700", "Leave"], ["bg-amber-700", "Holiday"], ["border border-red-700", "Absent"]].map(([dot, name]) => <span key={name} className="flex items-center gap-1.5"><span aria-hidden className={cn("h-2 w-2 rounded-full", dot)} />{name}</span>)}</p>
       </div>
 
-      {/* On a phone the clock stays on top and the chosen day opens under the calendar, where it was tapped. */}
-      <section aria-label="Today" className={cn(side, "order-first border-b lg:order-none lg:border-b-0", !isToday && "lg:hidden")}>
+      {/* Without room beside the calendar, the clock stays on top and the chosen day opens under the calendar, where it was tapped. */}
+      <section aria-label="Today" className={cn(side, "order-first border-b xl:order-none xl:border-b-0", !isToday && "xl:hidden")}>
         <p className="text-sm text-text-muted">Today</p>
         <div className="mt-1 space-y-4">
           <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{headline(now)}</h2><Arrival mark={now?.punctuality} /></div>
           {!now ? <>{dueToday && <p className="text-sm text-text-muted">Work starts at {clockTime(workday.start)}. After {clockTime(workday.start, workday.lateAfterMinutes)} counts as late.</p>}<ClockIn clock={clock} className="w-full" /></> : now.isOpen ? <><p className="text-4xl font-semibold tabular-nums text-primary" aria-label="Time clocked in">{elapsed}</p><ClockOut clock={clock} /></> : <Worked entry={now} />}
           <Place />
         </div>
-        {coming.length > 0 && <div className="mt-5 hidden border-t pt-5 lg:block">{comingUp}</div>}
+        {coming.length > 0 && <div className="mt-5 hidden border-t pt-5 xl:block">{comingUp}</div>}
       </section>
-      {!isToday && <section aria-label="Chosen day" aria-live="polite" className={cn(side, "border-t lg:border-t-0")}>
+      {!isToday && <section aria-label="Chosen day" aria-live="polite" className={cn(side, "border-t xl:border-t-0")}>
         <p className="text-sm text-text-muted">{weekday(day, "long")}, {shortDate(day)}</p>
         {ready ? <div className="mt-1 space-y-3">
           <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{entry ? entry.workedDuration || entry.status : holiday?.name || leave?.type || (day > today ? "Nothing planned" : "Nothing logged")}</h2><Arrival mark={entry?.punctuality} /></div>
@@ -77,13 +77,13 @@ export default function AttendancePage() {
           {leave && <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">{entry && `${leave.type}, `}{range(leave.startDate, leave.endDate)}<State>{leave.status}</State></div>}
         </div> : <p className="mt-1 text-sm text-text-muted">{page.error ? "Could not load this day." : "Loading…"}</p>}
       </section>}
-      {isToday && coming.length > 0 && <div className={cn(side, "border-t lg:hidden")}>{comingUp}</div>}
+      {isToday && coming.length > 0 && <div className={cn(side, "border-t xl:hidden")}>{comingUp}</div>}
     </div></Card>
     {ready && <History month={month} entries={entries} />}
   </div>;
 }
 
-// The same month as the calendar above, newest first: a table from md, one block per day below that.
+// The same month as the calendar above, newest first: a table from xl, one block per day below that.
 const History = ({ month, entries }: { month: string; entries: Entry[] }) => {
   const cell = "px-5 py-3.5 align-top", automatic = <Badge variant="outline" className="font-medium text-text-muted">Automatic</Badge>;
   const total = (each: Entry) => each.workedDuration || (each.isOpen ? "In progress" : "–");
@@ -92,7 +92,7 @@ const History = ({ month, entries }: { month: string; entries: Entry[] }) => {
   return <Card className="min-w-0 overflow-hidden">
     <div className="border-b px-5 py-4 md:px-6"><h2 className="text-base font-semibold">Attendance history</h2><p className="mt-0.5 text-sm text-text-muted">{monthName(month)}</p></div>
     {!entries.length ? <p className="px-5 py-6 text-sm text-text-muted md:px-6">No attendance recorded in {monthName(month)}.</p> : <>
-      <table className="hidden w-full text-left text-sm md:table"><thead><tr className="border-b text-text-muted">{["Date", "Clock in", "Clock out", "Total time", "Work summary", "Status"].map((name) => <th key={name} scope="col" className="whitespace-nowrap px-5 py-3 font-medium first:pl-6 last:pr-6">{name}</th>)}</tr></thead>
+      <table className="hidden w-full text-left text-sm xl:table"><thead><tr className="border-b text-text-muted">{["Date", "Clock in", "Clock out", "Total time", "Work summary", "Status"].map((name) => <th key={name} scope="col" className="whitespace-nowrap px-5 py-3 font-medium first:pl-6 last:pr-6">{name}</th>)}</tr></thead>
         <tbody className="divide-y">{entries.map((each) => <tr key={each.id}>
           <th scope="row" className={cn(cell, "whitespace-nowrap pl-6 font-medium")}>{weekday(each.date)} {shortDate(each.date)}</th>
           <td className={cn(cell, "whitespace-nowrap tabular-nums")}>{each.clockIn || "–"}</td>
@@ -101,7 +101,7 @@ const History = ({ month, entries }: { month: string; entries: Entry[] }) => {
           <td className={cn(cell, "w-full text-text-muted")}>{log(each)}</td>
           <td className={cn(cell, "pr-6")}>{marks(each)}</td>
         </tr>)}</tbody></table>
-      <ul className="divide-y text-sm md:hidden">{entries.map((each) => <li key={each.id} className="space-y-1 px-5 py-3.5">
+      <ul className="divide-y text-sm xl:hidden">{entries.map((each) => <li key={each.id} className="space-y-1 px-5 py-3.5">
         <div className="flex items-center justify-between gap-3"><span className="font-medium">{weekday(each.date)} {shortDate(each.date)}</span>{marks(each)}</div>
         <div className="flex flex-wrap items-center gap-2 tabular-nums">{each.clockOut ? `${each.clockIn} to ${each.clockOut}, ${total(each)}` : `Clocked in at ${each.clockIn || "–"}`}{each.clockOutSource === "automatic" && automatic}</div>
         <p className="text-text-muted">{log(each)}</p>

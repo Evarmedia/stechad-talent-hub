@@ -11,12 +11,13 @@ const entry = (id: string, work_date: string, punctuality: string | null) => ({ 
 const show = (person: string) => render(<MemoryRouter initialEntries={[`/admin/users/${person}/attendance`]}><Routes><Route path="/admin/users/:id/attendance" element={<UserAttendance />} /></Routes></MemoryRouter>);
 beforeEach(() => {
   vi.clearAllMocks(); state.patch.mockResolvedValue({});
-  state.get.mockResolvedValue({ data: { user: { first_name: "Ada", email: "ada@example.test" }, entries: [entry("a", "2026-12-29", "late"), entry("b", "2026-12-27", null)], summary: { totalEntries: 2, workedHours: 14 }, pagination: { currentPage: 1, totalPages: 1, totalItems: 2 } } });
+  state.get.mockImplementation(async (path: string) => ({ data: { user: { user_id: path.split("/")[2].toLowerCase(), first_name: "Ada", email: "ada@example.test" }, entries: [entry("a", "2026-12-29", "late"), entry("b", "2026-12-27", null)], summary: { totalEntries: 2, workedHours: 14 }, pagination: { currentPage: 1, totalPages: 1, totalItems: 2 } } }));
 });
 
 it("filters by arrival and corrects one, except on days without a mark", async () => {
   show("ada");
   const mark = await screen.findByRole("combobox", { name: "Arrival on 29 Dec" });
+  expect(screen.getAllByText(/9:40:00/)).toHaveLength(2); // Nigerian time wherever the admin is
   expect(mark).toHaveValue("late"); expect(screen.queryByRole("combobox", { name: "Arrival on 27 Dec" })).not.toBeInTheDocument();
   fireEvent.change(mark, { target: { value: "on_time" } });
   await waitFor(() => expect(state.patch).toHaveBeenCalledWith("admin/users/ada/attendance", "a", { punctuality: "on_time" }));
@@ -25,6 +26,6 @@ it("filters by arrival and corrects one, except on days without a mark", async (
   await waitFor(() => expect(state.get).toHaveBeenLastCalledWith("admin/users/ada/attendance", expect.objectContaining({ punctuality: "late", page: 1 })));
 });
 it("shows your own arrivals without a way to change them", async () => {
-  show("boss");
+  show("BOSS"); // the address may be typed in capitals
   expect(await screen.findByRole("cell", { name: "Late" })).toBeInTheDocument(); expect(screen.queryByRole("combobox", { name: /Arrival on/ })).not.toBeInTheDocument();
 });

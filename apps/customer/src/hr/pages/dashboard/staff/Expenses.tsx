@@ -20,7 +20,7 @@ import apiService from "@stechad/platform-client/apiService";
 import { Loader2, ReceiptText, Wallet } from "lucide-react";
 import CurrencyTotals from "../../../components/CurrencyTotals";
 import ReceiptFillAssist from "../../../components/ReceiptFillAssist";
-import { totalsByCurrency } from "../../../lib/expenseTotals";
+import { claimStatus, totalsByCurrency } from "../../../lib/expenseTotals";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const CATEGORIES = ["Travel", "Equipment", "Internet", "Meals", "Other"];
@@ -303,7 +303,7 @@ const StaffExpensesPage = () => {
                               : "secondary"
                         }
                       >
-                        {item.status}
+                        {claimStatus(item)}
                       </Badge>
                     </TableCell>
                   </TableRow>

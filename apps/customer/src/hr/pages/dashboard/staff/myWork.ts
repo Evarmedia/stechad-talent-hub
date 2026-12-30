@@ -3,13 +3,13 @@ import { useToast } from "@stechad/ui/hooks/use-toast";
 import apiService from "@stechad/platform-client/apiService";
 import { getErrorMessage } from "@stechad/platform-client/errors";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
-import { formatAmount } from "../../../lib/expenseTotals";
+import { claimStatus, formatAmount } from "../../../lib/expenseTotals";
 import { onWorkforceChange } from "../../../lib/workforceChanged";
 import { shortDate } from "../admin/overview";
 
 export type Entry = { id: string; date: string; clockIn: string | null; clockInAt: string | null; clockOut: string | null; workLog: string; status: string; punctuality: string | null; isOpen: boolean; workedMinutes: number | null; workedDuration: string | null; clockOutSource?: string | null };
 export type Leave = { id: string; type: string; startDate: string; endDate: string; status: string; feedback: string; createdAt: string };
-export type Expense = { id: string; category: string; amount: number; currency: string; date: string; status: string; feedback: string };
+export type Expense = { id: string; category: string; amount: number; currency: string; date: string; status: string; feedback: string; receiptName: string | null; receiptUrl: string | null; createdAt: string };
 export type Holiday = { holiday_id: string; name: string; date: string; type: string; region: string | null };
 export type AttendanceSummary = { attendanceRate: number; daysLogged: number; expectedDays: number; today: Entry | null };
 
@@ -30,7 +30,7 @@ export const headline = (now: Entry | null) => !now ? "You haven't clocked in ye
 export type Request = { id: string; kind: "Leave" | "Expense"; title: string; status: string; feedback: string; at: string };
 export const requests = (leave: Leave[], expenses: Expense[]): Request[] => [
   ...leave.map((each) => ({ id: each.id, kind: "Leave" as const, title: `${each.type}, ${range(each.startDate, each.endDate)}`, status: each.status, feedback: each.feedback, at: each.createdAt })),
-  ...expenses.map((each) => ({ id: each.id, kind: "Expense" as const, title: `${each.category}, ${formatAmount(each.amount, each.currency)}`, status: each.status, feedback: each.feedback, at: each.date })),
+  ...expenses.map((each) => ({ id: each.id, kind: "Expense" as const, title: `${each.category}, ${formatAmount(each.amount, each.currency)}`, status: claimStatus(each), feedback: each.feedback, at: each.createdAt })),
 ].sort((a, b) => b.at.localeCompare(a.at));
 
 export function useElapsed(since?: string | null) {
