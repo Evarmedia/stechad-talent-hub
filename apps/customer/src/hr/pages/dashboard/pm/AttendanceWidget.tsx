@@ -1,10 +1,10 @@
 import { Skeleton } from "@stechad/ui/skeleton";
 import ServerDataState from "../../../../components/ServerDataState";
 import AttendanceTimer from "../../../components/AttendanceTimer";
+import WorkSummaryBox from "../../../components/WorkSummaryBox";
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@stechad/ui/card";
-import { Textarea } from "@stechad/ui/textarea";
 import { useToast } from "@stechad/ui/hooks/use-toast";
 import apiService from "@stechad/platform-client/apiService";
 import { Clock3, Loader2, LogIn, LogOut } from "lucide-react";
@@ -113,11 +113,12 @@ const ProjectManagerAttendanceWidget = () => {
         ) : loadError ? <ServerDataState title="Attendance" error={loadError} onRetry={() => { setLoading(true); void loadAttendance(); }} /> : isOpen ? (
           <>
             <AttendanceTimer active startedAt={summary.today.clockInAt} compact />
-            <Textarea
+            <WorkSummaryBox
               className="min-h-[90px]"
+              aria-label="What did you complete today?"
               placeholder="Add the work completed today before clocking out"
               value={workLog}
-              onChange={(event) => setWorkLog(event.target.value)}
+              onChange={setWorkLog}
               disabled={busy}
             />
             <Button type="button" onClick={() => void submitClock(true)} disabled={busy}>
