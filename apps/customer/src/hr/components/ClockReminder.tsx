@@ -5,7 +5,7 @@ import { Button } from "@stechad/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@stechad/ui/dialog";
 import { useAuthContext } from "../../hooks/useAuthContext";
 import { useRemoteData } from "../../hooks/useRemoteData";
-import { hasPersonalWorkforce } from "../lib/permissions";
+import { tracksAttendance } from "../lib/permissions";
 import { announceWorkforceChange, onClockChange } from "../lib/workforceChanged";
 import { LocationOff, StillWorking } from "../pages/dashboard/staff/components/IntervalClock";
 import { useClock, useLocationMissing, type AttendanceSummary } from "../pages/dashboard/staff/myWork";
@@ -13,13 +13,13 @@ import { lastOf, length, time, useReadAt, useServerNow, worked } from "../pages/
 
 const KEY = "stechad:clock-reminder"; // the clock-out or deadline this person closed the reminder for
 const closed = () => { try { return sessionStorage.getItem(KEY) || ""; } catch { return ""; } };
-const withClock = /^(\/attendance|\/dashboard\/(staff|pm)(\/attendance)?)\/?$/; // these pages ask beside the clock itself
+const withClock = /^(\/attendance|\/admin|\/dashboard\/(staff|pm)(\/attendance)?)\/?$/; // these pages ask beside the clock itself
 
 // Interval check-in away from the clock: asks "Still working?" on any HR page, and says so when the interval ran out,
 // also when the app is opened again after that. The browser can't do this while the app is closed.
 export default function ClockReminder() {
   const { user } = useAuthContext(), { pathname } = useLocation();
-  const { data, refresh } = useRemoteData<{ summary: AttendanceSummary }>(hasPersonalWorkforce(user) && user?.role !== "talent" ? "staff/attendance" : null);
+  const { data, refresh } = useRemoteData<{ summary: AttendanceSummary }>(tracksAttendance(user) ? "staff/attendance" : null);
   const clock = useClock(useCallback(async () => { announceWorkforceChange(); }, [])), missing = useLocationMissing(clock), [hidden, setHidden] = useState(closed);
   const rule = data?.summary.clock, entry = data?.summary.today, interval = rule?.type === "interval";
   const ends = interval && entry?.isOpen && entry.endsWith === "interval" && entry.autoClockOutAt ? Date.parse(entry.autoClockOutAt) : null, warning = ends ? ends - rule!.warnMinutes * 6e4 : null;

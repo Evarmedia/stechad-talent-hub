@@ -24,10 +24,12 @@ export const approvalPermission = (type: string, action: string) => type === "le
 export const isAdmin = (user: PermissionUser) => Boolean(user && ["admin", "super_admin"].includes(user.role || ""));
 // Admins clock in and claim expenses like other employees; only the Super Admin has no personal attendance or expenses.
 export const hasPersonalWorkforce = (user: PermissionUser) => Boolean(user && user.role !== "super_admin");
+// Who clocks in. Talents don't: to give it back to them, take "talent" out here and in the backend's `utils/personalWorkforce.js`.
+export const tracksAttendance = (user: PermissionUser) => hasPersonalWorkforce(user) && user?.role !== "talent";
 export const approvalDestination = (user: PermissionUser) => isAdmin(user) ? "/admin/workforce?tab=approvals" : "/workforce/manage?tab=approvals";
 export const adminRedirectForPath = (user: PermissionUser, pathname: string, search = "") => {
   if (!isAdmin(user) || (managedPermissions(user) && !can(user, "hr.admin"))) return null;
-  if (pathname === "/settings") return "/admin/settings";
+  if (["/settings", "/dashboard/settings"].includes(pathname)) return "/admin/settings";
   if (pathname === "/workforce/manage") return `/admin/workforce${search}`;
   if (["/approvals", "/dashboard/staff/approvals", "/dashboard/pm/approvals"].includes(pathname)) return "/admin/workforce?tab=approvals";
   const attendance = ["/attendance", "/dashboard/staff/attendance", "/dashboard/pm/attendance"].includes(pathname);
@@ -49,6 +51,9 @@ export const roleName = (user: { role?: string; role_details?: { name?: string }
 // shortcut: English endings only, use Intl.PluralRules with stored plurals if roles are ever named in other languages.
 export const plural = (name: string) => name.replace(/^.+?(?= of |$)/i, (word) => /s$/i.test(word) ? word : /man$/i.test(word) ? `${word.slice(0, -2)}en` : /[^aeiou]y$/i.test(word) ? `${word.slice(0, -1)}ies` : /(ch|sh|x|z)$/i.test(word) ? `${word}es` : `${word}s`);
 export const personalBasePath = (user: PermissionUser) => isAdmin(user) ? "/admin" : user?.role === "project_manager" ? "/dashboard/pm" : user?.role === "talent" ? "/dashboard/talent" : "/dashboard/staff";
+
+// A person's settings without leaving HR. "/settings" is the same page in the organization console.
+export const settingsPath = (user: PermissionUser) => isAdmin(user) && canVisitHRPath(user, "/admin/settings") ? "/admin/settings" : "/dashboard/settings";
 
 // Role names describe the workspace persona; managed permissions alone authorize surfaces.
 export const managedPermissions = (user: PermissionUser) => user?.role_details?.permissions_managed === true;

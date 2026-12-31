@@ -82,7 +82,7 @@ export default function HRApplication() {
                     <Route path="/attendance" element={<ProtectedRoute><StaffAttendance /></ProtectedRoute>} />
                     <Route path="/approvals" element={<ProtectedRoute><ApprovalsRedirect /></ProtectedRoute>} />
                     <Route path="/expenses" element={<ProtectedRoute requiredPermission="submit_expenses"><StaffExpenses /></ProtectedRoute>} />
-                    <Route path="/settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
+                    <Route path="/dashboard/settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
                     <Route path="/workforce/manage" element={<ProtectedRoute anyPermissions={workforcePermissions}><Management /></ProtectedRoute>} />
                     <Route path="/projects" element={<ProtectedRoute requiredPermission="create_projects"><CreatedProjects /></ProtectedRoute>} />
                     <Route path="/admin/users" element={<ProtectedRoute requiredRole={["admin", "super_admin"]}><AdminUsers /></ProtectedRoute>} />

@@ -1,4 +1,4 @@
-import { can, canAny, isAdmin, hasPersonalWorkforce, workforcePermissions, isCustomEmployee, roleName, managedPermissions, canUseHRSurface, canVisitHRPath } from "../lib/permissions";
+import { can, canAny, isAdmin, hasPersonalWorkforce, tracksAttendance, workforcePermissions, isCustomEmployee, roleName, managedPermissions, canUseHRSurface, canVisitHRPath, settingsPath } from "../lib/permissions";
 
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@stechad/ui/sidebar";
 import { consoleLinks, useOptionalConsole } from "../../workspace/console";
@@ -68,7 +68,6 @@ const adminMenu: MenuItem[] = [
   { icon: Briefcase, label: "Jobs", to: "/admin/jobs" },
   { icon: ClipboardList, label: "Applications", to: "/admin/applications" },
   { icon: ClipboardList, label: "Talent Vetting", to: "/admin/talent-vetting", named: (title) => `${title("talent")} Vetting` },
-  { icon: Settings, label: "Settings", to: "/admin/settings" },
   { icon: Users, label: "Users", to: "/admin/users" },
   { icon: ClipboardList, label: "Audit Logs", to: "/admin/audit-logs" },
   { icon: CalendarDays, label: "Notifications", to: "/admin/notifications" },
@@ -105,17 +104,17 @@ export function AppSidebar() {
   if (!isAdmin(user) && canAny(user, workforcePermissions)) menu.push({ icon: ClipboardList, label: "Manage workforce", to: "/workforce/manage" });
   if (can(user, "create_projects") && !["admin", "super_admin", "project_manager"].includes(user?.role)) menu.push({ icon: FolderKanban, label: "Create projects", to: "/projects" });
   const personal: MenuItem[] = [];
-  if (hasPersonalWorkforce(user) && !menu.some((item) => item.label === "Attendance")) personal.push({ icon: Clock3, label: "Attendance", to: "/attendance" });
+  if (tracksAttendance(user) && !menu.some((item) => item.label === "Attendance")) personal.push({ icon: Clock3, label: "Attendance", to: "/attendance" });
   if (hasPersonalWorkforce(user) && can(user, "submit_expenses") && !menu.some((item) => item.label === "Expenses")) personal.push({ icon: ReceiptText, label: "Expenses", to: "/expenses" });
   // Sometimes only the wallet is open (see canOpenWallet), so the link goes straight there.
   if (canOpenWallet(payroll.data)) personal.push({ icon: Banknote, label: "Payroll", to: canOpenPayroll(payroll.data) ? "/admin/payroll" : "/admin/payroll/wallet" });
   // Admins see their own attendance and expenses, and Payroll, next to Workforce rather than at the end of a long menu.
   const workforceAt = isAdmin(user) ? menu.findIndex((item) => item.to === "/admin/workforce") : -1;
   menu.splice(workforceAt >= 0 ? workforceAt + 1 : menu.length, 0, ...personal);
-  if (!isAdmin(user)) menu.push({ icon: Settings, label: "Settings", to: "/settings" });
   if (managedPermissions(user) && !isAdmin(user)) {
-    adminMenu.filter(item => canVisitHRPath(user, item.to) && canUseHRSurface(user, item.superAdminOnly ? ["super_admin"] : ["admin", "super_admin"]) && !["Messages", "Admin Profile", "Settings", "Payslips"].includes(item.label)).forEach(item => menu.push(item));
+    adminMenu.filter(item => canVisitHRPath(user, item.to) && canUseHRSurface(user, item.superAdminOnly ? ["super_admin"] : ["admin", "super_admin"]) && !["Messages", "Admin Profile", "Payslips"].includes(item.label)).forEach(item => menu.push(item));
   }
+  menu.push({ icon: Settings, label: "Settings", to: settingsPath(user) }); // always last
   const activeMenuPath = menu
     .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
     .sort((first, second) => second.to.length - first.to.length)[0]?.to;

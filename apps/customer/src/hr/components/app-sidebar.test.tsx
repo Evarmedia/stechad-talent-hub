@@ -29,6 +29,21 @@ it("gives admins their own Attendance and Expenses right after Workforce, and th
   render(<MemoryRouter initialEntries={["/admin"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
   for (const name of ["Attendance", "Expenses"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
 });
+it("leaves Attendance out for talents, who keep their expenses", () => {
+  state.user = { role: "talent", effective_permissions: ["submit_expenses"] };
+  render(<MemoryRouter initialEntries={["/dashboard/talent"]}><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
+  expect(screen.getByRole("link", { name: "Expenses" })).toBeInTheDocument(); expect(screen.queryByRole("link", { name: "Attendance" })).not.toBeInTheDocument();
+});
+it.each([["admin", "/admin/settings"], ["super_admin", "/admin/settings"], ["project_manager", "/dashboard/settings"], ["staff", "/dashboard/settings"], ["talent", "/dashboard/settings"]])("ends the %s menu with Settings, inside HR", (role, href) => {
+  state.user = { role, effective_permissions: ["*"] };
+  render(<MemoryRouter><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
+  const last = screen.getAllByRole("link").at(-1)!; expect(last).toHaveTextContent("Settings"); expect(last).toHaveAttribute("href", href);
+});
+it("sends an admin whose role can't open the admin workspace to the settings they can open", () => {
+  state.user = { role: "admin", role_details: { permissions_managed: true }, effective_permissions: ["hr.recruitment"] };
+  render(<MemoryRouter><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);
+  expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/dashboard/settings");
+});
 it("keeps delegated workforce and personal workflows for staff", () => {
   state.user = { role: "staff", effective_permissions: ["manage_staff", "approve_leave", "submit_expenses"] };
   render(<MemoryRouter><SidebarProvider><AppSidebar /></SidebarProvider></MemoryRouter>);

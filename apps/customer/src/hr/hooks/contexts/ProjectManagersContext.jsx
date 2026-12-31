@@ -1,4 +1,4 @@
-import { hasHRResource, managedPermissions, can } from "../../lib/permissions";
+import { hasHRResource } from "../../lib/permissions";
 import { createContext, useContext, useEffect, useState } from "react";
 import apiService from "@stechad/platform-client/apiService";
 
@@ -11,26 +11,8 @@ export const ProjectManagersProvider = ({ children }) => {
   const { user } = useAuthContext();
   const [projectManagers, setProjectManagers] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [pmDashboardData, setPmDashboardData] = useState(null);
 
   const [initialized, setInitialized] = useState(false); // prevents double fetching
-
-  // ---------------------------
-  // FETCH DASHBOARD
-  // ---------------------------
-  const getPmDashboard = async () => {
-    try {
-      const response = await apiService.get(`pm/dashboard`);
-      setPmDashboardData(response.data);
-      // setLoading(false);
-      // console.log("PM Data from context", response.data);
-      return response.data;
-    } catch (error) {
-      console.error("Project Manager dashboard fetch error:", error);
-      // setLoading(false);
-      throw error;
-    }
-  };
 
   const getProjectManagers = async (filters = {}) => {
     setLoading(true);
@@ -76,11 +58,6 @@ export const ProjectManagersProvider = ({ children }) => {
       setLoading(true);
 
       try {
-        if (hasHRResource(user, "hr.project_manager", ["project_manager"]) && (!managedPermissions(user) || can(user, "hr.recruitment"))) {
-          // PMs fetch Dashboard
-          await getPmDashboard();
-        }
-
         if (hasHRResource(user, "hr.recruitment.manage_all", ["admin", "super_admin"])) {
           // Admins fetch pm list ONLY
           await getProjectManagers();
@@ -98,7 +75,6 @@ export const ProjectManagersProvider = ({ children }) => {
 
   const resetPMsState = () => {
     setProjectManagers([]);
-    setPmDashboardData(null);
     setLoading(false);
     setInitialized(false);
   };
@@ -106,9 +82,7 @@ export const ProjectManagersProvider = ({ children }) => {
   const value = {
     projectManagers,
     loading: loading || Boolean(token && user && !initialized && ['admin', 'super_admin', 'project_manager'].includes(user.role)),
-    pmDashboardData,
     getProjectManagers,
-    getPmDashboard,
     resetPMsState,
   };
 

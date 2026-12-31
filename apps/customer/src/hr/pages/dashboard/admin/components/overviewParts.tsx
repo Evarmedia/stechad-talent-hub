@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, type LucideIcon } from "lucide-react";
-import { Pie, PieChart } from "recharts";
+import { Bar, BarChart, CartesianGrid, Pie, PieChart, XAxis, YAxis } from "recharts";
 import { Badge } from "@stechad/ui/badge";
 import { Button } from "@stechad/ui/button";
 import { Card } from "@stechad/ui/card";
@@ -9,7 +9,7 @@ import { ChartContainer, ChartTooltip } from "@stechad/ui/chart";
 import { cn } from "@stechad/ui/lib/utils";
 import { useAuthContext } from "../../../../../hooks/useAuthContext";
 import { canVisitHRPath } from "../../../../lib/permissions";
-import { percent, type Part } from "../overview";
+import { count, PARTS, percent, type Part } from "../overview";
 
 const tones = { amber: "border-amber-600/40 text-amber-700", green: "border-emerald-600/40 text-emerald-700", quiet: "text-text-muted" };
 export const Status = ({ children, tone }: { children: ReactNode; tone: keyof typeof tones }) => <Badge variant="outline" className={cn("whitespace-nowrap font-medium", tones[tone])}>{children}</Badge>;
@@ -45,6 +45,26 @@ export const Panel = ({ title, note, link, footer, children }: { title: string; 
   </Card>;
 export const Meter = ({ value, total, label, className }: { value: number; total: number; label: string; className?: string }) =>
   <div role="img" aria-label={`${label}: ${value} of ${total}`} className={cn("h-2 overflow-hidden rounded-full bg-primary/10", className)}><div className="h-full rounded-full bg-primary" style={{ width: `${percent(value, total)}%` }} /></div>;
+
+export const Row = ({ title, note, lead, children }: { title: string; note?: ReactNode; lead?: ReactNode; children: ReactNode }) => <li className="flex items-center gap-3 py-3 text-sm">
+  {lead}<span className="min-w-0 flex-1"><span className="block font-medium">{title}</span>{note && <span className="text-xs text-text-muted">{note}</span>}</span><span className="shrink-0">{children}</span>
+</li>;
+
+// One count over time. `tick` stands under the bar; `name` is the whole of it, for the tooltip and for people who hear the page.
+export type Column = { tick: string; name: string; value: number };
+export function Columns({ rows, one, many, empty }: { rows: Column[]; one: string; many?: string; empty: string }) {
+  if (!rows.some((row) => row.value)) return <Quiet>{empty}</Quiet>;
+  return <>
+    <ChartContainer config={{}} className="aspect-auto h-44 w-full" aria-hidden><BarChart data={rows} accessibilityLayer={false} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+      <CartesianGrid vertical={false} />
+      <XAxis dataKey="tick" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} />
+      <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} tickCount={4} />
+      <ChartTooltip wrapperStyle={{ zIndex: 10 }} content={({ payload }) => { const row = payload?.[0]?.payload as Column | undefined; return row ? <div className="rounded-md border bg-white px-2.5 py-1.5 text-xs shadow-md"><strong className="tabular-nums">{count(row.value, one, many)}</strong><span className="block text-text-muted">{row.name}</span></div> : null; }} />
+      <Bar dataKey="value" fill={PARTS[0]} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+    </BarChart></ChartContainer>
+    <ul className="sr-only">{rows.map((row) => <li key={row.name}>{row.name}: {count(row.value, one, many)}</li>)}</ul>
+  </>;
+}
 
 // One whole in parts, with every part named and counted beside the ring.
 export function Breakdown({ parts, value, caption, format = String }: { parts: Part[]; value: string; caption: string; format?: (value: number) => string }) {

@@ -68,7 +68,7 @@ it("clocks an admin in, with their own way to change location sharing", async ()
   state.post.mockImplementation(async () => { state.now = day(today, { clockIn: "10:00 AM", clockOut: null, status: "Present", punctuality: "late", isOpen: true, workedDuration: null }); });
   fireEvent.click(await screen.findByRole("button", { name: "Clock in" }));
   expect(await screen.findByText("Clocked in since 10:00 AM")).toBeInTheDocument(); expect(state.post).toHaveBeenCalledWith("staff/attendance/clock-in", {});
-  expect(screen.getByRole("link", { name: "Change location sharing" })).toHaveAttribute("href", "/settings");
+  expect(screen.getByRole("link", { name: "Change location sharing" })).toHaveAttribute("href", "/admin/settings");
 });
 it("counts the holiday for everyone before a regional one on the same date", () => {
   const day = (name: string, type: string, region: string | null = null) => ({ holiday_id: name, name, date: "2027-03-10", type, region });

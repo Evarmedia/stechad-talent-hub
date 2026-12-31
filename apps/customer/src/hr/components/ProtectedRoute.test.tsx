@@ -26,11 +26,17 @@ it.each([
   ["super_admin", [["/attendance", "/admin"], ["/expenses", "/admin"], ["/dashboard/staff/attendance", "/admin"]]],
 ])("redirects obsolete personal and duplicate routes for %s", (role, personal) => {
   state.user = { role, effective_permissions: [], talent: undefined };
-  const paths = [["/settings", "/admin/settings"], ["/workforce/manage", "/admin/workforce"], ["/approvals", "/admin/workforce?tab=approvals"], ...personal];
+  const paths = [["/settings", "/admin/settings"], ["/dashboard/settings", "/admin/settings"], ["/workforce/manage", "/admin/workforce"], ["/approvals", "/admin/workforce?tab=approvals"], ...personal];
   for (const [path, destination] of paths) {
     const view = render(<MemoryRouter initialEntries={[path]}><Routes><Route path={path} element={<ProtectedRoute requiredPermission="not_granted"><p>Obsolete form</p></ProtectedRoute>} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter>);
     expect(screen.getByText(destination)).toBeInTheDocument(); expect(screen.queryByText("Obsolete form")).not.toBeInTheDocument(); view.unmount();
   }
+});
+
+it("sends talents home from Attendance, which they don't have", () => {
+  state.user = { role: "talent", effective_permissions: [], talent: { is_onboarded: true } };
+  render(<MemoryRouter initialEntries={["/attendance"]}><Routes><Route path="/attendance" element={<ProtectedRoute><p>Clock</p></ProtectedRoute>} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter>);
+  expect(screen.getByText("/dashboard/talent")).toBeInTheDocument();
 });
 
 it("admits a known custom employee to staff pages without opening admin routes", () => {
