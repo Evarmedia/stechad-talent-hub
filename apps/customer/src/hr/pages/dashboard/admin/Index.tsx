@@ -1,8 +1,9 @@
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Banknote, CalendarClock, Clock3, FileText, Inbox, Upload, UserCheck, UserPlus, Users } from "lucide-react";
 import { Button } from "@stechad/ui/button";
 import { Card } from "@stechad/ui/card";
+import { Skeleton } from "@stechad/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@stechad/ui/tabs";
 import ServerDataState from "../../../../components/ServerDataState";
 import { useAuthContext } from "../../../../hooks/useAuthContext";
@@ -11,18 +12,29 @@ import { useRemoteData } from "../../../../hooks/useRemoteData";
 import type { AdminOverview } from "../../../../types/dashboard";
 import { useApprovals } from "../../../hooks/useApprovals";
 import { canOpenPayroll, usePayroll } from "../../../hooks/usePayroll";
-import { can, canUseHRSurface, hasPersonalWorkforce } from "../../../lib/permissions";
+import { can, canUseHRSurface, tracksAttendance } from "../../../lib/permissions";
 import { monthName } from "../../../lib/payMonths";
 import { onWorkforceChange } from "../../../lib/workforceChanged";
 import DecisionList from "./components/DecisionList";
 import PinnedAnswers from "./components/PinnedAnswers";
-import { Breakdown, Figure, Initials, LoadError, Meter, More, Panel, Quiet, Status } from "./components/overviewParts";
-import { activity, ago, applicationParts, approvalMix, count, naira, nextPayday, payParts, percent, sentence, shortDate } from "./overview";
+import { Breakdown, Columns, Figure, Initials, LoadError, Meter, More, Panel, Quiet, Row, Status } from "./components/overviewParts";
+import { activity, ago, applicationParts, approvalMix, count, naira, nextPayday, payParts, percent, sentence, shortDate, weekColumns } from "./overview";
+import { ClockCard } from "../staff/components/OwnWork";
+import { useFollow, weekday, type AttendanceSummary } from "../staff/myWork";
 import RunBadge from "./payroll/RunBadge";
 import type { RunsPage } from "./payroll/types";
 
 type Logs = { logs: { audit_log_id: string; actor_name?: string; action: string; target_type: string; occurred_at: string }[] };
 const DEPARTMENTS = 6;
+
+// Admins clock in here too. The figures below count them, so they are read again with the clock.
+function MyClock({ onChange }: { onChange: () => Promise<void> }) {
+  const own = useRemoteData<{ summary: AttendanceSummary }>("staff/attendance"), { refresh } = own;
+  useFollow(refresh);
+  const both = useCallback(async () => { await Promise.all([refresh(), onChange()]); }, [refresh, onChange]);
+  if (own.data) return <ClockCard summary={own.data.summary} refresh={both} />;
+  return own.error ? <Card className="p-5"><LoadError message={own.error} onRetry={own.reload} /></Card> : <Skeleton className="h-[86px]" />;
+}
 
 export default function AdminDashboard() {
   const { user, organizations, activeOrganizationId } = useAuthContext();
@@ -40,7 +52,7 @@ export default function AdminDashboard() {
 
   if (!overview.data) return <ServerDataState title="Overview" error={overview.error} onRetry={overview.reload} />;
 
-  const { statistics: totals, people, applications, recentActivity } = overview.data;
+  const { statistics: totals, people, applications, applicationsByWeek, recentActivity } = overview.data;
   const run = payrollOpen ? runs.data?.runs.find((each) => each.status !== "cancelled") : undefined;
   const runPath = `/admin/payroll/runs/${run?.id}`;
   const organization = organizations?.find((each: { organization_id: string; name: string }) => each.organization_id === activeOrganizationId)?.name;
@@ -60,13 +72,15 @@ export default function AdminDashboard() {
         <p className="mt-1 text-sm text-text-muted">{organization && `${organization} · `}{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {hasPersonalWorkforce(user) && <Button asChild variant="outline"><Link to="/attendance"><Clock3 aria-hidden />My attendance</Link></Button>}
+        {tracksAttendance(user) && <Button asChild variant="outline"><Link to="/attendance"><Clock3 aria-hidden />My attendance</Link></Button>}
         {can(user, "manage_staff") && <>
           <Button asChild variant="outline"><Link to="/admin/workforce/import"><Upload aria-hidden />Import people</Link></Button>
           <Button asChild className="bg-primary text-white hover:bg-primary/90"><Link to="/admin/workforce?invite=1"><UserPlus aria-hidden />Invite member</Link></Button>
         </>}
       </div>
     </div>
+
+    {tracksAttendance(user) && <MyClock onChange={refresh} />}
 
     <div className={`grid gap-4 sm:grid-cols-2 ${figures === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
       <Figure icon={Users} label="People" value={people.total} to="/admin/workforce">{count(people.inactive, "inactive account")}</Figure>
@@ -110,6 +124,15 @@ export default function AdminDashboard() {
         </Panel>}
     </div>
 
+    <div className={applicationsByWeek ? "grid gap-6 xl:grid-cols-2" : ""}>
+      <Panel title="Clocked in" note="People, last 10 working days" link={<More to="/admin/workforce">People</More>}>
+        <Columns one="person" many="people" empty="Nobody clocked in on these days." rows={people.working_days.map(({ date, present }) => ({ tick: shortDate(date), name: `${weekday(date)} ${shortDate(date)}`, value: present }))} />
+      </Panel>
+      {applicationsByWeek && <Panel title="Applications received" note="By week, last 8 weeks" link={<More to="/admin/applications">Applications</More>}>
+        <Columns one="application" empty="None in the last 8 weeks." rows={weekColumns(applicationsByWeek)} />
+      </Panel>}
+    </div>
+
     {approvals.canReview && <DecisionList approvals={approvals} />}
 
     {people.newest.length > 0 && <section aria-labelledby="newest" className="space-y-3">
@@ -136,9 +159,6 @@ const Total = ({ label, value, note }: { label: string; value: ReactNode; note?:
   <dt className="text-xs text-text-muted">{label}</dt>
   <dd className="mt-0.5 flex flex-wrap items-baseline gap-x-2"><span className="text-lg font-semibold">{value}</span>{note && <span className="text-xs text-text-muted">{note}</span>}</dd>
 </div>;
-const Row = ({ title, note, lead, children }: { title: string; note: string; lead?: ReactNode; children: ReactNode }) => <li className="flex items-center gap-3 py-3 text-sm">
-  {lead}<span className="min-w-0 flex-1"><span className="block font-medium">{title}</span><span className="text-xs text-text-muted">{note}</span></span><span className="shrink-0">{children}</span>
-</li>;
 
 function Latest({ recentTalents, recentJobs, recentProjects }: AdminOverview["recentActivity"]) {
   const title = useRoleTitle();

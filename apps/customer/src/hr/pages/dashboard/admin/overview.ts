@@ -5,12 +5,14 @@ import type { PayrollRun } from "./payroll/types";
 
 export type Part = { name: string; value: number; fill: string };
 // The chart colours from DESIGN.md, in their fixed order; the last one is light so it can't be taken for teal.
-const PARTS = ["#8B0000", "#475569", "#B45309", "#0F766E", "#D1D5DB"];
+export const PARTS = ["#8B0000", "#475569", "#B45309", "#0F766E", "#D1D5DB"];
 
 export const percent = (part: number, whole: number) => whole ? Math.round((part / whole) * 100) : 0;
 export const count = (value: number, one: string, many = `${one}s`) => `${value} ${value === 1 ? one : many}`;
 // A date without a time is that calendar day everywhere, so it is never shifted to the device's timezone.
 export const shortDate = (value: string) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: value.length === 10 ? "UTC" : undefined });
+// The first days of the weeks the server counted, as the columns of a chart.
+export const weekColumns = (weeks: { from: string; count: number }[]) => weeks.map(({ from, count: value }) => ({ tick: shortDate(from), name: `Week of ${shortDate(from)}`, value }));
 export const naira = (minor: number) => formatAmount(Math.round(minor / 100), "NGN");
 export const ago = (value: string, now = Date.now()) => {
   const minutes = Math.max(0, Math.floor((now - Date.parse(value)) / 60000));

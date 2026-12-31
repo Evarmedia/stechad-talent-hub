@@ -63,7 +63,6 @@ const DataProviderInner = ({ children }) => {
   const value = {
     // State
     talents: talentsContext.talents,
-    talentDashboardData: talentsContext.talentDashboardData,
     talentProjects: talentsContext.talentProjects,
     jobs: jobsContext.jobs,
     jobsLoading: jobsContext.loading,
@@ -72,7 +71,6 @@ const DataProviderInner = ({ children }) => {
     talentApplications: applicationsContext.talentApplications,
     projects: projectsContext.projects,
     projectManagers: projectManagersContext.projectManagers,
-    pmDashboardData: projectManagersContext.pmDashboardData,
     interviews: interviewContext.interviews,
     allInterviews: interviewContext.allInterviews,
     loading:
@@ -125,7 +123,6 @@ const DataProviderInner = ({ children }) => {
 
     // Project Managers
     getProjectManagers: projectManagersContext.getProjectManagers,
-    getPmDashboard: projectManagersContext.getPmDashboardData,
     resetPMsState: projectManagersContext.resetPMsState,
 
     // interview

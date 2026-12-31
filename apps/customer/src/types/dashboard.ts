@@ -164,8 +164,10 @@ export interface AdminOverview {
   people: {
     total: number; inactive: number; active: number; present: number;
     departments: { name: string; total: number; present: number }[];
+    working_days: { date: string; present: number }[]; // the last 10, oldest first
     newest: { id: string; name: string; employee_id: string | null; job_title: string | null; department: string; present: boolean; joined_at: string }[];
   };
   applications: { pending: number; in_progress: number; accepted: number; rejected: number } | null; // null when the plan has no recruitment
+  applicationsByWeek: { from: string; count: number }[] | null; // the last 8 weeks, oldest first
   recentActivity: { recentTalents: DashboardTalent[]; recentJobs: DashboardJob[]; recentProjects: DashboardProject[] };
 }

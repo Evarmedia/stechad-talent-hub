@@ -10,25 +10,9 @@ export const TalentsProvider = ({ children }) => {
   const { user } = useAuthContext();
 
   const [talents, setTalents] = useState([]);
-  const [talentDashboardData, setTalentDashboardData] = useState(null);
   const [talentProjects, setTalentProjects] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialized, setInitialized] = useState(false); // prevents double fetching
-
-  // ---------------------------
-  // FETCH DASHBOARD
-  // ---------------------------
-  const getTalentDashboard = async () => {
-    try {
-      const response = await apiService.get(`talents/dashboard`);
-      setTalentDashboardData(response.data);
-      // console.log('Talent data from context', response.data);
-      return response.data;
-    } catch (error) {
-      console.error("Talent dashboard fetch error:", error);
-      throw error;
-    }
-  };
 
   // ---------------------------
   // FETCH TALENTS
@@ -85,8 +69,6 @@ export const TalentsProvider = ({ children }) => {
 
       try {
         if (canUseHRSurface(user, ["talent"])) {
-          // Talents fetch their dashboard ONLY
-          await getTalentDashboard();
           await getTalentProjects();
         }
 
@@ -153,7 +135,6 @@ export const TalentsProvider = ({ children }) => {
   const resetTalentState = () => {
     setTalents([]);
     setTalentProjects([]);
-    setTalentDashboardData(null);
     setInitialized(false);
     setLoading(false);
   };
@@ -163,7 +144,6 @@ export const TalentsProvider = ({ children }) => {
   // ---------------------------
   const value = {
     talents,
-    talentDashboardData,
     talentProjects,
     loading: loading || Boolean(token && user && !initialized && ['admin', 'super_admin', 'project_manager', 'talent'].includes(user.role)),
     getTalents,

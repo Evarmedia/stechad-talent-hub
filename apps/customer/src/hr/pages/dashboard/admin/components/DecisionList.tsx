@@ -4,17 +4,18 @@ import { Button } from "@stechad/ui/button";
 import { Skeleton } from "@stechad/ui/skeleton";
 import { cn } from "@stechad/ui/lib/utils";
 import ReviewActionDialog from "../../../../components/ReviewActionDialog";
+import { useAuthContext } from "../../../../../hooks/useAuthContext";
+import { approvalDestination } from "../../../../lib/permissions";
 import { approvalLabel, type Approval, type useApprovals } from "../../../../hooks/useApprovals";
 import { requestText, typeName } from "../overview";
 import { Initials, LoadError, More, Status } from "./overviewParts";
 
 const SHOWN = 7;
-const APPROVALS = "/admin/workforce?tab=approvals";
 
 // This person's queue, short enough for the dashboard, with every decision made in place. Buttons wait for the reload after a
 // decision, so a request that was just decided can't be decided again.
 export default function DecisionList({ approvals: { items, loading, error, reload, review, dialog } }: { approvals: ReturnType<typeof useApprovals> }) {
-  const [filter, setFilter] = useState<"all" | Approval["type"]>("all");
+  const { user } = useAuthContext(), [filter, setFilter] = useState<"all" | Approval["type"]>("all");
   const of = (type: typeof filter) => (items || []).filter((item) => type === "all" || item.type === type);
   const shown = of(filter);
   return <section aria-labelledby="decisions" className="rounded-lg border bg-white">
@@ -42,7 +43,7 @@ export default function DecisionList({ approvals: { items, loading, error, reloa
           return <Button key={action} size="sm" variant="outline" disabled={loading} className={refuse ? "" : "border-primary/40 text-primary hover:bg-primary-light"} onClick={() => review(item, action)} aria-label={`${approvalLabel(action, item)}: ${item.owner}, ${requestText(item)}`}><Icon aria-hidden />{approvalLabel(action, item)}</Button>;
         })}</div>
       </li>)}</ul>}
-    {!error && shown.length > SHOWN && <div className="border-t px-5 py-3"><More to={APPROVALS}>All requests</More></div>}
+    {!error && shown.length > SHOWN && <div className="border-t px-5 py-3"><More to={approvalDestination(user)}>All requests</More></div>}
     <ReviewActionDialog {...dialog} />
   </section>;
 }

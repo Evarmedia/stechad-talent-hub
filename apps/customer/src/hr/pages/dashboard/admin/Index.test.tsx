@@ -5,15 +5,15 @@ import { PayrollContext, type PayrollStatus } from "../../../hooks/usePayroll";
 import AdminDashboard from "./Index";
 import { activity, ago, nextPayday, payParts, requestText, shortDate } from "./overview";
 
-const state = vi.hoisted(() => ({ user: {} as Record<string, unknown>, answers: {} as Record<string, unknown>, get: vi.fn(), put: vi.fn(), toast: vi.fn() }));
+const state = vi.hoisted(() => ({ user: {} as Record<string, unknown>, answers: {} as Record<string, unknown>, get: vi.fn(), put: vi.fn(), post: vi.fn(), toast: vi.fn() }));
 vi.mock("../../../../hooks/useAuthContext", () => ({ useAuthContext: () => ({ user: state.user, organizations: [{ organization_id: "o1", name: "Acme" }], activeOrganizationId: "o1" }) }));
-vi.mock("@stechad/platform-client/apiService", () => ({ default: { get: state.get, put: state.put } }));
+vi.mock("@stechad/platform-client/apiService", () => ({ default: { get: state.get, put: state.put, post: state.post } }));
 vi.mock("@stechad/ui/hooks/use-toast", () => ({ useToast: () => ({ toast: state.toast }) }));
 
 const overview = {
   statistics: { totalUsers: 40, softDeletedUsers: 3, totalTalents: 12, totalProjectManagers: 4, totalJobs: 9, totalApplications: 31, newUsersThisMonth: 5, openJobs: 6, newJobsThisMonth: 2, newApplicationsThisMonth: 8 },
-  people: { total: 21, inactive: 1, active: 20, present: 15, departments: [{ name: "Sales", total: 12, present: 9 }, { name: "Unassigned", total: 8, present: 6 }], newest: [{ id: "p1", name: "Ngozi Eze", employee_id: "EMP-9", job_title: null, department: "Sales", present: true, joined_at: "2026-12-20T09:00:00Z" }] },
-  applications: { pending: 11, in_progress: 9, accepted: 7, rejected: 4 },
+  people: { total: 21, inactive: 1, active: 20, present: 15, departments: [{ name: "Sales", total: 12, present: 9 }, { name: "Unassigned", total: 8, present: 6 }], newest: [{ id: "p1", name: "Ngozi Eze", employee_id: "EMP-9", job_title: null, department: "Sales", present: true, joined_at: "2026-12-20T09:00:00Z" }], working_days: [{ date: "2026-12-28", present: 1 }, { date: "2026-12-29", present: 14 }] },
+  applications: { pending: 11, in_progress: 9, accepted: 7, rejected: 4 }, applicationsByWeek: [{ from: "2026-12-14", count: 3 }, { from: "2026-12-21", count: 1 }],
   recentActivity: { recentTalents: [], recentJobs: [], recentProjects: [] },
 };
 const leave = { id: "l1", type: "leave", owner: "Tunde Bakare", item: "Annual leave: 2027-01-11 – 2027-01-15", title: "Annual leave", start_date: "2027-01-11", end_date: "2027-01-15", status: "Pending", actions: ["approved", "rejected"], description: "Family trip" };
@@ -26,7 +26,7 @@ const asked = () => state.get.mock.calls.map(([path]) => path);
 beforeEach(() => {
   vi.clearAllMocks();
   state.user = { role: "admin", effective_permissions: ["*"] };
-  state.answers = { "admin/dashboard": overview, "staff/approvals": [leave, claim], "payroll/runs": { runs: [{ ...run, id: "r0", status: "cancelled" }, run], total: 2 }, "payroll/settings": { payday: 28 }, "admin/audit-logs": { logs: [{ audit_log_id: "a1", action: "user.updated", target_type: "User", occurred_at: "2026-12-01T00:00:00Z" }] }, "analytics/ask/pins": { pins: [] } };
+  state.answers = { "staff/attendance": { summary: { attendanceRate: 0, daysLogged: 0, expectedDays: 0, today: null } }, "admin/dashboard": overview, "staff/approvals": [leave, claim], "payroll/runs": { runs: [{ ...run, id: "r0", status: "cancelled" }, run], total: 2 }, "payroll/settings": { payday: 28 }, "admin/audit-logs": { logs: [{ audit_log_id: "a1", action: "user.updated", target_type: "User", occurred_at: "2026-12-01T00:00:00Z" }] }, "analytics/ask/pins": { pins: [] } };
   state.get.mockImplementation(async (path: string) => { if (state.answers[path] instanceof Error) throw state.answers[path]; return { data: state.answers[path] }; });
   state.put.mockResolvedValue({ success: true });
 });
@@ -46,6 +46,23 @@ it("shows a super admin the latest payroll that wasn't cancelled, and the audit 
   expect(await screen.findByRole("heading", { name: "Payroll summary" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Review payroll" })).toHaveAttribute("href", "/admin/payroll/runs/r1"); expect(screen.getByText("80%")).toBeInTheDocument();
   expect(await screen.findByText("User updated")).toBeInTheDocument(); expect(screen.queryByRole("link", { name: "My attendance" })).not.toBeInTheDocument();
+});
+it("lets an admin clock in here, and reads the figures again after it", async () => {
+  show(); expect(await screen.findByText("You haven't clocked in yet")).toBeInTheDocument();
+  state.post.mockImplementation(async () => { state.answers["staff/attendance"] = { summary: { attendanceRate: 0, daysLogged: 1, expectedDays: 1, today: { id: "t", date: "2026-12-30", clockIn: "08:40 AM", clockInAt: "2026-12-30T07:40:00Z", punctuality: "early", status: "Present", isOpen: true } } }; state.answers["admin/dashboard"] = { ...overview, people: { ...overview.people, present: 16 } }; });
+  fireEvent.click(screen.getByRole("button", { name: "Clock in" }));
+  expect(await screen.findByText("Clocked in since 08:40 AM")).toBeInTheDocument(); expect(await screen.findByText("80% of 20 active people")).toBeInTheDocument();
+  expect(state.post).toHaveBeenCalledWith("staff/attendance/clock-in", {}); expect(screen.getByRole("button", { name: "Clock out" })).toBeDisabled();
+});
+it("keeps the figures when the clock can't be read, and gives a super admin none", async () => {
+  state.answers["staff/attendance"] = new Error("Attendance is down"); const view = show();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Attendance is down"); expect(screen.getByText("75% of 20 active people")).toBeInTheDocument();
+  view.unmount(); state.get.mockClear(); state.user = { role: "super_admin", effective_permissions: ["*"] }; show(); await screen.findByRole("heading", { name: "Overview" });
+  expect(asked()).not.toContain("staff/attendance"); expect(screen.queryByRole("button", { name: "Clock in" })).not.toBeInTheDocument();
+});
+it("reads the charts out for people who can't see them", async () => {
+  show(); await screen.findByRole("heading", { name: "Clocked in" });
+  for (const text of ["Mon 28 Dec: 1 person", "Tue 29 Dec: 14 people", "Week of 14 Dec: 3 applications", "Week of 21 Dec: 1 application"]) expect(screen.getByText(text)).toBeInTheDocument();
 });
 it("filters the requests and decides one in place", async () => {
   show(); const list = within(await screen.findByRole("region", { name: "Needs your decision" })); await list.findByText("Annual leave, 11 Jan to 15 Jan");
@@ -91,18 +108,18 @@ it("drops payroll when it was turned off after the app was opened", async () => 
   expect(await screen.findByRole("heading", { name: "Applications" })).toBeInTheDocument(); await waitFor(() => expect(screen.queryByText("Payroll, take-home")).not.toBeInTheDocument()); expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 it("leaves recruitment out when the plan doesn't include it", async () => {
-  state.answers["admin/dashboard"] = { ...overview, applications: null, statistics: { ...overview.statistics, totalJobs: null, openJobs: null, newJobsThisMonth: null, totalApplications: null, newApplicationsThisMonth: null } }; show();
+  state.answers["admin/dashboard"] = { ...overview, applications: null, applicationsByWeek: null, statistics: { ...overview.statistics, totalJobs: null, openJobs: null, newJobsThisMonth: null, totalApplications: null, newApplicationsThisMonth: null } }; show();
   expect(await screen.findByText("75% of 20 active people")).toBeInTheDocument(); expect(screen.getAllByText("Not in your plan")).toHaveLength(2);
-  expect(screen.queryByText("Applications to review")).not.toBeInTheDocument(); expect(screen.queryByRole("heading", { name: "Applications" })).not.toBeInTheDocument();
+  for (const name of ["Applications", "Applications received"]) expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument(); expect(screen.queryByText("Applications to review")).not.toBeInTheDocument();
 });
 it("says when the figures themselves can't be loaded", async () => {
   state.answers["admin/dashboard"] = new Error("Server unavailable"); show();
   expect(await screen.findByRole("alert")).toHaveTextContent("Server unavailable");
 });
 it("reads well for an organization that has just started", async () => {
-  state.answers["admin/dashboard"] = { ...overview, statistics: { ...overview.statistics, totalApplications: 0 }, people: { total: 0, inactive: 0, active: 0, present: 0, departments: [], newest: [] }, applications: { pending: 0, in_progress: 0, accepted: 0, rejected: 0 } };
+  state.answers["admin/dashboard"] = { ...overview, statistics: { ...overview.statistics, totalApplications: 0 }, people: { total: 0, inactive: 0, active: 0, present: 0, departments: [], newest: [], working_days: [{ date: "2026-12-29", present: 0 }] }, applicationsByWeek: [{ from: "2026-12-21", count: 0 }], applications: { pending: 0, in_progress: 0, accepted: 0, rejected: 0 } };
   state.answers["staff/approvals"] = []; show();
-  expect(await screen.findByText("No active people yet.")).toBeInTheDocument(); expect(screen.getByText("No applications yet.")).toBeInTheDocument(); expect(screen.getByText("0% of 0 active people")).toBeInTheDocument();
+  expect(await screen.findByText("No active people yet.")).toBeInTheDocument(); for (const text of ["No applications yet.", "Nobody clocked in on these days.", "None in the last 8 weeks."]) expect(screen.getByText(text)).toBeInTheDocument(); expect(screen.getByText("0% of 0 active people")).toBeInTheDocument();
   expect(await screen.findByText("Nothing to decide")).toBeInTheDocument(); expect(screen.queryByText("Newest people")).not.toBeInTheDocument(); expect(screen.getByText("No Talents yet.")).toBeInTheDocument();
 });
 it("works out paydays, pay parts and request text", () => {

@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { can, canAny, adminRedirectForPath, isCustomEmployee, personalBasePath, managedPermissions, canUseHRSurface, canVisitHRPath } from '../lib/permissions';
+import { can, canAny, adminRedirectForPath, isCustomEmployee, personalBasePath, managedPermissions, canUseHRSurface, canVisitHRPath, tracksAttendance } from '../lib/permissions';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../../hooks/useAuthContext';
 
@@ -46,6 +46,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole,
   // user to their own HR home. Inside their own area a missing capability still reads Access denied,
   // because redirecting there would loop.
   const home = personalBasePath(user);
+  if (location.pathname === "/attendance" && !tracksAttendance(user)) return <Navigate to={home} replace />;
   const area = personaAreas.find(prefix => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`));
   // "You are paid" notices carry the staff address for everyone, so admins and project managers go on to their own payslips.
   const ownPayslips = location.pathname === "/dashboard/staff/payslips" && home !== "/dashboard/talent";
