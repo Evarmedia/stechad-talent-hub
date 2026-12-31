@@ -164,7 +164,7 @@ function Latest({ recentTalents, recentJobs, recentProjects }: AdminOverview["re
   const title = useRoleTitle();
   return <Card className="min-w-0 p-5"><Tabs defaultValue="talents">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-base font-semibold">Latest</h2>
-      <TabsList className="[&>button]:border-0 [&>button]:bg-transparent [&>button[data-state=active]]:bg-white [&>button[data-state=active]]:text-primary"><TabsTrigger value="talents">{title("talent", true)}</TabsTrigger><TabsTrigger value="jobs">Jobs</TabsTrigger><TabsTrigger value="projects">Projects</TabsTrigger></TabsList></div>
+      <TabsList><TabsTrigger value="talents">{title("talent", true)}</TabsTrigger><TabsTrigger value="jobs">Jobs</TabsTrigger><TabsTrigger value="projects">Projects</TabsTrigger></TabsList></div>
     <TabsContent value="talents">
       {recentTalents.length ? <ul className="divide-y">{recentTalents.map((talent) => { const name = `${talent.user.first_name || ""} ${talent.user.last_name || ""}`.trim() || "Unnamed person"; return <Row key={talent.talent_id} title={name} note={talent.user.country || "No country given"} lead={<Initials name={name} className="h-8 w-8" />}><Status tone={talent.is_vetted ? "green" : "amber"}>{talent.is_vetted ? "Vetted" : "Not vetted"}</Status></Row>; })}</ul> : <Quiet>No {title("talent", true)} yet.</Quiet>}
       <More to="/admin/talents">All {title("talent", true)}</More>
