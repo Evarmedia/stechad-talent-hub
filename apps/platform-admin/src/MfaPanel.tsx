@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { Button } from '@stechad/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@stechad/ui/card';
 import api from '@stechad/platform-client/apiService';
@@ -48,7 +49,8 @@ export default function MfaPanel({ identity, onVerified, replacement = false, re
     document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
   };
   return <Card className="mx-auto max-w-xl"><CardHeader><CardTitle>{recoveryCodes.length ? 'Save recovery codes' : setup ? 'Set up platform MFA' : 'Verify platform access'}</CardTitle></CardHeader><CardContent className="space-y-4">
-    <p className="text-sm text-muted-foreground">{recoveryCodes.length ? 'Keep these one-use codes somewhere safe. They are shown only now. Losing your authenticator and these codes can lock you out.' : 'Use an authenticator app to protect internal administration. Verification lasts 30 minutes for this signed-in session.'}</p>
+    <p className="text-sm text-muted-foreground">{recoveryCodes.length ? 'Keep these one-use codes somewhere safe. They are shown only now.' : 'Use an authenticator app to protect internal administration. Verification lasts 30 minutes for this signed-in session.'}</p>
+    <div role="note" className="flex items-start gap-2 rounded-lg border border-amber-600/40 bg-amber-50 p-4 text-sm"><TriangleAlert aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-amber-700" /><div className="space-y-1"><p className="font-semibold">Lost access can't be recovered</p><p>If you lose both your authenticator and your recovery codes, your platform access can't be restored. Nobody can reset it, not even another super admin.</p><p>If you lose only one, sign in with the other and choose Replace authenticator straight away.</p></div></div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {expired && <p role="alert">Setup expired. Start a new setup.</p>}
     {recoveryCodes.length > 0 ? <><SecretField id="recovery-codes" label="Recovery codes" value={recoveryCodes.join('  ')} readOnly /><div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={downloadRecoveryCodes}>Download as .txt</Button><Button onClick={() => { setRecoveryCodes([]); onVerified(); }}>I have saved my recovery codes</Button></div></> : <>

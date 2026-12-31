@@ -30,7 +30,9 @@ it('enrolls MFA and shows recovery codes once before exposing platform metadata'
     return { config, data: { success: true, data }, status: 200, statusText: 'OK', headers: {} };
   };
   render(<PlatformApp />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Set up authenticator' }));
+  const setUp = await screen.findByRole('button', { name: 'Set up authenticator' });
+  expect(screen.getByText(/lose both your authenticator and your recovery codes/)).toBeInTheDocument();
+  fireEvent.click(setUp);
   expect(await screen.findByLabelText('Authenticator setup key')).toHaveAttribute('type', 'password');
   const qr = screen.getByRole('img', { name: 'QR code for your authenticator app' });
   expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M\d/);
@@ -40,6 +42,7 @@ it('enrolls MFA and shows recovery codes once before exposing platform metadata'
   fireEvent.change(screen.getByLabelText('Authenticator code'), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm authenticator' }));
   expect(await screen.findByRole('heading', { name: 'Save recovery codes' })).toBeInTheDocument();
+  expect(screen.getByText(/lose both your authenticator and your recovery codes/)).toBeInTheDocument();
   expect(listRequested).toBe(false);
   const blobs: Blob[] = []; let downloaded = '';
   const revoke = vi.fn();
@@ -175,7 +178,9 @@ it('uses recovery verification and replaces the authenticator only with an audit
     return {config,status:200,statusText:'OK',headers:{},data:{success:true,data}};
   };
   render(<PlatformApp />);
-  fireEvent.click(await screen.findByRole('button',{name:'Use a recovery code instead'}));
+  const useRecovery=await screen.findByRole('button',{name:'Use a recovery code instead'});
+  expect(screen.getByText(/lose both your authenticator and your recovery codes/)).toBeInTheDocument();
+  fireEvent.click(useRecovery);
   fireEvent.change(screen.getByLabelText('Recovery code'),{target:{value:'one-use-code'}});
   fireEvent.click(screen.getByRole('button',{name:'Use recovery code'}));
   fireEvent.click(await screen.findByRole('button',{name:'Replace authenticator'}));
