@@ -242,7 +242,7 @@ The `AuthProvider` checks the stored access token on startup with `GET /auth/me`
 - Public authentication endpoints bypass automatic retry behavior.
 - Revoked or expired sessions clear locally stored credentials and redirect to login.
 - Email addresses are normalized to lowercase before authentication requests.
-- Password forms match the backend minimum of six characters and provide live confirmation feedback.
+- Password forms match the backend minimum of eight characters and provide live confirmation feedback.
 
 The main local-storage keys are:
 
