@@ -267,11 +267,12 @@ function Editor({ organizationId }: { organizationId: string }) {
   // Links in the preview never leave the editor.
   const preview = <div onClickCapture={(event) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); }}><PublicTalentPage page={page} signup={<SignupPreview />} edit={pageEditing} /></div>;
   const asked = confirm?.kind === "brand" ? [`Remove ${short(confirm.entry.name.trim() || "this colour")}?`, <UsesOf draft={draft} entry={confirm.entry} />, "Remove colour"] as const : CONFIRM[confirm?.kind ?? "reset"];
+  const upToDate = state.published && !dirty && !state.has_unpublished_changes;
   const status = !state.published ? "Not published" : dirty || state.has_unpublished_changes ? "Live · changes not published" : "Live";
   const parts = PARTS.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={picked === key} aria-label={listOpen ? undefined : label} title={listOpen ? undefined : label} onClick={() => show(key)}
     className={listOpen ? `flex w-full items-center gap-2 rounded-md border-0 px-2 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${picked === key ? "bg-primary/10 font-semibold text-primary" : "bg-transparent text-text-main hover:bg-muted"}` : `${iconButton} ${picked === key ? "bg-primary/10 text-primary" : ""}`}><Icon className="h-4 w-4 shrink-0" aria-hidden />{listOpen && label}</button>);
 
-  return <PaletteContext.Provider value={{ palette, add: addColor }}><main id="workspace-main" tabIndex={-1} className="flex h-[calc(100svh-var(--workspace-header-height,86px)-1px)] min-h-[560px] flex-col">
+  return <PaletteContext.Provider value={{ palette, add: addColor }}><main id="workspace-main" tabIndex={-1} className="flex flex-col md:h-[calc(100svh-var(--workspace-header-height,86px)-1px)] md:min-h-[560px]">
     <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
       <div className="mr-auto min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
         <p className="text-xs text-text-muted"><span className={state.published ? "text-emerald-700" : ""}>{status}</span> · /talent/{state.organization.slug}{dirty ? " · Unsaved changes" : ""}</p></div>
@@ -279,18 +280,19 @@ function Editor({ organizationId }: { organizationId: string }) {
         {([["desktop", "Desktop", Monitor], ["phone", "Phone", Smartphone]] as const).map(([value, label, Icon]) => <ToggleGroupItem key={value} value={value} aria-label={label} title={label} className="h-8 border-0 bg-transparent px-2.5 text-text-muted hover:bg-muted hover:text-text-main data-[state=on]:bg-primary/10 data-[state=on]:text-primary"><Icon className="h-4 w-4" aria-hidden /></ToggleGroupItem>)}
       </ToggleGroup>
       {/* Undo works on the text being edited too, so pressing it keeps the caret there. */}
-      <div role="group" aria-label="History" data-text-tools className="flex" onMouseDown={(event) => event.preventDefault()}>
+      <div role="group" aria-label="History" data-text-tools className="hidden md:flex" onMouseDown={(event) => event.preventDefault()}>
         <button type="button" className={iconButton} aria-label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled={!canUndo} onClick={() => { setNotice(""); undo(); }}><Undo2 className="h-4 w-4" aria-hidden /></button>
         <button type="button" className={iconButton} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" disabled={!canRedo} onClick={() => { setNotice(""); redo(); }}><Redo2 className="h-4 w-4" aria-hidden /></button>
       </div>
       {state.published && <a className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-2 hover:underline" href={`/talent/${state.organization.slug}`} target="_blank" rel="noopener noreferrer">View live page<ExternalLink className="h-3.5 w-3.5" aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a>}
       {state.published && <Button variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => setConfirm({ kind: "unpublish" })}>Take offline</Button>}
-      <Button variant="outline" size="sm" disabled={!dirty || Boolean(busy)} onClick={() => void onSave()}>{busy === "save" ? "Saving…" : "Save draft"}</Button>
-      <Button size="sm" disabled={Boolean(busy) || (state.published && !dirty && !state.has_unpublished_changes)} onClick={() => void onPublish()}>{busy === "publish" ? "Publishing…" : state.published ? "Publish changes" : "Publish"}</Button>
+      {/* Phones can't edit, so Save and Publish show there only when there is something to save or publish. */}
+      <Button variant="outline" size="sm" className={dirty ? "" : "hidden md:inline-flex"} disabled={!dirty || Boolean(busy)} onClick={() => void onSave()}>{busy === "save" ? "Saving…" : "Save draft"}</Button>
+      <Button size="sm" className={upToDate ? "hidden md:inline-flex" : ""} disabled={Boolean(busy) || upToDate} onClick={() => void onPublish()}>{busy === "publish" ? "Publishing…" : state.published ? "Publish changes" : "Publish"}</Button>
     </header>
     {(error || notice) && <div className={`flex items-center gap-3 border-b px-4 py-2 text-sm ${error ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`} role={error ? "alert" : "status"}>
       <span>{error || notice}</span>{conflict && <Button size="sm" variant="outline" onClick={() => void load()}>Reload</Button>}</div>}
-    <p className="p-6 text-sm text-text-muted md:hidden">The talent page editor works on a tablet or computer. <a className="text-primary underline" href={`/talent/${state.organization.slug}`}>See your page</a>.</p>
+    <p className="p-6 text-sm text-text-muted md:hidden">To edit your page, open it on a tablet or computer. Sign-ups and Share work here.</p>
     <div className="hidden min-h-0 flex-1 md:flex">
       <nav aria-label="Talent page parts" className={`shrink-0 overflow-y-auto border-r border-border bg-background ${listOpen ? "w-60 space-y-4 p-3" : "flex w-12 flex-col items-center gap-1 py-3"}`}>
         <button type="button" className={`${iconButton} ${listOpen ? "float-right -mt-1" : ""}`} aria-label={listOpen ? "Collapse the section list" : "Show the section list"} aria-expanded={listOpen} title={listOpen ? "Collapse" : "Sections"} onClick={() => setListOpen(!listOpen)}>{listOpen ? <PanelLeftClose className="h-4 w-4" aria-hidden /> : <PanelLeftOpen className="h-4 w-4" aria-hidden />}</button>

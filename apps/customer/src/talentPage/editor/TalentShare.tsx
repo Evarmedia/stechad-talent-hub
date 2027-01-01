@@ -137,7 +137,7 @@ function Share({ organizationId }: { organizationId: string }) {
   };
 
   const url = page ? `${window.location.origin}/talent/${page.organization.slug}` : "";
-  return <main id="workspace-main" tabIndex={-1} className="flex min-h-[calc(100svh-var(--workspace-header-height,86px))] flex-col">
+  return <main id="workspace-main" tabIndex={-1} className="flex flex-col md:min-h-[calc(100svh-var(--workspace-header-height,86px))]">
     <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
       <div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
     </header>
@@ -175,8 +175,8 @@ function Share({ organizationId }: { organizationId: string }) {
         {invites === null ? <p role="status" className="px-4 py-6 text-sm text-text-muted">Loading invites…</p>
           : invites.length === 0 ? <p className="px-4 py-6 text-sm text-text-muted">You haven't invited anyone yet.</p>
           : <ul className="px-4">{invites.map((invite) => <li key={invite.invite_id} className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{invite.email}</p>
+            <div className="min-w-0 flex-1 basis-64">
+              <p className="break-words font-medium sm:truncate">{invite.email}</p>
               <p className="text-xs text-text-muted">{invite.status === "accepted" && invite.responded_at ? `Joined ${day(invite.responded_at)}` : `Sent ${day(invite.sent_at)}${invite.send_count > 1 ? ` (${invite.send_count} times)` : ""}`}{invite.invited_by ? ` · by ${invite.invited_by}` : ""}{invite.status === "pending" ? ` · works until ${day(invite.expires_at)}` : ""}</p>
             </div>
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[invite.status].tone}`}>{STATUS[invite.status].label}</span>
