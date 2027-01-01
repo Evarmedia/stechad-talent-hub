@@ -119,7 +119,8 @@
 @media (max-width: 767px) {
   /* Phones: a dark horizontal strip with labels, whatever the folded choice. */
   /* The strip keeps its own height; without the rows, tall screens stretch it into an empty dark block. */
-  .console { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  /* The top bar wraps to 135px here, so 86px would leave empty scrolling under short pages. */
+  .console { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: calc(100svh - 135px); }
   .console-sidebar, .console-sidebar.folded { width: auto; overflow: visible; }
   .console-sidebar-inner { position: static; flex-direction: row; align-items: center; max-height: none; padding: 8px 12px; overflow-x: auto; }
   .console-sidebar-top, .console-heading, .console-note { display: none; }

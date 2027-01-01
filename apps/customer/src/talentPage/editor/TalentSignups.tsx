@@ -116,7 +116,7 @@ function Signups({ organizationId }: { organizationId: string }) {
 
   const tile = (label: string, value: number | undefined) => <div className="rounded-lg border border-border bg-background p-4"><p className="text-sm text-text-muted">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value ?? "–"}</p></div>;
   const current = TABS.find((tab) => tab.status === status)!;
-  return <main id="workspace-main" tabIndex={-1} className="flex min-h-[calc(100svh-var(--workspace-header-height,86px))] flex-col">
+  return <main id="workspace-main" tabIndex={-1} className="flex flex-col md:min-h-[calc(100svh-var(--workspace-header-height,86px))]">
     <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
       <div className="flex flex-wrap items-center gap-3"><h1 className="text-lg font-semibold">Talent page</h1><TalentPageNav /></div>
     </header>
