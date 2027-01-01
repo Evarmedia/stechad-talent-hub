@@ -23,7 +23,7 @@ const productStatus = (product: Product) => product.status === 'coming_soon' ? '
 const seats = (product: Product) => { const s = product.subscription; return s ? s.seat_quantity === null ? `${s.seats_used} assigned, unlimited` : `${s.seats_used} of ${s.seat_quantity} seats assigned` : '—'; };
 
 function Stat({ label, value, detail, urgent = false }: { label: string; value: string; detail?: string; urgent?: boolean }) {
-  return <div className={`rounded-lg border p-5 ${urgent ? 'border-amber-300 bg-amber-50' : 'bg-background'}`}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-xl font-semibold">{value}</p>{detail && <p className={`mt-1 text-sm ${urgent ? 'font-medium text-amber-900' : 'text-muted-foreground'}`}>{detail}</p>}</div>;
+  return <div className={`flex items-baseline justify-between gap-4 rounded-lg border p-4 sm:block sm:p-5 ${urgent ? 'border-amber-300 bg-amber-50' : 'bg-background'}`}><p className="shrink-0 text-sm text-muted-foreground">{label}</p><div className="min-w-0 text-right sm:mt-2 sm:text-left"><p className="font-semibold sm:text-xl">{value}</p>{detail && <p className={`mt-1 text-sm ${urgent ? 'font-medium text-amber-900' : 'text-muted-foreground'}`}>{detail}</p>}</div></div>;
 }
 // Managers see the trial countdown on the product card.
 const trialOf = (product: { subscription?: { status: string; trial_end?: string | null } | null }) => product.subscription?.status === 'trialing' && product.subscription.trial_end ? trialLeft(product.subscription.trial_end) : null;
@@ -80,14 +80,14 @@ export default function ProductPage({ productKey, tab }: { productKey: string; t
           : product.activation.status === 'suspended' ? <Guidance>{product.name} is suspended by platform administration. Existing records are kept.</Guidance>
           : commercialBlock(product) ? <Guidance>The {product.name} subscription is not active, so access is paused. {manager ? <Link className="font-semibold text-primary underline" to="/organization/billing">Manage subscription</Link> : 'Ask an owner or administrator to renew it.'}</Guidance>
           : !product.can_access ? <Guidance>{manager ? <>You have no {product.name} role yet. <Link className="font-semibold text-primary underline" to={`${pagePath}/access`}>Assign yourself a role</Link> to use {product.name}.</> : `Ask your organization administrator to manage ${product.name} access.`}</Guidance> : null}
-        {product.activation && <div className="grid gap-4 sm:grid-cols-3">
+        {product.activation && <div className="grid gap-2 sm:grid-cols-3 sm:gap-4">
           <Stat label="Your access" value={product.access_role || 'No role yet'} />
           {manager && <Stat label="Plan" value={product.subscription?.plan_name || '—'} detail={trialOf(product) ? `Trial · ${trialOf(product)!.label}` : undefined} urgent={trialOf(product)?.urgent} />}
           {manager && <Stat label="Seats" value={seats(product)} />}
         </div>}
       </> : current === 'access' ? <ProductAccess embedded base={`${base}/${product.product_key}`} onClose={() => navigate(pagePath)} />
         : <section className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-3 sm:gap-4">
             <Stat label="Plan" value={product.subscription?.plan_name || 'No subscription'} />
             <Stat label="Seats" value={seats(product)} />
             <Stat label="Status" value={trialOf(product) ? `Trial · ${trialOf(product)!.label}` : product.subscription ? product.subscription.can_access ? 'Active' : product.subscription.status.replace(/_/g, ' ') : '—'} urgent={trialOf(product)?.urgent} />

@@ -57,6 +57,16 @@ it('folds the console sidebar into the icon rail, keeps link names and remembers
   fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
   expect(within(screen.getByRole('navigation', { name: 'Organization console' })).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
 });
+it('puts coming-soon products after the organization pages on phones', async () => {
+  const width = window.innerWidth;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 });
+  try {
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'HR' });
+    const links = within(screen.getByRole('navigation', { name: 'Organization console' })).getAllByRole('link');
+    expect(links.map(link => link.getAttribute('href')?.split('/').pop())).toEqual(['hr', 'members', 'billing', 'settings', 'crm', 'finance', 'projects']);
+  } finally { window.innerWidth = width; }
+});
 it('routes an expired subscription to billing while preserving workspace access', async () => {
   handler = url => { if (!url.endsWith('/products')) return undefined; const rows = products(); rows[0].access_reason = 'SUBSCRIPTION_UNAVAILABLE'; rows[0].subscription = { ...rows[0].subscription!, status: 'trial_expired', can_access: false }; return { products: rows, can_manage: true }; };
   render(<App />);
