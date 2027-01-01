@@ -371,7 +371,7 @@ it("hides a section on phones, keeps it findable there, and never offers that fo
   await screen.findByLabelText("Heading");
   const parts = within(screen.getByRole("navigation", { name: "Talent page parts" })), shown = () => screen.getByRole("checkbox", { name: "Show this section on phones" });
   fireEvent.click(parts.getByRole("button", { name: "About us" })); fireEvent.click(screen.getByRole("button", { name: "On phones" }));
-  fireEvent.click(within(screen.getByRole("group", { name: "Text size" })).getByRole("radio", { name: "XL" }));
+  fireEvent.click(within(screen.getByRole("radiogroup", { name: "Text size" })).getByRole("radio", { name: "XL" }));
   fireEvent.click(shown());
   await save();
   expect(saved()[1]).toEqual({ ...draft().sections[1], style: { phone: { size: "xl", hidden: true } } });
