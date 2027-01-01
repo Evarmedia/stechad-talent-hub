@@ -60,7 +60,7 @@ it("creates a business account with its company, verifies email and lands in the
   expect(screen.getByLabelText("First name")).toHaveFocus();
   expect(screen.getByLabelText("Work email")).toHaveAccessibleDescription("Enter a valid email address");
   expect(screen.getByLabelText("Company name")).toHaveAccessibleDescription("Enter your company name");
-  expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Password must be at least 6 characters long");
+  expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Password must be at least 8 characters long");
   type("First name", "Ada"); type("Work email", "Ada@Example.test"); type("Password", "secret-pass");
   expect(screen.getByLabelText("First name")).not.toHaveAttribute("aria-invalid");
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
