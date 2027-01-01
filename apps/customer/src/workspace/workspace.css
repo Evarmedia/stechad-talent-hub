@@ -118,15 +118,21 @@
 .console-tabs a.active { border-color: #8b0000; color: #8b0000; font-weight: 600; }
 @media (max-width: 767px) {
   /* Phones: a dark horizontal strip with labels, whatever the folded choice. */
-  .console { grid-template-columns: minmax(0, 1fr); }
+  /* The strip keeps its own height; without the rows, tall screens stretch it into an empty dark block. */
+  .console { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .console-sidebar, .console-sidebar.folded { width: auto; overflow: visible; }
   .console-sidebar-inner { position: static; flex-direction: row; align-items: center; max-height: none; padding: 8px 12px; overflow-x: auto; }
   .console-sidebar-top, .console-heading, .console-note { display: none; }
   .console-group { flex-direction: row; }
   .console-divider, .console-sidebar.folded .console-divider { display: block; width: 1px; height: 24px; margin: 0 4px; }
-  .console-link, .console-sidebar.folded .console-link { width: auto; height: 36px; margin: 0; padding: 0 12px; }
+  .console-link, .console-sidebar.folded .console-link { width: auto; height: 44px; margin: 0; padding: 0 12px; }
   .console-sidebar.folded .console-link span, .console-sidebar.folded .console-link small:not(.console-count) { display: inline; }
   .console-sidebar.folded .console-count { position: static; }
   .console-link.active::before { display: none; }
   .console-main, .console-page .workspace-page { padding: 24px 16px; }
+}
+/* Touch screens swipe the strip; a mouse in a narrow window keeps its scrollbar. */
+@media (max-width: 767px) and (pointer: coarse) {
+  .console-sidebar-inner { scrollbar-width: none; }
+  .console-sidebar-inner::-webkit-scrollbar { display: none; }
 }

@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Button } from '@stechad/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@stechad/ui/tooltip';
+import { useIsMobile } from '@stechad/ui/hooks/use-mobile';
 import OrganizationBilling from '../billing/OrganizationBilling';
 import AccountSettings from '../pages/AccountSettings';
 import ProductPage from '../products/ProductPage';
@@ -48,6 +49,9 @@ function Sidebar({ state }: { state: ConsoleState }) {
   const { organizations, activeOrganizationId } = useAuthContext();
   const role = organizations?.find(row => row.organization_id === activeOrganizationId)?.membership_role;
   const links = consoleLinks(state, ['owner', 'admin'].includes(role));
+  // On phones, coming-soon products go last, so they don't push Members, Billing and Settings off the screen.
+  const phone = useIsMobile();
+  const soon = phone ? links.products.filter(link => link.note === 'Soon') : [];
   const { pathname } = useLocation();
   const nav = useRef<HTMLElement>(null);
   const [folded, setFolded] = useFolded();
@@ -60,12 +64,13 @@ function Sidebar({ state }: { state: ConsoleState }) {
     </TooltipTrigger><TooltipContent side="right">{toggleLabel}</TooltipContent></Tooltip></div>
     <p className="console-heading">Products</p>
     <div className="console-group">
-      {links.products.map(link => <SidebarLink key={link.to} link={link} folded={folded} />)}
+      {links.products.filter(link => !soon.includes(link)).map(link => <SidebarLink key={link.to} link={link} folded={folded} />)}
       {!state.catalog && state.loading && <p className="console-note" role="status">Loading products…</p>}
     </div>
     <span className="console-divider" aria-hidden="true" />
     <p className="console-heading">Organization</p>
     <div className="console-group">{links.organization.map(link => <SidebarLink key={link.to} link={link} folded={folded} />)}</div>
+    {soon.length > 0 && <><span className="console-divider" aria-hidden="true" /><div className="console-group">{soon.map(link => <SidebarLink key={link.to} link={link} folded={folded} />)}</div></>}
   </div></nav>;
 }
 
