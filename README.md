@@ -40,8 +40,8 @@ The STECHAD Talent Hub is the responsive React web application for the STECHAD w
 |---|---|
 | Framework | React 18 |
 | Language | TypeScript and JSX |
-| Build tool | Vite 5 |
-| Routing | React Router 6 |
+| Build tool | Vite 6 |
+| Routing | React Router 7 |
 | Server state | TanStack React Query |
 | HTTP client | Axios |
 | Realtime | Socket.IO Client |
