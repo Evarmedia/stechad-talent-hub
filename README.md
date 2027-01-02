@@ -127,11 +127,11 @@ Vite exposes variables prefixed with `VITE_`.
 |---|---:|---|
 | `VITE_BACKEND_URL` | Yes | REST API base, normally `http://localhost:5000/api` |
 | `VITE_SOCKET_URL` | Optional | Socket.IO origin when it differs from the REST origin |
-| `VITE_MARKETING_ORIGIN` | Optional | Public site origin, such as `https://stechad.com`. Product subdomains (`hr.`) redirect to its product pages |
+| `VITE_MARKETING_ORIGIN` | Production | Public site origin, such as `https://hub.stechad.com`. The build needs it for canonical addresses, share images and `sitemap.xml`; without it they are left out. Visitors on any other host are sent here, and product subdomains (`hr.`) to their product pages |
 | `VITE_APP_ORIGIN` | Optional | Signed-in app origin, such as `https://app.stechad.com`. App pages opened elsewhere move here |
 | `VITE_ADMIN_HOST` | Optional | Host that opens internal administration, such as `admin.stechad.com` |
 
-Leave the three hostname variables empty to serve the public site and the app from one origin by path (`/`, `/hr`, `/careers`, then `/login`, `/workspace` and the rest). With custom domains, serve the same build on every hostname and set the backend `FRONTEND_PROD_URL` to the app origin.
+Leave `VITE_APP_ORIGIN` and `VITE_ADMIN_HOST` empty (and `VITE_MARKETING_ORIGIN` empty or that one origin) to serve the public site and the app from one origin by path (`/`, `/hr`, `/careers`, then `/login`, `/workspace` and the rest). With custom domains, serve the same build on every hostname and set the backend `FRONTEND_PROD_URL` to the app origin.
 
 `VITE_BACKEND_URL` must include `/api` when the backend is mounted at that path.
 
@@ -396,7 +396,8 @@ VITE_SOCKET_URL=https://api.example.com
 
 `npm run build` writes `dist/.htaccess` with the host's routing (from `scripts/htaccess.mjs`):
 
-- The marketing paths serve `marketing.html`, and `/landing` redirects to `/hr`.
+- The marketing paths serve their own page from `pages/`, written at build time by `scripts/prerender.mjs` so crawlers and link previews get its text, title and description without JavaScript. A path without one serves `marketing.html`, and `/landing` redirects to `/hr`.
+- Every response carries the security headers from `securityHeaders()`. The content policy allows scripts only from this site, and connections only to this site, `VITE_BACKEND_URL` and `VITE_SOCKET_URL`, so a new outside script or API has to be added there. `npm run preview` sends the same policy.
 - Real files such as `platform-admin.html` and the assets are served as they are.
 - Every other path serves the app's `index.html`.
 - HTML pages are sent with `Cache-Control: no-cache`, so a new release replaces an open page's assets on its next load.

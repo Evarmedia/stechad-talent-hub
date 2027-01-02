@@ -118,7 +118,7 @@ export function HRFeatures({ config }: { config: HostConfig }) {
 
 export function HRModulePage({ config }: { config: HostConfig }) {
   const module = moduleByKey(useParams().module);
-  usePage(module ? `${module.name} | ${brand.hr}` : `Features | ${brand.hr}`, module?.lead || '');
+  usePage(module ? `${module.name} | ${brand.hr}` : `Features | ${brand.hr}`, module?.lead || '', { noindex: !module });
   if (!module) return <Navigate to="/hr/features" replace />;
   return <>
     <section aria-labelledby="module-title" className={`${wrap} py-16 md:py-20`}>

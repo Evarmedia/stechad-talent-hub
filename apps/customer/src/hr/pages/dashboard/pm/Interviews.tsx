@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import RescheduleInterviewDialog from '../../../components/RescheduleInterviewDialog';
 import { useAuthContext } from '../../../../hooks/useAuthContext';
 import type { DashboardInterview } from '../../../../types/dashboard';
+import { meetingUrl } from '../../../lib/meetingUrl';
 
 const Interviews = () => {
   const { interviews, loading, fetchAllInterviews, fetchUserInterviews, updateInterview, refreshAllInterviews } = useDataContext();
@@ -130,7 +131,7 @@ const Interviews = () => {
                         {interview.zoom_link && interview.status === 'scheduled' ? (
                           <div className="mt-2">
                             <a 
-                              href={interview.zoom_link}
+                              href={meetingUrl(interview.zoom_link)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 underline"
