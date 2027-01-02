@@ -1,53 +1,5 @@
 import * as XLSX from "xlsx";
 
-export const exportToCSV = (data: Record<string, unknown>[]) => {
-  if (!data || data.length === 0) return;
-
-  const rawHeaders = Object.keys(data[0]);
-
-  // Convert snake_case to readable headers
-  const formattedHeaders = rawHeaders.map((key) =>
-    key
-      .split("_")
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(" ")
-  );
-
-  const escapeValue = (value: unknown) => {
-    if (value === null || value === undefined) return "";
-    return `"${String(value).replace(/"/g, '""')}"`;
-  };
-
-  const rows = [
-    formattedHeaders.join(","), // ✅ Pretty headers
-    ...data.map((row) =>
-      rawHeaders.map((key) => escapeValue(row[key])).join(",")
-    ),
-  ];
-
-  const csvString = rows.join("\r\n");
-
-  const today = new Date();
-  const yyyy = today.getFullYear();
-  const mm = String(today.getMonth() + 1).padStart(2, "0");
-  const dd = String(today.getDate()).padStart(2, "0");
-  const filename = `talent_pool_${yyyy}-${mm}-${dd}.csv`;
-
-  const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
-  const url = window.URL.createObjectURL(blob);
-
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-
-  setTimeout(() => {
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
-  }, 0);
-};
-
 export const exportToXLSX = (
   data: Record<string, unknown>[],
   fileName = "talents"

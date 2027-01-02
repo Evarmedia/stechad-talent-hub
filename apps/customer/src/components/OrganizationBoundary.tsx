@@ -54,6 +54,8 @@ export default function OrganizationBoundary({ children }: { children: ReactNode
   useEffect(() => {
     if (organizationLoading || loading) document.title = "Loading organization | STECHAD";
     else if (!managementPath && !waitingForPool && user && organizations !== null && (!activeOrganizationId || !user.role)) document.title = "Choose an organization | STECHAD";
+    // Pages that set no title of their own don't keep the loading one.
+    else if (document.title === "Loading organization | STECHAD") document.title = "STECHAD | HR workspace";
   }, [loading, organizationLoading, user, organizations, activeOrganizationId, pathname, managementPath, waitingForPool]);
   // A link in an email names its organization: /organization/settings?organization=<id>#payroll-wallet. It is selected first, also
   // when it is deactivated or nothing is selected yet. Billing reads its own links.

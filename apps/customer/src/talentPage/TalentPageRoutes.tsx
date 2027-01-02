@@ -16,6 +16,12 @@ function setMeta(key: string, content: string | null, attribute: "name" | "prope
   if (!tag) { tag = document.createElement("meta"); tag.setAttribute(attribute, key); document.head.appendChild(tag); }
   tag.content = content;
 }
+function setCanonical(href: string | null) {
+  let tag = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (href === null) { tag?.remove(); return; }
+  if (!tag) { tag = document.createElement("link"); tag.rel = "canonical"; document.head.appendChild(tag); }
+  tag.href = href;
+}
 const plain = (text = "") => text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_#>-]/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
 function usePageMeta(page: PublicPage | null, title: string, description?: string) {
   useEffect(() => {
@@ -27,7 +33,8 @@ function usePageMeta(page: PublicPage | null, title: string, description?: strin
     setMeta("robots", page.hide_from_search ? "noindex" : null);
     setMeta("og:title", title, "property"); setMeta("og:description", text, "property");
     setMeta("og:image", hero?.image_url ? new URL(hero.image_url, window.location.origin).href : null, "property");
-    return () => { for (const [key, attribute] of [["robots", "name"], ["og:title", "property"], ["og:description", "property"], ["og:image", "property"]] as const) setMeta(key, null, attribute); };
+    setCanonical(window.location.origin + window.location.pathname); // without invite codes and campaign tags
+    return () => { setCanonical(null); for (const [key, attribute] of [["robots", "name"], ["og:title", "property"], ["og:description", "property"], ["og:image", "property"]] as const) setMeta(key, null, attribute); };
   }, [page, title, description]);
 }
 

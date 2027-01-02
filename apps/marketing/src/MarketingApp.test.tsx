@@ -196,3 +196,17 @@ it('shows the Terms and the Privacy Policy with their own dates, contents and li
   expect(within(footer).getByRole('link', { name: 'Terms and Conditions' })).toHaveAttribute('href', '/terms');
   expect(within(footer).getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
 });
+
+it('each page tells search engines its one address, and a missing page asks not to be listed', () => {
+  const tag = (selector: string) => document.head.querySelector(selector);
+  window.history.replaceState(null, '', '/hr/pricing/?utm_source=x');
+  const { unmount } = render(<MarketingApp pathname="/hr/pricing" config={paths} />);
+  expect(tag('link[rel="canonical"]')).toHaveAttribute('href', `${window.location.origin}/hr/pricing`);
+  expect(tag('meta[property="og:title"]')).toHaveAttribute('content', document.title);
+  expect(tag('meta[name="robots"]')).toBeNull();
+  unmount();
+  render(<MarketingApp pathname="/nowhere" config={paths} />);
+  expect(tag('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  expect(tag('link[rel="canonical"]')).toBeNull();
+  window.history.replaceState(null, '', '/');
+});

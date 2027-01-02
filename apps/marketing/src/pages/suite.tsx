@@ -189,6 +189,6 @@ export function ComingSoonPage({ product }: { product: Product }) {
 }
 
 export function NotFoundPage() {
-  usePage(`Page not found | ${brand.suite}`, '');
+  usePage(`Page not found | ${brand.suite}`, '', { noindex: true });
   return <section className={`${wrap} max-w-3xl py-24 text-center`}><h1 className="font-montserrat text-4xl font-extrabold text-text-main">Page not found</h1><p className="mt-4 text-text-muted">The page you asked for doesn’t exist.</p><SmartLink className={`${primaryButton} mt-8`} to="/">Go to the home page</SmartLink></section>;
 }

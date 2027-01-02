@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@stechad/ui/button";
 import { toast } from "@stechad/ui/hooks/use-toast";
@@ -16,6 +16,7 @@ const Login = () => {
   const { login, authLoading, googleLogin } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
+  useEffect(() => { document.title = "Sign in | STECHAD"; }, []);
 
   const from = location.state?.from ? `${location.state.from.pathname}${location.state.from.search || ""}${location.state.from.hash || ""}` : "/";
 

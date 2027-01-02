@@ -1,9 +1,12 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import StaffHolidaysPage from "./Holidays";
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock("@stechad/platform-client/apiService", () => ({ default: { get } }));
+// The folded calendar names the next holiday, so the day is fixed.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T09:00:00Z") }); });
+afterEach(() => { vi.useRealTimers(); });
 it("shows the year's holidays and the birthdays, with nothing to change", async () => {
   get.mockImplementation(async (path: string) => ({ data: path === "staff/birthdays" ? [{ id: "a", name: "Ada Obi", monthDay: "01-04", date: "2027-01-04", daysAway: 1 }] : [{ holiday_id: "n", name: "New Year's Day", date: "2027-01-01", type: "Public holiday", region: null }] }));
   render(<StaffHolidaysPage />);

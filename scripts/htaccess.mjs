@@ -7,10 +7,11 @@
 // which answers with the page's title, description and image. Search engines and people get the app.
 export const PREVIEW_BOT_AGENTS = 'facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|WhatsApp|TelegramBot|Discordbot|redditbot|SkypeUriPreview|Pinterestbot|Embedly|Iframely|vkShare|Mastodon|Bluesky|Cardyb|Google-InspectionTool|Applebot';
 
-// The marketing site's paths (apps/marketing/src/routes.ts), with an optional trailing slash.
+// The marketing site's paths (apps/marketing/src/routes.ts), with an optional trailing slash. $1 is the path without it.
 export const MARKETING_PATTERNS = [
-  '^(?:(?:products|pricing|security|about|contact|demo|careers|terms|privacy|crm|finance|projects)/?)?$',
-  '^hr(?:/(?:features(?:/[a-z-]+)?|ai|pricing|demo))?/?$',
+  '^$',
+  '^(products|pricing|security|about|contact|demo|careers|terms|privacy|crm|finance|projects)/?$',
+  '^(hr(?:/(?:features(?:/[a-z-]+)?|ai|pricing|demo))?)/?$',
 ];
 
 // Where bots are sent: TALENT_PREVIEW_ORIGIN, else the origin of an absolute VITE_BACKEND_URL.
@@ -29,7 +30,11 @@ export function rules({ backendOrigin = null } = {}) {
       comment: 'Link previews: chat and social bots get the talent page\'s Open Graph tags from the backend. The trailing ? drops the query, so invite codes stay behind.',
       userAgent: `(${PREVIEW_BOT_AGENTS})`, pattern: '^talent/([^/]+)(/jobs/[^/]+)?/?$', redirect: `${backendOrigin}/talent/$1$2?`, status: 302,
     }] : []),
-    ...MARKETING_PATTERNS.map((pattern, index) => ({ comment: index ? undefined : 'Public marketing pages.', pattern, rewrite: '/marketing.html' })),
+    // Each page was written out at build time (prerender.mjs); any other address gets the plain marketing app.
+    ...MARKETING_PATTERNS.flatMap((pattern, index) => [
+      { comment: index ? undefined : 'Public marketing pages, as written at build time.', pattern, rewrite: pattern === '^$' ? '/pages/index.html' : '/pages/$1.html', ifFile: true },
+      { pattern, rewrite: '/marketing.html' },
+    ]),
   ];
 }
 
@@ -42,9 +47,31 @@ export function routeFor(pathname, { userAgent = '', isFile = () => false, backe
     const match = path.match(new RegExp(rule.pattern));
     if (!match) continue;
     if (rule.redirect) return { status: rule.status, location: rule.redirect.replace(/\$(\d)/g, (_, i) => match[i] ?? '').replace(/\?$/, '').replace(/\?$/, '') };
-    return { file: rule.rewrite };
+    const file = rule.rewrite.replace('$1', match[1]);
+    if (rule.ifFile && !isFile(file.slice(1))) continue;
+    return { file };
   }
   return { file: path && isFile(path) ? `/${path}` : '/index.html' };
+}
+
+// Sent with every response. The content policy lets only our own scripts run, so text someone typed can't become
+// code that reads the sign-in tokens. Pictures, CVs and videos come from other https hosts; the API and its
+// live connection are the only other places the app may talk to.
+export function securityHeaders(env = {}) {
+  const api = [...new Set([env.VITE_BACKEND_URL, env.VITE_SOCKET_URL].filter((value) => /^https?:\/\//.test(value || '')).map((value) => new URL(value).origin))];
+  const policy = {
+    'default-src': ["'self'"], 'script-src': ["'self'"], 'style-src': ["'self'", "'unsafe-inline'"], 'font-src': ["'self'", 'data:'],
+    'img-src': ["'self'", 'data:', 'blob:', 'https:', ...api], 'connect-src': ["'self'", ...api, ...api.map((value) => value.replace(/^http/, 'ws'))],
+    'frame-src': ["'self'", 'blob:', 'https:'], 'object-src': ["'none'"], 'base-uri': ["'self'"], 'form-action': ["'self'"], 'frame-ancestors': ["'self'"],
+  };
+  return {
+    'Content-Security-Policy': Object.entries(policy).map(([name, values]) => `${name} ${values.join(' ')}`).join('; '),
+    'X-Frame-Options': 'SAMEORIGIN',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
+    'Strict-Transport-Security': 'max-age=31536000',
+  };
 }
 
 export function htaccess(options = {}) {
@@ -62,6 +89,7 @@ export function htaccess(options = {}) {
   for (const rule of rules(options)) {
     if (rule.comment) lines.push(`# ${rule.comment}`);
     if (rule.userAgent) lines.push(`RewriteCond %{HTTP_USER_AGENT} ${rule.userAgent}`);
+    if (rule.ifFile) lines.push(`RewriteCond %{DOCUMENT_ROOT}${rule.rewrite} -f`);
     lines.push(rule.redirect ? `RewriteRule ${rule.pattern} ${rule.redirect} [R=${rule.status},L]` : `RewriteRule ${rule.pattern} ${rule.rewrite} [L]`);
     if (rule.redirect || rule.userAgent) lines.push('');
   }
@@ -78,6 +106,7 @@ export function htaccess(options = {}) {
     '',
     '# Pages, the service worker and the manifest always check for a new release; the hashed assets they load can be cached.',
     '<IfModule mod_headers.c>',
+    ...Object.entries(securityHeaders(options.env)).map(([name, value]) => `  Header always set ${name} "${value}"`),
     '  <FilesMatch "(\\.html|^sw\\.js|\\.webmanifest)$">',
     '    Header set Cache-Control "no-cache"',
     '  </FilesMatch>',

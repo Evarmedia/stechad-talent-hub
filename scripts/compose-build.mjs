@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import { backendOriginFrom, htaccess } from './htaccess.mjs';
+import { pageFile, pageHtml, renderPages, siteOriginFrom, sitemap } from './prerender.mjs';
 const repository = fileURLToPath(new URL('..', import.meta.url));
 const output = path.join(repository, 'dist');
 await rm(output, { recursive: true, force: true });
@@ -32,6 +33,16 @@ for (const app of ['customer', 'platform-admin', 'marketing']) {
 // Apache/LiteSpeed hosting (Hostinger) reads its routing from dist/.htaccess. The backend origin for link
 // previews comes from the same environment the apps were built with (.env files, then the shell).
 const mode = process.argv.includes('--mode') ? process.argv[process.argv.indexOf('--mode') + 1] : 'production';
-const origin = backendOriginFrom(loadEnv(mode, repository, ''));
-await writeFile(path.join(output, '.htaccess'), htaccess({ backendOrigin: origin }));
+const env = loadEnv(mode, repository, ''), origin = backendOriginFrom(env), site = siteOriginFrom(env);
+await writeFile(path.join(output, '.htaccess'), htaccess({ backendOrigin: origin, env }));
+const template = await readFile(path.join(output, 'marketing.html'), 'utf8'), pages = await renderPages(repository, mode);
+for (const page of pages) {
+  const file = path.join(output, pageFile(page.path));
+  await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, pageHtml(template, page, site));
+}
+if (site) {
+  await writeFile(path.join(output, 'sitemap.xml'), sitemap(site, pages));
+  await writeFile(path.join(output, 'robots.txt'), `${(await readFile(path.join(output, 'robots.txt'), 'utf8')).trimEnd()}\n\nSitemap: ${site}/sitemap.xml\n`);
+}
 console.log(`Composed customer + platform-admin + marketing into dist; existing same-origin URLs preserved. Link previews: ${origin ? `${origin}/talent/*` : 'off (no absolute VITE_BACKEND_URL)'}.`);
+console.log(`Wrote ${pages.length} marketing pages. Canonical addresses, share images and sitemap: ${site || 'off (set VITE_MARKETING_ORIGIN)'}.`);
